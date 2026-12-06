@@ -1,0 +1,6 @@
+[toolchain]
+channel = "1.100"
+profile = "minimal"
+# llvm-tools for cargo llvm-cov, the coverage gate (scripts/ci.sh coverage).
+components = ["rustfmt", "clippy", "llvm-tools"]
+targets = ["wasm32-wasip2"]
