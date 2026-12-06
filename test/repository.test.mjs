@@ -116,6 +116,37 @@ for (const dir of connectors) {
   })
 }
 
+/** The packages a Cargo.toml depends on, in any dependency table, renames resolved. */
+function cargoDependencies (dir) {
+  const deps = new Set()
+  let table = null // 'deps' in a dependency table, 'dep' in a [dependencies.<name>] one
+  for (const line of read(`connectors/${dir}/Cargo.toml`).split('\n')) {
+    const header = line.match(/^\s*\[([^\]]+)\]/)?.[1]
+    if (header) {
+      // [dependencies], [dev-dependencies], [target.'cfg(…)'.build-dependencies], [dependencies.foo]
+      const named = header.match(/(?:^|\.)(?:dev-|build-)?dependencies\.([A-Za-z0-9_-]+)$/)?.[1]
+      if (named) deps.add(named)
+      table = named ? 'dep' : /(?:^|\.)(?:dev-|build-)?dependencies$/.test(header) ? 'deps' : null
+      continue
+    }
+    const renamed = line.match(/package\s*=\s*"([^"]+)"/)?.[1]
+    const key = table === 'deps' && line.match(/^\s*([A-Za-z0-9_-]+)\s*[.=]/)?.[1]
+    if (key) deps.add(renamed ?? key)
+    if (table === 'dep' && renamed) deps.add(renamed)
+  }
+  return deps
+}
+
+// scripts/affected.mjs checks a connector's change on that connector alone,
+// which is right only while no other package depends on it.
+test('no connector depends on another connector', () => {
+  const names = new Set(connectors.map((dir) => cargoField(dir, 'name')))
+  for (const dir of connectors) {
+    const others = [...cargoDependencies(dir)].filter((dep) => names.has(dep))
+    assert.deepEqual(others, [], `connectors/${dir}/Cargo.toml depends on another connector`)
+  }
+})
+
 test('every source file carries the copyright notice', () => {
   const notice = 'Copyright 2026 Contextual, Inc. https://mesher.sh'
   const skip = new Set(['.git', 'target', 'dist', 'node_modules'])

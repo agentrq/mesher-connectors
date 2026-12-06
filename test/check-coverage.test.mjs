@@ -17,6 +17,7 @@ import assert from 'node:assert/strict'
 import {
   checkFile,
   checkReport,
+  packageArgs,
   parseExclusionNotes,
   uncoveredRegionLines,
 } from '../scripts/check-coverage.mjs'
@@ -161,4 +162,13 @@ test('checkReport fails a file it cannot read', () => {
   })
   assert.equal(failures.length, 1)
   assert.equal(failures[0].type, 'unreadable')
+})
+
+test('packageArgs: CI_PACKAGES as cargo arguments, else the whole workspace', () => {
+  assert.deepEqual(packageArgs('-p openai -p anthropic'), ['-p', 'openai', '-p', 'anthropic'])
+  assert.deepEqual(packageArgs('  -p openai\n'), ['-p', 'openai'])
+  assert.deepEqual(packageArgs('--workspace'), ['--workspace'])
+  assert.deepEqual(packageArgs(''), ['--workspace'])
+  assert.deepEqual(packageArgs('   '), ['--workspace'])
+  assert.deepEqual(packageArgs(undefined), ['--workspace'])
 })

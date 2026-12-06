@@ -69,9 +69,11 @@ crates/kit/          what every connector shares: the transport and settings
                      traits (with fakes for tests), error-body reading,
                      query building
 scripts/             ci.sh (every CI job), check-coverage.mjs (the 100% gate),
+                     affected.mjs (the packages a change touches),
                      release-assets.sh
 test/                repository rules: mesher-manifest.json vs connectors/,
-                     manifests vs Cargo.toml, copyright notices
+                     manifests vs Cargo.toml, no connector depending on
+                     another, copyright notices; the scripts' tests
 ```
 
 ## Develop
@@ -88,6 +90,21 @@ scripts/ci.sh licenses        # cargo deny check licenses
 Coverage needs `cargo install --locked cargo-llvm-cov`. The gate requires
 100% lines, functions and regions. Read [AGENTS.md](AGENTS.md) before adding a
 connector or a tool.
+
+clippy, test, coverage and build check the whole workspace, or the packages
+in `CI_PACKAGES`. On a pull request CI checks only what the branch touched,
+as `scripts/affected.mjs` works it out: a connector's files check that
+connector; `crates/`, a workspace file (Cargo.toml, Cargo.lock,
+rust-toolchain.toml, clippy.toml, deny.toml) or a CI file checks everything;
+docs alone check no package. The same locally:
+
+```sh
+node scripts/affected.mjs --base origin/main      # -p openai, --workspace or nothing
+CI_PACKAGES="-p openai" scripts/ci.sh clippy test coverage
+```
+
+Pushes to `main`, a nightly run and a manual run check the whole workspace.
+fmt and the repository tests (`scripts/ci.sh node`) always cover everything.
 
 ## Release
 
