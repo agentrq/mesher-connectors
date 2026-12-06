@@ -508,3 +508,4 @@ pub fn list_models(
 fn invalid(why: &str) -> Failure {
     Failure::Connector(ConnectorError::InvalidInput(why.to_owned()))
 }
+// probe: CI picks only this connector
