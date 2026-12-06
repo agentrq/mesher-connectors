@@ -19,15 +19,23 @@ use crate::{Api, Model, PROVIDER};
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GenerateImage {
-    prompt: String,
-    model: Option<String>,
-    image: Option<FileInput>,
+    /// What to draw, or how to change the images given.
+    pub prompt: String,
+    /// The model; else the `image_model` input.
+    pub model: Option<String>,
+    /// An image to edit or draw from.
+    pub image: Option<FileInput>,
     #[serde(default)]
-    images: Vec<FileInput>,
-    aspect_ratio: Option<String>,
-    image_size: Option<String>,
-    output_mime_type: Option<String>,
-    image_config: Option<Map<String, Value>>,
+    /// More images to draw from.
+    pub images: Vec<FileInput>,
+    /// Such as `16:9`.
+    pub aspect_ratio: Option<String>,
+    /// `1K`, `2K` or `4K`.
+    pub image_size: Option<String>,
+    /// `image/png` or `image/jpeg`.
+    pub output_mime_type: Option<String>,
+    /// More `imageConfig` fields, as the API names them.
+    pub image_config: Option<Map<String, Value>>,
 }
 
 /// `generateImage`'s answer: the images' types and sizes (the bytes follow
@@ -47,6 +55,10 @@ struct Images {
 }
 
 /// Makes or edits images following a prompt.
+///
+/// # Errors
+///
+/// An invalid input, or the API's refusal as a tool error.
 pub fn generate_image(
     api: &Api,
     transport: &mut impl Transport,

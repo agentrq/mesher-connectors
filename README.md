@@ -11,7 +11,8 @@ which adds it to each request after the request leaves the component.
 | Connector | Key | Tools |
 | --- | --- | --- |
 | [`anthropic`](connectors/ai/anthropic) | `x-api-key` | `createMessage` (text, or JSON matching a schema; effort and adaptive thinking), `countTokens`, `listModels` |
-| [`google-vertex-key`](connectors/ai/google-vertex-key) | `x-goog-api-key` | `generateContent` (Gemini on Vertex AI: text, or JSON matching a schema; files by `gs://` URI or base64, Google Search grounding, code execution, function calling, thinking), `countTokens`, `generateImage` (Gemini image models), `speak` (Gemini TTS) |
+| [`google-vertex`](connectors/ai/google-vertex) | Google sign-in (OAuth 2.0) | `generateContent`, `countTokens` (Gemini or Claude, token lists), `embed`, `generateImage` (Gemini or Imagen), `editImage`, `upscaleImage`, `speak` (Gemini TTS), `generateVideo` + `getVideo` (Veo), `chatCompletions` (partner and open models), `createClaudeMessage`, `models`, `batches`, `caches`, `tunings` |
+| [`google-vertex-key`](connectors/ai/google-vertex-key) | `x-goog-api-key` | `generateContent` (Gemini on Vertex AI: text, or JSON matching a schema; files by `gs://` URI or base64, Google Search grounding, code execution, function calling, thinking), `countTokens`, `generateImage` (Gemini image models) |
 | [`openai`](connectors/ai/openai) | `Authorization: Bearer` | `createResponse` (Responses API: text, or JSON matching a schema; reasoning effort), `createEmbeddings`, `moderate`, `listModels` |
 | [`typesafe-jev`](connectors/ai/typesafe-jev) | `Authorization: Bearer` | `check` (yes/no probability), `classify` (pick one option), `score` (grade on a rubric), `ask` (several typed questions in one call), `listModels` |
 
@@ -88,6 +89,9 @@ remote-connectors/<category>/<name>/remote-connector.json
 crates/kit/          what every connector shares: the transport and settings
                      traits (with fakes for tests), error-body reading,
                      query building
+crates/vertex/       what the Vertex AI connectors share: the conversation
+                     and files, generateContent and countTokens, Gemini
+                     answer reading and Gemini images
 scripts/             ci.sh (every CI job), check-coverage.mjs (the 100% gate),
                      affected.mjs (the packages a change touches),
                      release-assets.sh, build-catalog.mjs (builds

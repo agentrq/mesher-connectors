@@ -171,12 +171,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "google-vertex"
+version = "0.1.0"
+dependencies = [
+ "mesher-connectors-kit",
+ "mesher-connectors-vertex",
+ "mesher-sdk",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "google-vertex-key"
 version = "0.1.0"
 dependencies = [
  "mesher-connectors-kit",
+ "mesher-connectors-vertex",
  "mesher-sdk",
- "serde",
  "serde_json",
 ]
 
@@ -388,6 +399,16 @@ name = "mesher-connectors-kit"
 version = "0.1.0"
 dependencies = [
  "base64",
+ "mesher-sdk",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mesher-connectors-vertex"
+version = "0.1.0"
+dependencies = [
+ "mesher-connectors-kit",
  "mesher-sdk",
  "serde",
  "serde_json",

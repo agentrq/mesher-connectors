@@ -3,6 +3,7 @@
   "manifestVersion": 1,
   "connectors": [
     { "manifest": "connectors/ai/anthropic/manifest.json" },
+    { "manifest": "connectors/ai/google-vertex/manifest.json" },
     { "manifest": "connectors/ai/google-vertex-key/manifest.json" },
     { "manifest": "connectors/ai/openai/manifest.json" },
     { "manifest": "connectors/ai/typesafe-jev/manifest.json" }

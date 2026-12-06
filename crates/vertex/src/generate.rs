@@ -18,9 +18,13 @@ use crate::{Api, Model, PROVIDER, invalid};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BuiltInTool {
+    /// Grounding in Google Search.
     GoogleSearch,
+    /// Python the model writes and Google runs.
     CodeExecution,
+    /// Reading the URLs in the prompt.
     UrlContext,
+    /// Grounding in Google Maps.
     GoogleMaps,
 }
 
@@ -38,7 +42,8 @@ impl BuiltInTool {
 }
 
 /// The request's `tools`: Google's tools, then the caller's functions.
-fn tools(built_in: &[BuiltInTool], functions: &[Value]) -> Option<Value> {
+#[must_use]
+pub fn tools(built_in: &[BuiltInTool], functions: &[Value]) -> Option<Value> {
     let mut tools: Vec<Value> = built_in.iter().map(|tool| tool.definition()).collect();
     if !functions.is_empty() {
         tools.push(json!({ "functionDeclarations": functions }));
@@ -50,10 +55,15 @@ fn tools(built_in: &[BuiltInTool], functions: &[Value]) -> Option<Value> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ThinkingLevel {
+    /// `MINIMAL`.
     Minimal,
+    /// `LOW`.
     Low,
+    /// `MEDIUM`.
     Medium,
+    /// `HIGH`.
     High,
+    /// `XHIGH`.
     Xhigh,
 }
 
@@ -73,8 +83,11 @@ impl ThinkingLevel {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MediaResolution {
+    /// `MEDIA_RESOLUTION_LOW`.
     Low,
+    /// `MEDIA_RESOLUTION_MEDIUM`.
     Medium,
+    /// `MEDIA_RESOLUTION_HIGH`.
     High,
 }
 
@@ -123,6 +136,10 @@ pub struct GenerateContent {
 }
 
 /// Answers a prompt or a conversation with a Gemini model.
+///
+/// # Errors
+///
+/// An invalid input, or the API's refusal as a tool error.
 pub fn generate_content(
     api: &Api,
     transport: &mut impl Transport,
@@ -239,6 +256,7 @@ struct CitationMetadata {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+/// Why the API refused the prompt.
 pub struct PromptFeedback {
     block_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -308,7 +326,9 @@ struct FunctionCall {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaInfo {
+    /// Its media type.
     pub mime_type: String,
+    /// Its size in bytes.
     pub bytes: usize,
 }
 
@@ -316,17 +336,21 @@ pub struct MediaInfo {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Answer {
-    pub(crate) model: String,
+    /// The model asked.
+    pub model: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     model_version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     response_id: Option<String>,
-    pub(crate) finish_reason: String,
+    /// Why the model stopped.
+    pub finish_reason: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     finish_message: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) block_reason: Option<PromptFeedback>,
-    pub(crate) text: String,
+    /// Why the prompt was blocked, when it was.
+    pub block_reason: Option<PromptFeedback>,
+    /// The text the model wrote, thoughts left out.
+    pub text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     json: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -334,14 +358,16 @@ pub struct Answer {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     function_calls: Vec<FunctionCall>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) media: Vec<MediaInfo>,
+    /// The files the model made.
+    pub media: Vec<MediaInfo>,
     #[serde(skip_serializing_if = "Option::is_none")]
     grounding: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     url_context: Option<Value>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     citations: Vec<Value>,
-    pub(crate) usage: Usage,
+    /// The token counts.
+    pub usage: Usage,
     #[serde(skip_serializing_if = "Option::is_none")]
     content: Option<Value>,
 }
@@ -349,7 +375,9 @@ pub struct Answer {
 /// An answer read: its structured content and the content blocks of what
 /// the model made.
 pub struct Read {
+    /// The structured content.
     pub answer: Answer,
+    /// The content blocks of the files the model made.
     pub blocks: Vec<Value>,
 }
 
@@ -441,6 +469,7 @@ impl Answer {
 }
 
 /// The length of the bytes `data`, base64, decodes to.
+#[must_use]
 pub fn decoded_len(data: &str) -> usize {
     let data = data.trim_end_matches('=');
     data.len() * 3 / 4
@@ -491,12 +520,16 @@ pub struct CountTokens {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct CountBody {
+/// A `countTokens` answer.
+pub struct CountBody {
+    /// The tokens.
     #[serde(default)]
-    total_tokens: u64,
-    total_billable_characters: Option<u64>,
+    pub total_tokens: u64,
+    /// The billable characters, for models billed by character.
+    pub total_billable_characters: Option<u64>,
+    /// The tokens by modality.
     #[serde(default)]
-    prompt_tokens_details: Vec<Value>,
+    pub prompt_tokens_details: Vec<Value>,
 }
 
 #[derive(Debug, Serialize)]
@@ -511,6 +544,10 @@ struct Count {
 }
 
 /// Counts a prompt's or conversation's tokens for the model.
+///
+/// # Errors
+///
+/// An invalid input, or the API's refusal as a tool error.
 pub fn count_tokens(
     api: &Api,
     transport: &mut impl Transport,
