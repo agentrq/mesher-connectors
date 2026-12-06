@@ -3,15 +3,19 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Anthropic's Claude models through the user's API key: the Messages API
-//! for text and JSON, token counts and the model list.
+//! (text, JSON, images and documents, server tools, citations and tool use),
+//! token counts, models, Message Batches, the Files API and Skills.
 //!
 //! The host adds the key as the `x-api-key` header after a request leaves
 //! the component, so this code never sees it.
 
 use std::str::FromStr;
 
-use mesher_connectors_kit::{Failure, HostSettings, HostTransport, Settings, Transport, finish};
-use mesher_sdk::http::Request;
+use mesher_connectors_kit::media::Multipart;
+use mesher_connectors_kit::{
+    Failure, HostSettings, HostTransport, Settings, Transport, finish, header_value,
+};
+use mesher_sdk::http::{Method, Request};
 use mesher_sdk::skills::Skills;
 use mesher_sdk::{Connector, ConnectorError, ToolRequest, ToolResponse};
 
@@ -51,6 +55,10 @@ enum Tool {
     CreateMessage,
     CountTokens,
     ListModels,
+    GetModel,
+    MessageBatches,
+    Files,
+    Skills,
 }
 
 impl FromStr for Tool {
@@ -61,6 +69,10 @@ impl FromStr for Tool {
             "createMessage" => Ok(Self::CreateMessage),
             "countTokens" => Ok(Self::CountTokens),
             "listModels" => Ok(Self::ListModels),
+            "getModel" => Ok(Self::GetModel),
+            "messageBatches" => Ok(Self::MessageBatches),
+            "files" => Ok(Self::Files),
+            "skills" => Ok(Self::Skills),
             other => Err(ConnectorError::NotFound(format!("no tool {other}"))),
         }
     }
@@ -75,9 +87,13 @@ fn run(
     let tool: Tool = request.tool.parse()?;
     let api = Api::new(settings);
     match tool {
-        Tool::CreateMessage => tools::create_message(&api, transport, request.json()?),
-        Tool::CountTokens => tools::count_tokens(&api, transport, request.json()?),
-        Tool::ListModels => tools::list_models(&api, transport, &request.json()?),
+        Tool::CreateMessage => tools::messages::create_message(&api, transport, request.json()?),
+        Tool::CountTokens => tools::messages::count_tokens(&api, transport, request.json()?),
+        Tool::ListModels => tools::models::list_models(&api, transport, &request.json()?),
+        Tool::GetModel => tools::models::get_model(&api, transport, &request.json()?),
+        Tool::MessageBatches => tools::batches::message_batches(&api, transport, request.json()?),
+        Tool::Files => tools::files::files(&api, transport, request.json()?),
+        Tool::Skills => tools::skills::skills(&api, transport, &request.json()?),
     }
 }
 
@@ -96,9 +112,27 @@ impl Api {
         }
     }
 
+    /// The absolute URL of `path` under the base URL.
+    fn url(&self, path: &str) -> String {
+        format!("{}{path}", self.base)
+    }
+
     /// A GET of `path` under the base URL.
     fn get(&self, path: &str) -> Request {
-        Self::headers(Request::get(format!("{}{path}", self.base)))
+        Self::headers(Request::get(self.url(path)), "application/json")
+    }
+
+    /// A GET of the raw bytes at `path`, such as a file's content.
+    fn get_bytes(&self, path: &str) -> Request {
+        Self::headers(Request::get(self.url(path)), "application/binary")
+    }
+
+    /// A DELETE of `path` under the base URL.
+    fn delete(&self, path: &str) -> Request {
+        Self::headers(
+            Request::new(Method::Delete, self.url(path)),
+            "application/json",
+        )
     }
 
     /// A POST of `body` as JSON to `path` under the base URL.
@@ -108,16 +142,38 @@ impl Api {
     /// Never: every body is a derived `Serialize` of strings, numbers and
     /// JSON values, which always encodes.
     fn post(&self, path: &str, body: &impl serde::Serialize) -> Request {
-        let request = Request::post(format!("{}{path}", self.base))
+        let request = Request::post(self.url(path))
             .json(body)
             .expect("request bodies always encode as JSON");
-        Self::headers(request)
+        Self::headers(request, "application/json")
     }
 
-    fn headers(request: Request) -> Request {
+    /// A POST without a body to `path`, such as a cancel.
+    fn post_empty(&self, path: &str) -> Request {
+        Self::headers(Request::post(self.url(path)), "application/json")
+    }
+
+    /// A POST of `form` as `multipart/form-data` to `path`.
+    fn post_form(&self, path: &str, form: Multipart) -> Request {
+        Self::headers(
+            form.into_request(Request::post(self.url(path))),
+            "application/json",
+        )
+    }
+
+    fn headers(request: Request, accept: &str) -> Request {
         request
-            .header("accept", "application/json")
+            .header("accept", accept)
             .header("anthropic-version", API_VERSION)
+    }
+}
+
+/// `request` with the `anthropic-beta` header naming `betas`, if any.
+fn with_betas(request: Request, betas: &[String]) -> Request {
+    if betas.is_empty() {
+        request
+    } else {
+        request.header("anthropic-beta", header_value(&betas.join(",")))
     }
 }
 

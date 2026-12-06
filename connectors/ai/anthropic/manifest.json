@@ -4,10 +4,10 @@
   "mcpVersion": "2026-07-28",
   "name": "anthropic",
   "title": "Anthropic",
-  "version": "0.1.0",
-  "description": "Anthropic's Claude models through your API key: generate text or JSON with the Messages API, count tokens and list models.",
+  "version": "0.2.0",
+  "description": "Anthropic's Claude models through your API key: text or JSON from the Messages API with images, PDFs, citations, web search, code execution, skills and tool use; token counts, models, message batches, files and skills.",
   "websiteUrl": "https://platform.claude.com",
-  "instructions": "createMessage answers a prompt or a conversation with a Claude model; give jsonSchema to get JSON that matches it in `json`. Without model it uses the default_model input, else the newest Sonnet model (listModels shows them all). countTokens says what a prompt costs before you send it. Every tool returns structured JSON whose fields match its outputSchema, so a workflow can pass them on. Worked examples, request and response for every tool, are in the skill skill://anthropic/claude-messages/SKILL.md (MCP skills/get or resources/read; CLI: mesher skills export anthropic); read it before the first call.",
+  "instructions": "createMessage answers a prompt or a conversation with a Claude model: attach images or documents (attachment, attachments: url, base64 data or a fileId), give jsonSchema to get JSON in `json`, serverTools for web search, web fetch or code execution, skills such as xlsx or pptx to make files, and tools for your own tools (their calls come back in toolUses). Files code execution makes come back in `files`: download them with files (action download). Without model it uses the default_model input, else the newest Sonnet model (listModels and getModel describe them). countTokens says what a prompt costs before you send it; messageBatches sends many at half price. Every tool returns structured JSON whose fields match its outputSchema, so a workflow can pass them on. Worked examples, request and response for every tool, are in the skill skill://anthropic/claude-messages/SKILL.md (MCP skills/get or resources/read; CLI: mesher skills export anthropic); read it before the first call.",
   "icons": [
     {
       "src": "data:image/svg+xml;base64,PHN2ZyByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+QW50aHJvcGljPC90aXRsZT48cGF0aCBmaWxsPSIjMTkxOTE5IiBkPSJNMTcuMzA0MSAzLjU0MWgtMy42NzE4bDYuNjk2IDE2LjkxOEgyNFptLTEwLjYwODIgMEwwIDIwLjQ1OWgzLjc0NDJsMS4zNjkzLTMuNTUyN2g3LjAwNTJsMS4zNjkzIDMuNTUyOGgzLjc0NDJMMTAuNTM2MyAzLjU0MDlabS0uMzcxMiAxMC4yMjMyIDIuMjkxNC01Ljk0NTYgMi4yOTE0IDUuOTQ1NloiLz48L3N2Zz4=",
@@ -22,7 +22,7 @@
     {
       "name": "createMessage",
       "title": "Create a message",
-      "description": "Answer a prompt or conversation with a Claude model (Messages API). Returns the text, or JSON matching jsonSchema, with token usage.",
+      "description": "Answer a prompt or conversation with a Claude model, with images, documents, web search, code execution, skills and your own tools. Returns the text or JSON, citations, tool calls and files made.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -37,7 +37,7 @@
           "messages": {
             "type": "array",
             "minItems": 1,
-            "description": "The conversation, oldest first, ending with a user turn. Give prompt or messages.",
+            "description": "The conversation, oldest first, ending with a user turn (a system turn may add an operator instruction mid-conversation). Give prompt or messages.",
             "items": {
               "type": "object",
               "properties": {
@@ -45,11 +45,12 @@
                   "type": "string",
                   "enum": [
                     "user",
-                    "assistant"
+                    "assistant",
+                    "system"
                   ]
                 },
                 "content": {
-                  "description": "Text, or content blocks such as images",
+                  "description": "Text, or content blocks as the API takes them (text, image, document, tool_result, or an earlier answer's content)",
                   "oneOf": [
                     {
                       "type": "string"
@@ -85,17 +86,122 @@
               "claude-sonnet-5-5"
             ]
           },
+          "attachment": {
+            "type": "object",
+            "description": "An image or document for the model, put before the text of the last user turn: give url, data or fileId",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "A public https URL the API fetches itself (image or PDF)",
+                "format": "uri",
+                "examples": [
+                  "https://example.com/report.pdf"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL): a JPEG, PNG, GIF or WebP image, a PDF, or UTF-8 text with mimeType text/plain",
+                "contentEncoding": "base64"
+              },
+              "fileId": {
+                "type": "string",
+                "description": "A file uploaded with files (action upload)",
+                "examples": [
+                  "file_011CNha8iCJcU1wXNR6q4V8w"
+                ]
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type of data; default: from a data: URL or the bytes",
+                "examples": [
+                  "application/pdf"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "image",
+                  "document",
+                  "container"
+                ],
+                "description": "image or document; default: from the URL's extension or the file's media type. container hands a fileId to code execution (CSV, XLSX...)"
+              },
+              "title": {
+                "type": "string",
+                "description": "A document's title, for citations"
+              },
+              "context": {
+                "type": "string",
+                "description": "Context about a document the model should know, not cite"
+              }
+            },
+            "additionalProperties": false
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "An image or document for the model, put before the text of the last user turn: give url, data or fileId",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "description": "A public https URL the API fetches itself (image or PDF)",
+                  "format": "uri",
+                  "examples": [
+                    "https://example.com/report.pdf"
+                  ]
+                },
+                "data": {
+                  "type": "string",
+                  "description": "The bytes, base64 (or a data: URL): a JPEG, PNG, GIF or WebP image, a PDF, or UTF-8 text with mimeType text/plain",
+                  "contentEncoding": "base64"
+                },
+                "fileId": {
+                  "type": "string",
+                  "description": "A file uploaded with files (action upload)",
+                  "examples": [
+                    "file_011CNha8iCJcU1wXNR6q4V8w"
+                  ]
+                },
+                "mimeType": {
+                  "type": "string",
+                  "description": "Media type of data; default: from a data: URL or the bytes",
+                  "examples": [
+                    "application/pdf"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "document",
+                    "container"
+                  ],
+                  "description": "image or document; default: from the URL's extension or the file's media type. container hands a fileId to code execution (CSV, XLSX...)"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "A document's title, for citations"
+                },
+                "context": {
+                  "type": "string",
+                  "description": "Context about a document the model should know, not cite"
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "More images or documents, in order, after attachment"
+          },
+          "citations": {
+            "type": "boolean",
+            "default": false,
+            "description": "Let the model cite the attached documents (and web_fetch pages); the citations come back in `citations`. Not with jsonSchema"
+          },
           "maxTokens": {
             "type": "integer",
             "minimum": 1,
             "default": 4096,
             "description": "Upper bound on output tokens"
-          },
-          "temperature": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1,
-            "description": "Sampling temperature"
           },
           "stopSequences": {
             "type": "array",
@@ -118,13 +224,140 @@
             "description": "How much effort the model spends; lower is faster and cheaper"
           },
           "thinking": {
-            "type": "boolean",
-            "default": false,
-            "description": "Let the model think first (adaptive extended thinking)"
+            "description": "true: adaptive thinking; or the API's thinking object, such as {\"type\":\"adaptive\",\"display\":\"summarized\"} to get a summary in `thinking`",
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "examples": [
+              true,
+              {
+                "type": "adaptive",
+                "display": "summarized"
+              }
+            ]
           },
           "jsonSchema": {
             "type": "object",
             "description": "Answer with JSON matching this schema (objects need additionalProperties false; no oneOf); it comes back parsed in `json`"
+          },
+          "serverTools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "web_search",
+                "web_fetch",
+                "code_execution",
+                "tool_search_tool_regex",
+                "tool_search_tool_bm25"
+              ]
+            },
+            "uniqueItems": true,
+            "description": "Tools Anthropic runs, at their newest versions (Claude 4.6 and later): search or fetch the web, run code in a sandbox",
+            "examples": [
+              [
+                "web_search"
+              ],
+              [
+                "code_execution"
+              ]
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Tool definitions as the API takes them: your own tools ({name, description, input_schema}), which come back in `toolUses` for you to run, or any server tool at a version you pick",
+            "examples": [
+              [
+                {
+                  "name": "get_weather",
+                  "description": "Weather for a city",
+                  "input_schema": {
+                    "type": "object",
+                    "properties": {
+                      "city": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "city"
+                    ]
+                  }
+                }
+              ]
+            ]
+          },
+          "toolChoice": {
+            "type": "object",
+            "description": "The API's tool_choice, such as {\"type\":\"auto\"} or {\"type\":\"none\"}",
+            "examples": [
+              {
+                "type": "none"
+              }
+            ]
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 20,
+            "description": "Skills to load into the code execution container (code execution is added): Anthropic's, such as pptx, xlsx, docx or pdf, or your own skill_ ids, at their latest version",
+            "examples": [
+              [
+                "xlsx"
+              ]
+            ]
+          },
+          "container": {
+            "type": "string",
+            "description": "A container id from an earlier answer, to keep its files",
+            "examples": [
+              "container_011CNha8iCJcU1wXNR6q4V8w"
+            ]
+          },
+          "cache": {
+            "type": "boolean",
+            "default": false,
+            "description": "Cache the prompt so later calls that start the same way cost less"
+          },
+          "speed": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "fast"
+            ],
+            "description": "fast: faster output at a higher price, on models that offer it"
+          },
+          "betas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Beta features to turn on (the anthropic-beta header)",
+            "examples": [
+              [
+                "mcp-client-2025-11-20"
+              ]
+            ]
+          },
+          "extra": {
+            "type": "object",
+            "description": "More request fields as the API names them (snake_case), such as mcp_servers or context_management; they override the connector's",
+            "examples": [
+              {
+                "inference_geo": "us"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -161,6 +394,25 @@
               ],
               "additionalProperties": false
             }
+          },
+          {
+            "prompt": "What does this contract say about termination?",
+            "attachment": {
+              "url": "https://example.com/contract.pdf"
+            },
+            "citations": true
+          },
+          {
+            "prompt": "What changed in the Rust 2024 edition?",
+            "serverTools": [
+              "web_search"
+            ]
+          },
+          {
+            "prompt": "Make a spreadsheet of the first 10 primes and their squares.",
+            "skills": [
+              "xlsx"
+            ]
           }
         ]
       },
@@ -175,7 +427,11 @@
           },
           "stopReason": {
             "type": "string",
-            "description": "end_turn when done; max_tokens when cut short; refusal when declined"
+            "description": "end_turn when done; max_tokens when cut short; tool_use when your tools are called; pause_turn when a long server-tool turn paused (send content back to go on); refusal when declined"
+          },
+          "stopDetails": {
+            "type": "object",
+            "description": "Why the model declined, with refusal"
           },
           "text": {
             "type": "string",
@@ -183,6 +439,82 @@
           },
           "json": {
             "description": "The answer parsed as JSON, with jsonSchema"
+          },
+          "thinking": {
+            "type": "string",
+            "description": "The thinking summary, when thinking asks for display summarized"
+          },
+          "toolUses": {
+            "type": "array",
+            "description": "Calls of your own tools to run; answer each with a tool_result block",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "input": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "What the text cites, as the API gives it (cited_text, document_index, url, title...)"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "filename": {
+                  "type": "string"
+                },
+                "mimeType": {
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "type": "integer"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "description": "RFC 3339"
+                },
+                "downloadable": {
+                  "type": "boolean"
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "description": "RFC 3339"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            },
+            "description": "Files code execution made; download them with files (action download)"
+          },
+          "container": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "expiresAt": {
+                "type": "string"
+              }
+            },
+            "description": "The code execution container; pass its id as container to keep its files"
           },
           "usage": {
             "type": "object",
@@ -200,6 +532,13 @@
                 "type": "integer"
               }
             }
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "The answer's raw content blocks, when it holds more than text and thinking: send them back as the assistant turn to continue (base64 inside is elided)"
           }
         },
         "required": [
@@ -227,11 +566,67 @@
               "cacheReadInputTokens": 0,
               "cacheCreationInputTokens": 0
             }
+          },
+          {
+            "id": "msg_03",
+            "model": "claude-sonnet-5-5",
+            "stopReason": "end_turn",
+            "text": "Here is your spreadsheet: primes.xlsx.",
+            "files": [
+              {
+                "id": "file_011CPMxVD3fHLUhvTqtsQA5w",
+                "filename": "primes.xlsx",
+                "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "sizeBytes": 5120,
+                "createdAt": "2026-12-06T10:00:00Z",
+                "downloadable": true
+              }
+            ],
+            "container": {
+              "id": "container_011CPMxV",
+              "expiresAt": "2026-12-06T11:00:00Z"
+            },
+            "usage": {
+              "inputTokens": 2210,
+              "outputTokens": 640,
+              "cacheReadInputTokens": 0,
+              "cacheCreationInputTokens": 0
+            },
+            "content": [
+              {
+                "type": "server_tool_use",
+                "id": "srvtoolu_01",
+                "name": "bash_code_execution",
+                "input": {
+                  "command": "python make.py"
+                }
+              },
+              {
+                "type": "bash_code_execution_tool_result",
+                "tool_use_id": "srvtoolu_01",
+                "content": {
+                  "type": "bash_code_execution_result",
+                  "stdout": "",
+                  "stderr": "",
+                  "return_code": 0,
+                  "content": [
+                    {
+                      "type": "bash_code_execution_output",
+                      "file_id": "file_011CPMxVD3fHLUhvTqtsQA5w"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "text",
+                "text": "Here is your spreadsheet: primes.xlsx."
+              }
+            ]
           }
         ]
       },
       "annotations": {
-        "readOnlyHint": true,
+        "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": true
@@ -240,7 +635,7 @@
     {
       "name": "countTokens",
       "title": "Count tokens",
-      "description": "How many input tokens a prompt or conversation takes for a model, before sending it.",
+      "description": "How many input tokens a prompt or conversation, with its attachments and tools, takes for a model, before sending it.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -255,7 +650,7 @@
           "messages": {
             "type": "array",
             "minItems": 1,
-            "description": "The conversation, oldest first, ending with a user turn. Give prompt or messages.",
+            "description": "The conversation, oldest first, ending with a user turn (a system turn may add an operator instruction mid-conversation). Give prompt or messages.",
             "items": {
               "type": "object",
               "properties": {
@@ -263,11 +658,12 @@
                   "type": "string",
                   "enum": [
                     "user",
-                    "assistant"
+                    "assistant",
+                    "system"
                   ]
                 },
                 "content": {
-                  "description": "Text, or content blocks such as images",
+                  "description": "Text, or content blocks as the API takes them (text, image, document, tool_result, or an earlier answer's content)",
                   "oneOf": [
                     {
                       "type": "string"
@@ -302,6 +698,230 @@
             "examples": [
               "claude-sonnet-5-5"
             ]
+          },
+          "attachment": {
+            "type": "object",
+            "description": "An image or document for the model, put before the text of the last user turn: give url, data or fileId",
+            "properties": {
+              "url": {
+                "type": "string",
+                "description": "A public https URL the API fetches itself (image or PDF)",
+                "format": "uri",
+                "examples": [
+                  "https://example.com/report.pdf"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL): a JPEG, PNG, GIF or WebP image, a PDF, or UTF-8 text with mimeType text/plain",
+                "contentEncoding": "base64"
+              },
+              "fileId": {
+                "type": "string",
+                "description": "A file uploaded with files (action upload)",
+                "examples": [
+                  "file_011CNha8iCJcU1wXNR6q4V8w"
+                ]
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type of data; default: from a data: URL or the bytes",
+                "examples": [
+                  "application/pdf"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "image",
+                  "document",
+                  "container"
+                ],
+                "description": "image or document; default: from the URL's extension or the file's media type. container hands a fileId to code execution (CSV, XLSX...)"
+              },
+              "title": {
+                "type": "string",
+                "description": "A document's title, for citations"
+              },
+              "context": {
+                "type": "string",
+                "description": "Context about a document the model should know, not cite"
+              }
+            },
+            "additionalProperties": false
+          },
+          "attachments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "An image or document for the model, put before the text of the last user turn: give url, data or fileId",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "description": "A public https URL the API fetches itself (image or PDF)",
+                  "format": "uri",
+                  "examples": [
+                    "https://example.com/report.pdf"
+                  ]
+                },
+                "data": {
+                  "type": "string",
+                  "description": "The bytes, base64 (or a data: URL): a JPEG, PNG, GIF or WebP image, a PDF, or UTF-8 text with mimeType text/plain",
+                  "contentEncoding": "base64"
+                },
+                "fileId": {
+                  "type": "string",
+                  "description": "A file uploaded with files (action upload)",
+                  "examples": [
+                    "file_011CNha8iCJcU1wXNR6q4V8w"
+                  ]
+                },
+                "mimeType": {
+                  "type": "string",
+                  "description": "Media type of data; default: from a data: URL or the bytes",
+                  "examples": [
+                    "application/pdf"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "image",
+                    "document",
+                    "container"
+                  ],
+                  "description": "image or document; default: from the URL's extension or the file's media type. container hands a fileId to code execution (CSV, XLSX...)"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "A document's title, for citations"
+                },
+                "context": {
+                  "type": "string",
+                  "description": "Context about a document the model should know, not cite"
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "More images or documents, in order, after attachment"
+          },
+          "citations": {
+            "type": "boolean",
+            "default": false,
+            "description": "Let the model cite the attached documents (and web_fetch pages); the citations come back in `citations`. Not with jsonSchema"
+          },
+          "effort": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "description": "How much effort the model spends; lower is faster and cheaper"
+          },
+          "thinking": {
+            "description": "true: adaptive thinking; or the API's thinking object, such as {\"type\":\"adaptive\",\"display\":\"summarized\"} to get a summary in `thinking`",
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "object"
+              }
+            ],
+            "examples": [
+              true,
+              {
+                "type": "adaptive",
+                "display": "summarized"
+              }
+            ]
+          },
+          "jsonSchema": {
+            "type": "object",
+            "description": "Answer with JSON matching this schema (objects need additionalProperties false; no oneOf); it comes back parsed in `json`"
+          },
+          "serverTools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "web_search",
+                "web_fetch",
+                "code_execution",
+                "tool_search_tool_regex",
+                "tool_search_tool_bm25"
+              ]
+            },
+            "uniqueItems": true,
+            "description": "Tools Anthropic runs, at their newest versions (Claude 4.6 and later): search or fetch the web, run code in a sandbox",
+            "examples": [
+              [
+                "web_search"
+              ],
+              [
+                "code_execution"
+              ]
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Tool definitions as the API takes them: your own tools ({name, description, input_schema}), which come back in `toolUses` for you to run, or any server tool at a version you pick",
+            "examples": [
+              [
+                {
+                  "name": "get_weather",
+                  "description": "Weather for a city",
+                  "input_schema": {
+                    "type": "object",
+                    "properties": {
+                      "city": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "city"
+                    ]
+                  }
+                }
+              ]
+            ]
+          },
+          "toolChoice": {
+            "type": "object",
+            "description": "The API's tool_choice, such as {\"type\":\"auto\"} or {\"type\":\"none\"}",
+            "examples": [
+              {
+                "type": "none"
+              }
+            ]
+          },
+          "betas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Beta features to turn on (the anthropic-beta header)",
+            "examples": [
+              [
+                "mcp-client-2025-11-20"
+              ]
+            ]
+          },
+          "extra": {
+            "type": "object",
+            "description": "More request fields as the API names them (snake_case), such as mcp_servers or context_management; they override the connector's",
+            "examples": [
+              {
+                "inference_geo": "us"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -321,6 +941,15 @@
           {
             "prompt": "How long is this prompt?",
             "system": "Be brief."
+          },
+          {
+            "prompt": "Summarise this.",
+            "attachment": {
+              "fileId": "file_011CNha8iCJcU1wXNR6q4V8w"
+            },
+            "serverTools": [
+              "web_search"
+            ]
           }
         ]
       },
@@ -399,6 +1028,14 @@
                 },
                 "maxTokens": {
                   "type": "integer"
+                },
+                "lifecycle": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "deprecated",
+                    "retired"
+                  ]
                 }
               }
             }
@@ -415,7 +1052,8 @@
                 "displayName": "Claude Sonnet 5.5",
                 "createdAt": "2026-09-30T00:00:00Z",
                 "maxInputTokens": 1000000,
-                "maxTokens": 128000
+                "maxTokens": 128000,
+                "lifecycle": "active"
               }
             ]
           }
@@ -425,6 +1063,1021 @@
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "getModel",
+      "title": "Get a model",
+      "description": "One Claude model: its context window, output limit, lifecycle and capabilities.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Model id",
+            "minLength": 1,
+            "examples": [
+              "claude-opus-5-5"
+            ]
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "model": "claude-opus-5-5"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "RFC 3339"
+          },
+          "lifecycle": {
+            "type": "string",
+            "enum": [
+              "active",
+              "deprecated",
+              "retired"
+            ]
+          },
+          "line": {
+            "type": "string",
+            "description": "Model family, such as opus"
+          },
+          "maxInputTokens": {
+            "type": "integer"
+          },
+          "maxTokens": {
+            "type": "integer"
+          },
+          "deprecatedAt": {
+            "type": "string"
+          },
+          "retiresAt": {
+            "type": "string"
+          },
+          "capabilities": {
+            "type": "object",
+            "description": "What the model supports, by capability (thinking, effort, image_input, pdf_input, citations, code_execution, server_tools, structured_outputs, batch...)"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "examples": [
+          {
+            "id": "claude-opus-5-5",
+            "displayName": "Claude Opus 5.5",
+            "createdAt": "2026-11-12T00:00:00Z",
+            "lifecycle": "active",
+            "line": "opus",
+            "maxInputTokens": 1000000,
+            "maxTokens": 128000,
+            "capabilities": {
+              "image_input": {
+                "supported": true
+              },
+              "pdf_input": {
+                "supported": true
+              },
+              "citations": {
+                "supported": true
+              },
+              "structured_outputs": {
+                "supported": true
+              }
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "messageBatches",
+      "title": "Message batches",
+      "description": "Send many createMessage requests as one batch at half price (done within 24 hours), then check, list, cancel, delete it or read its results.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "get",
+              "list",
+              "cancel",
+              "delete",
+              "results"
+            ],
+            "description": "create (requests), get, cancel, delete or results (batchId), list"
+          },
+          "requests": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100000,
+            "description": "For create: the requests, each a customId and createMessage input",
+            "items": {
+              "type": "object",
+              "properties": {
+                "customId": {
+                  "type": "string",
+                  "description": "Your id for the request, to match its result: 1-64 letters, digits, - or _",
+                  "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+                },
+                "params": {
+                  "type": "object",
+                  "description": "A createMessage input (prompt or messages, model, maxTokens, attachments, jsonSchema, serverTools...)"
+                }
+              },
+              "required": [
+                "customId",
+                "params"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "batchId": {
+            "type": "string",
+            "description": "For get, cancel, delete, results",
+            "examples": [
+              "msgbatch_01HkcTjaV5uDC8jWR4ZsDV8d"
+            ]
+          },
+          "betas": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Beta features to turn on (the anthropic-beta header)",
+            "examples": [
+              [
+                "mcp-client-2025-11-20"
+              ]
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "For list: batches per page (default 20)"
+          },
+          "afterId": {
+            "type": "string",
+            "description": "For list: the page after this batch id (lastId)"
+          },
+          "beforeId": {
+            "type": "string",
+            "description": "For list: the page before this batch id (firstId)"
+          },
+          "customIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "For results: only these requests"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "create",
+            "requests": [
+              {
+                "customId": "q1",
+                "params": {
+                  "prompt": "Capital of France?",
+                  "maxTokens": 100
+                }
+              },
+              {
+                "customId": "q2",
+                "params": {
+                  "prompt": "Capital of Japan?",
+                  "maxTokens": 100
+                }
+              }
+            ]
+          },
+          {
+            "action": "get",
+            "batchId": "msgbatch_01HkcTjaV5uDC8jWR4ZsDV8d"
+          },
+          {
+            "action": "results",
+            "batchId": "msgbatch_01HkcTjaV5uDC8jWR4ZsDV8d"
+          },
+          {
+            "action": "list",
+            "limit": 10
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "batch": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "processingStatus": {
+                "type": "string",
+                "enum": [
+                  "in_progress",
+                  "canceling",
+                  "ended"
+                ]
+              },
+              "requestCounts": {
+                "type": "object",
+                "properties": {
+                  "processing": {
+                    "type": "integer"
+                  },
+                  "succeeded": {
+                    "type": "integer"
+                  },
+                  "errored": {
+                    "type": "integer"
+                  },
+                  "canceled": {
+                    "type": "integer"
+                  },
+                  "expired": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "expiresAt": {
+                "type": "string"
+              },
+              "endedAt": {
+                "type": "string"
+              },
+              "cancelInitiatedAt": {
+                "type": "string"
+              },
+              "archivedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "processingStatus",
+              "requestCounts"
+            ]
+          },
+          "batches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "processingStatus": {
+                  "type": "string",
+                  "enum": [
+                    "in_progress",
+                    "canceling",
+                    "ended"
+                  ]
+                },
+                "requestCounts": {
+                  "type": "object",
+                  "properties": {
+                    "processing": {
+                      "type": "integer"
+                    },
+                    "succeeded": {
+                      "type": "integer"
+                    },
+                    "errored": {
+                      "type": "integer"
+                    },
+                    "canceled": {
+                      "type": "integer"
+                    },
+                    "expired": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": "string"
+                },
+                "endedAt": {
+                  "type": "string"
+                },
+                "cancelInitiatedAt": {
+                  "type": "string"
+                },
+                "archivedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "processingStatus",
+                "requestCounts"
+              ]
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "firstId": {
+            "type": "string"
+          },
+          "lastId": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "string",
+            "description": "The id of the deleted batch"
+          },
+          "batchId": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "customId": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "succeeded",
+                    "errored",
+                    "canceled",
+                    "expired"
+                  ]
+                },
+                "error": {
+                  "type": "string",
+                  "description": "Why an errored request failed"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "stopReason": {
+                  "type": "string",
+                  "description": "end_turn when done; max_tokens when cut short; tool_use when your tools are called; pause_turn when a long server-tool turn paused (send content back to go on); refusal when declined"
+                },
+                "stopDetails": {
+                  "type": "object",
+                  "description": "Why the model declined, with refusal"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The answer's text"
+                },
+                "json": {
+                  "description": "The text parsed, when it is a JSON object or array"
+                },
+                "thinking": {
+                  "type": "string",
+                  "description": "The thinking summary, when thinking asks for display summarized"
+                },
+                "toolUses": {
+                  "type": "array",
+                  "description": "Calls of your own tools to run; answer each with a tool_result block",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "input": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                },
+                "citations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  },
+                  "description": "What the text cites, as the API gives it (cited_text, document_index, url, title...)"
+                },
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "filename": {
+                        "type": "string"
+                      },
+                      "mimeType": {
+                        "type": "string"
+                      },
+                      "sizeBytes": {
+                        "type": "integer"
+                      },
+                      "createdAt": {
+                        "type": "string",
+                        "description": "RFC 3339"
+                      },
+                      "downloadable": {
+                        "type": "boolean"
+                      },
+                      "expiresAt": {
+                        "type": "string",
+                        "description": "RFC 3339"
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ]
+                  },
+                  "description": "Files code execution made; download them with files (action download)"
+                },
+                "container": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "description": "The code execution container; pass its id as container to keep its files"
+                },
+                "usage": {
+                  "type": "object",
+                  "properties": {
+                    "inputTokens": {
+                      "type": "integer"
+                    },
+                    "outputTokens": {
+                      "type": "integer"
+                    },
+                    "cacheReadInputTokens": {
+                      "type": "integer"
+                    },
+                    "cacheCreationInputTokens": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "content": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  },
+                  "description": "The answer's raw content blocks, when it holds more than text and thinking: send them back as the assistant turn to continue (base64 inside is elided)"
+                }
+              },
+              "required": [
+                "customId",
+                "type"
+              ]
+            },
+            "description": "In any order: match them by customId"
+          }
+        },
+        "examples": [
+          {
+            "batch": {
+              "id": "msgbatch_01HkcTjaV5uDC8jWR4ZsDV8d",
+              "processingStatus": "in_progress",
+              "requestCounts": {
+                "processing": 2,
+                "succeeded": 0,
+                "errored": 0,
+                "canceled": 0,
+                "expired": 0
+              },
+              "createdAt": "2026-12-06T10:00:00Z",
+              "expiresAt": "2026-12-07T10:00:00Z"
+            }
+          },
+          {
+            "batchId": "msgbatch_01HkcTjaV5uDC8jWR4ZsDV8d",
+            "results": [
+              {
+                "customId": "q1",
+                "type": "succeeded",
+                "id": "msg_01",
+                "model": "claude-sonnet-5-5",
+                "stopReason": "end_turn",
+                "text": "Paris.",
+                "usage": {
+                  "inputTokens": 12,
+                  "outputTokens": 4,
+                  "cacheReadInputTokens": 0,
+                  "cacheCreationInputTokens": 0
+                }
+              },
+              {
+                "customId": "q2",
+                "type": "errored",
+                "error": "max_tokens: Field required"
+              }
+            ]
+          },
+          {
+            "deleted": "msgbatch_01HkcTjaV5uDC8jWR4ZsDV8d"
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "files",
+      "title": "Files",
+      "description": "Upload a file once to use it by fileId in messages; list, describe or delete files; download a file code execution or a skill made.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "upload",
+              "list",
+              "get",
+              "delete",
+              "download"
+            ],
+            "description": "upload (data, filename), list, get, delete or download (fileId)"
+          },
+          "fileId": {
+            "type": "string",
+            "description": "For get, delete, download",
+            "examples": [
+              "file_011CNha8iCJcU1wXNR6q4V8w"
+            ]
+          },
+          "data": {
+            "type": "string",
+            "description": "For upload: the bytes, base64 (or a data: URL)",
+            "contentEncoding": "base64"
+          },
+          "filename": {
+            "type": "string",
+            "description": "For upload: the file's name",
+            "examples": [
+              "report.pdf"
+            ]
+          },
+          "mimeType": {
+            "type": "string",
+            "description": "For upload: its media type; default: from a data: URL or the filename (text/plain for text you want as a document)",
+            "examples": [
+              "application/pdf"
+            ]
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "minimum": 3600,
+            "maximum": 7776000,
+            "description": "For upload: delete the file after this long (an hour to 90 days); default: never"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "For list: files per page (default 20)"
+          },
+          "page": {
+            "type": "string",
+            "description": "For list: the nextPage of the previous list"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "description": "For list: only these files (not with limit or page)"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "upload",
+            "data": "JVBERi0xLjQK...",
+            "filename": "report.pdf"
+          },
+          {
+            "action": "list",
+            "limit": 20
+          },
+          {
+            "action": "download",
+            "fileId": "file_011CPMxVD3fHLUhvTqtsQA5w"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "filename": {
+                "type": "string"
+              },
+              "mimeType": {
+                "type": "string"
+              },
+              "sizeBytes": {
+                "type": "integer"
+              },
+              "createdAt": {
+                "type": "string",
+                "description": "RFC 3339"
+              },
+              "downloadable": {
+                "type": "boolean"
+              },
+              "expiresAt": {
+                "type": "string",
+                "description": "RFC 3339"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "filename": {
+                  "type": "string"
+                },
+                "mimeType": {
+                  "type": "string"
+                },
+                "sizeBytes": {
+                  "type": "integer"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "description": "RFC 3339"
+                },
+                "downloadable": {
+                  "type": "boolean"
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "description": "RFC 3339"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            }
+          },
+          "nextPage": {
+            "type": "string",
+            "description": "Pass as page for the next files"
+          },
+          "deleted": {
+            "type": "string"
+          }
+        },
+        "examples": [
+          {
+            "file": {
+              "id": "file_011CNha8iCJcU1wXNR6q4V8w",
+              "filename": "report.pdf",
+              "mimeType": "application/pdf",
+              "sizeBytes": 1024000,
+              "createdAt": "2026-12-06T10:00:00Z",
+              "downloadable": false
+            }
+          },
+          {
+            "deleted": "file_011CNha8iCJcU1wXNR6q4V8w"
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "skills",
+      "title": "Skills",
+      "description": "Upload your own skills (a folder with a SKILL.md) for createMessage's skills, and list, get, delete them and their versions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "list",
+              "get",
+              "delete",
+              "createVersion",
+              "listVersions",
+              "getVersion",
+              "deleteVersion"
+            ],
+            "description": "create (archive or files), list, get or delete (skillId), createVersion (skillId, archive or files), listVersions, getVersion or deleteVersion (skillId, version)"
+          },
+          "skillId": {
+            "type": "string",
+            "description": "For every action but create and list",
+            "examples": [
+              "skill_01AbCdEfGhIjKlMnOpQrStUv"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "description": "For getVersion, deleteVersion: a version id, or latest",
+            "examples": [
+              "skver_01AbCdEfGhIjKlMnOpQrStUv"
+            ]
+          },
+          "displayName": {
+            "type": "string",
+            "description": "For create: a label; default: the SKILL.md name"
+          },
+          "archive": {
+            "type": "string",
+            "description": "For create, createVersion: a zip of the skill's folder, base64",
+            "contentEncoding": "base64",
+            "contentMediaType": "application/zip"
+          },
+          "files": {
+            "type": "array",
+            "description": "For create, createVersion: the skill's files, with SKILL.md at the top of one folder",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "description": "Path in the upload",
+                  "examples": [
+                    "my-skill/SKILL.md"
+                  ]
+                },
+                "data": {
+                  "type": "string",
+                  "description": "The bytes, base64",
+                  "contentEncoding": "base64"
+                }
+              },
+              "required": [
+                "path",
+                "data"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "custom",
+              "anthropic"
+            ],
+            "description": "For list: only your skills or only Anthropic's"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "For list, listVersions: per page (default 20)"
+          },
+          "page": {
+            "type": "string",
+            "description": "For list, listVersions: the nextPage of the previous list"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "create",
+            "files": [
+              {
+                "path": "haiku/SKILL.md",
+                "data": "LS0tCm5hbWU6IGhhaWt1CmRlc2NyaXB0aW9uOiBXcml0ZSBoYWlrdS4KLS0tCldyaXRlIDUtNy01Lgo="
+              }
+            ]
+          },
+          {
+            "action": "list",
+            "source": "custom"
+          },
+          {
+            "action": "listVersions",
+            "skillId": "skill_01AbCdEfGhIjKlMnOpQrStUv"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "displayName": {
+                "type": "string"
+              },
+              "latestVersionId": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string",
+                "description": "custom, anthropic, anthropic_example or plugin"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "updatedAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "latestVersionId": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "description": "custom, anthropic, anthropic_example or plugin"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            }
+          },
+          "version": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "skillId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "skillId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ]
+            }
+          },
+          "nextPage": {
+            "type": "string"
+          },
+          "deleted": {
+            "type": "string",
+            "description": "The id of the deleted skill or version"
+          }
+        },
+        "examples": [
+          {
+            "skill": {
+              "id": "skill_01AbCdEfGhIjKlMnOpQrStUv",
+              "displayName": "haiku",
+              "latestVersionId": "skver_01AbCdEfGhIjKlMnOpQrStUv",
+              "source": "custom",
+              "createdAt": "2026-12-06T10:00:00Z",
+              "updatedAt": "2026-12-06T10:00:00Z"
+            }
+          },
+          {
+            "versions": [
+              {
+                "id": "skver_01AbCdEfGhIjKlMnOpQrStUv",
+                "skillId": "skill_01AbCdEfGhIjKlMnOpQrStUv",
+                "name": "haiku",
+                "description": "Write haiku.",
+                "createdAt": "2026-12-06T10:00:00Z"
+              }
+            ]
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
         "openWorldHint": true
       }
     }
