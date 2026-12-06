@@ -1,0 +1,91 @@
+# Copyright 2026 Contextual, Inc. https://mesher.sh
+# This notice may not be modified or removed.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Update catalog
+
+# Rebuilds catalog.json, the public connector catalog mesher reads for public
+# discovery (MESHER_PUBLIC_CATALOG_URL overrides where it reads it from), and
+# its companion catalog-excluded.json.
+#
+# Runs on a schedule rather than on demand because mesher reads the committed
+# file, not GitHub's search API: one machine spends the rate limit once a day
+# so no install ever has to. scripts/build-catalog.mjs does the work and
+# reports `changed=true` in $GITHUB_OUTPUT only when something other than the
+# timestamp moved, so a quiet day makes no commit.
+on:
+  schedule:
+    # 00:00 UTC daily. GitHub can start scheduled runs late under load, which
+    # is fine: nothing downstream depends on the minute.
+    - cron: "0 0 * * *"
+  # Also dispatched by auto-merge after a merge that changes the paths below
+  # (automerge.yml).
+  workflow_dispatch:
+  push:
+    branches: [main]
+    # A change to how the catalog is built produces the new catalog straight
+    # away, instead of leaving main describing a file that will not match it
+    # until tomorrow.
+    paths:
+      - "scripts/build-catalog.mjs"
+      - "scripts/catalog-rules.mjs"
+      - ".github/workflows/update-catalog.yml"
+
+# A scheduled run and a manual one can collide. The newer one has strictly
+# fresher data, so it wins rather than two jobs racing to commit the same file.
+concurrency:
+  group: update-catalog
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Test the builder before trusting its output
+        run: node --test test/build-catalog.test.mjs test/catalog-rules.test.mjs
+
+      - name: Build the catalog
+        id: build
+        env:
+          # 5,000 requests an hour instead of 60, and it is already here.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/build-catalog.mjs
+
+      - name: Commit the catalog
+        if: steps.build.outputs.changed == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add catalog.json catalog-excluded.json
+          git commit -m 'Update the connector catalog'
+          # main has no branch protection or ruleset, so the bot pushes to it
+          # directly. A push made with the workflow's token starts no other
+          # workflow, so this does not loop. If a ruleset that requires pull
+          # requests is ever added, this must instead push a branch, open a
+          # pull request and merge it (with pull-requests: write), as the
+          # catalog's previous home, agentrq-os-connectors, had to.
+          # A push that loses a race to a newer commit is a stale result: the
+          # next run rebuilds from the new main.
+          git push origin HEAD:main
+
+      - name: Report
+        if: always() && steps.build.outcome == 'success'
+        env:
+          CHANGED: ${{ steps.build.outputs.changed }}
+        run: |
+          if [ "$CHANGED" = true ]; then
+            echo "### Connector catalog updated" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### No change to the connector catalog" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          jq -r '"\(.counts.listed) listed, \(.counts.warned) with warnings, \(.counts.excluded) excluded, generated \(.generatedAt)"' catalog.json >> "$GITHUB_STEP_SUMMARY"

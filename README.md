@@ -70,10 +70,15 @@ crates/kit/          what every connector shares: the transport and settings
                      query building
 scripts/             ci.sh (every CI job), check-coverage.mjs (the 100% gate),
                      affected.mjs (the packages a change touches),
-                     release-assets.sh
+                     release-assets.sh, build-catalog.mjs (builds
+                     catalog.json) and catalog-rules.mjs (the listing rules
+                     it checks each repository's documents against)
 test/                repository rules: mesher-manifest.json vs connectors/,
                      manifests vs Cargo.toml, no connector depending on
                      another, copyright notices; the scripts' tests
+catalog.json         the public connector catalog (generated daily, see Catalog)
+catalog-excluded.json
+                     the repositories it found and left out, with the reasons
 ```
 
 ## Develop
@@ -112,6 +117,50 @@ Each push to `main` that changes code builds every connector and publishes
 one release, tagged `v<date>-<commit>`, with `<name>.wasm` for each connector.
 A `v*` tag pushed by hand releases too. Discover lists the repository through
 its `mesher-connector` topic.
+
+## Catalog
+
+[catalog.json](catalog.json) is the public connector catalog: every public
+GitHub repository with the `mesher-connector` or `mesher-remote-connector`
+topic (or the former `meshersh-connector` and `meshersh-remote-connector`)
+that passes the listing rules, ranked. mesher's public discovery reads it from
+
+```
+https://raw.githubusercontent.com/agentrq/mesher-connectors/main/catalog.json
+```
+
+unless `MESHER_PUBLIC_CATALOG_URL` points elsewhere. mesher reads nine of
+GitHub's fields per row of `repositories` (`full_name`, `description`,
+`stargazers_count`, `html_url`, `owner.avatar_url`, `license.spdx_id`,
+`pushed_at`, `topics`, `private`). Everything else on a row (rank, score,
+warnings, the connectors, remote servers, bundles and release it publishes) is
+extra keys that mesher ignores. The repositories found but not listed are in
+[catalog-excluded.json](catalog-excluded.json), each with the reason.
+
+The [Update catalog](.github/workflows/update-catalog.yml) workflow rebuilds
+both files every day at 00:00 UTC, and whenever the builder changes on `main`.
+It commits them only when something besides the timestamp changed. Build them
+locally with `npm run build:catalog` (set `GITHUB_TOKEN` for the higher rate
+limit).
+
+A repository is listed when:
+
+- a wasm repository (`mesher-connector`) is licensed MIT or Apache-2.0, and
+  its latest release has a `.wasm` asset (one `<name>.wasm` per connector
+  when it publishes several);
+- its connectors are in a root `manifest.json`, or listed in a
+  `mesher-manifest.json` index, in alphanumeric path order. Each manifest
+  needs `icons` and `instructions`;
+- the index may also list up to 100 remote MCP servers in `remotes`
+  (`[{ "file": "<path>.json" }]`, also in alphanumeric order). Each file has
+  the shape of a `remote-connector.json` (`url` over https, optional `name`,
+  `title`, `description`). A remote file that is missing or invalid, or a
+  remote `name` already taken in the repository, keeps the repository out;
+- a remote-only repository (`mesher-remote-connector`) has a valid root
+  `remote-connector.json`. The licence rule doesn't apply to it.
+
+Problems that don't keep a repository out, such as unknown keys or a missing
+description, are listed in its row's `warnings`.
 
 ## License
 
