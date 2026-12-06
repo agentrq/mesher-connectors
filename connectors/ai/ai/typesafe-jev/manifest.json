@@ -3,6 +3,8 @@
   "manifestVersion": 1,
   "mcpVersion": "2026-07-28",
   "name": "typesafe-jev",
+  "group": "ai",
+  "category": "ai",
   "title": "TypeSafe Jev",
   "version": "0.2.0",
   "description": "TypeSafe's Jev decision model through your API key: typed answers about text, JSON or pictures, as yes/no probabilities, a pick among options, a score on a rubric, or a box around something in a picture.",

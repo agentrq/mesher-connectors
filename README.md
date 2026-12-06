@@ -6,20 +6,20 @@ Rust `wasm32-wasip2` component built on
 serves it as an MCP server and as a CLI app. Your API key stays with the host,
 which adds it to each request after the request leaves the component.
 
-### AI models (`connectors/ai/`)
+### AI models (`connectors/ai/ai/`)
 
 | Connector | Key | Tools |
 | --- | --- | --- |
-| [`anthropic`](connectors/ai/anthropic) | `x-api-key` | `createMessage` (text, or JSON matching a schema; effort and adaptive thinking), `countTokens`, `listModels` |
-| [`google-vertex`](connectors/ai/google-vertex) | Google sign-in (OAuth 2.0) | `generateContent`, `countTokens` (Gemini or Claude, token lists), `embed`, `generateImage` (Gemini or Imagen), `editImage`, `upscaleImage`, `speak` (Gemini TTS), `generateVideo` + `getVideo` (Veo), `chatCompletions` (partner and open models), `createClaudeMessage`, `models`, `batches`, `caches`, `tunings` |
-| [`google-vertex-key`](connectors/ai/google-vertex-key) | `x-goog-api-key` | `generateContent` (Gemini on Vertex AI: text, or JSON matching a schema; files by `gs://` URI or base64, Google Search grounding, code execution, function calling, thinking), `countTokens`, `generateImage` (Gemini image models) |
-| [`openai`](connectors/ai/openai) | `Authorization: Bearer` | `createResponse` (Responses API: text, or JSON matching a schema; reasoning effort), `createEmbeddings`, `moderate`, `listModels` |
-| [`typesafe-jev`](connectors/ai/typesafe-jev) | `Authorization: Bearer` | `check` (yes/no probability), `classify` (pick one option), `score` (grade on a rubric), `ask` (several typed questions in one call), `listModels` |
+| [`anthropic`](connectors/ai/ai/anthropic) | `x-api-key` | `createMessage` (text, or JSON matching a schema; effort and adaptive thinking), `countTokens`, `listModels` |
+| [`google-vertex`](connectors/ai/ai/google-vertex) | Google sign-in (OAuth 2.0) | `generateContent`, `countTokens` (Gemini or Claude, token lists), `embed`, `generateImage` (Gemini or Imagen), `editImage`, `upscaleImage`, `speak` (Gemini TTS), `generateVideo` + `getVideo` (Veo), `chatCompletions` (partner and open models), `createClaudeMessage`, `models`, `batches`, `caches`, `tunings` |
+| [`google-vertex-key`](connectors/ai/ai/google-vertex-key) | `x-goog-api-key` | `generateContent` (Gemini on Vertex AI: text, or JSON matching a schema; files by `gs://` URI or base64, Google Search grounding, code execution, function calling, thinking), `countTokens`, `generateImage` (Gemini image models) |
+| [`openai`](connectors/ai/ai/openai) | `Authorization: Bearer` | `createResponse` (Responses API: text, or JSON matching a schema; reasoning effort), `createEmbeddings`, `moderate`, `listModels` |
+| [`typesafe-jev`](connectors/ai/ai/typesafe-jev) | `Authorization: Bearer` | `check` (yes/no probability), `classify` (pick one option), `score` (grade on a rubric), `ask` (several typed questions in one call), `listModels` |
 
 The `aimodels` bundle in [mesher-manifest.json](mesher-manifest.json)
 installs all four at once.
 
-### Remote MCP servers (`remote-connectors/`)
+### Remote MCP servers (`remote-connectors/productivity/cloud-storage/`)
 
 Hosted MCP servers that the catalog lists next to the components. Nothing is
 built or downloaded: adding one points the host at its URL, and the host
@@ -27,8 +27,8 @@ signs in with the server's own OAuth.
 
 | Server | URL | What it does |
 | --- | --- | --- |
-| [`permahost`](remote-connectors/file-hosting/permahost/remote-connector.json) | `https://mcp.permahost.io/mcp` | Permanent file hosting: publish sites, reports, images and files at public URLs that stay up |
-| [`tmphost`](remote-connectors/file-hosting/tmphost/remote-connector.json) | `https://mcp.tmphost.io/mcp` | Ephemeral file hosting: publish HTML, images and files to a temporary URL that expires on its own |
+| [`permahost`](remote-connectors/productivity/cloud-storage/permahost/remote-connector.json) | `https://mcp.permahost.io/mcp` | Permanent file hosting: publish sites, reports, images and files at public URLs that stay up |
+| [`tmphost`](remote-connectors/productivity/cloud-storage/tmphost/remote-connector.json) | `https://mcp.tmphost.io/mcp` | Ephemeral file hosting: publish HTML, images and files to a temporary URL that expires on its own |
 
 Every tool comes with:
 
@@ -50,14 +50,17 @@ API errors come back as tool errors that quote the provider, for example
 
 A remote server: from Discover › **Remote MCP** in the mesher web UI, or
 `mesher install https://mcp.tmphost.io/mcp`. It needs a mesher whose catalog
-reads `remotes` in `mesher-manifest.json` (agentrq/mesher#59); an older
-one cannot read this repository's index at all.
+reads category indexes and per-connector releases (group and category in
+every manifest, mesher-sdk 0.2); an older one cannot read this repository's
+index at all.
 
 A component: from Discover in the mesher web UI (search for the connector or the
-`aimodels` bundle), or with the CLI from a downloaded release asset:
+`aimodels` bundle), or with the CLI from the asset of its own release (tag
+`<name>-v<version>`, see [Release](#release)):
 
 ```sh
-gh release download -R agentrq/mesher-connectors -p anthropic.wasm
+gh release list -R agentrq/mesher-connectors | grep anthropic-v   # its releases
+gh release download anthropic-v0.2.0 -R agentrq/mesher-connectors -p anthropic.wasm
 mesher install ./anthropic.wasm
 mesher anthropic tools auth          # paste the API key
 mesher anthropic tools createMessage -b '{"prompt":"Say hi"}'
@@ -80,12 +83,19 @@ use it.
 ## Layout
 
 ```
-connectors/<category>/<name>/
+mesher-manifest.json the repository index: links one category index per
+                     category, and declares the bundles
+connectors/<group>/<category>/<name>/
                      one connector: Cargo.toml, manifest.json, icon.svg,
-                     skills/, src/. Categories are lowercase, such as ai/
-remote-connectors/<category>/<name>/remote-connector.json
-                     one remote MCP server: its url, name, title and
-                     description, as mesher's catalog reads it
+                     skills/, src/. The group and category are its
+                     manifest's, from mesher's fixed table, such as ai/ai/
+connectors/<group>/<category>/mesher-manifest.json
+                     the category index: every connector (and remote
+                     server) filed there, in path order
+remote-connectors/<group>/<category>/<name>/remote-connector.json
+                     one remote MCP server: its url, group, category, name,
+                     title and description, as mesher's catalog reads it.
+                     A category with no connector keeps its index here
 crates/kit/          what every connector shares: the transport and settings
                      traits (with fakes for tests), error-body reading,
                      query building
@@ -94,11 +104,12 @@ crates/vertex/       what the Vertex AI connectors share: the conversation
                      answer reading and Gemini images
 scripts/             ci.sh (every CI job), check-coverage.mjs (the 100% gate),
                      affected.mjs (the packages a change touches),
-                     release-assets.sh, build-catalog.mjs (builds
+                     release-plan.mjs (the connectors a release run
+                     releases), release-assets.sh, build-catalog.mjs (builds
                      catalog.json) and catalog-rules.mjs (the listing rules
                      it checks each repository's documents against)
-test/                repository rules: mesher-manifest.json vs connectors/
-                     and remote-connectors/,
+test/                repository rules: folders vs groups and categories,
+                     the indexes vs connectors/ and remote-connectors/,
                      manifests vs Cargo.toml, no connector depending on
                      another, copyright notices; the scripts' tests
 catalog.json         the public connector catalog (generated daily, see Catalog)
@@ -138,10 +149,25 @@ fmt and the repository tests (`scripts/ci.sh node`) always cover everything.
 
 ## Release
 
-Each push to `main` that changes code builds every connector and publishes
-one release, tagged `v<date>-<commit>`, with `<name>.wasm` for each connector.
-A `v*` tag pushed by hand releases too. Discover lists the repository through
-its `mesher-connector` topic.
+Each connector is released on its own: a GitHub release tagged
+`<name>-v<version>` (the version in its manifest.json), such as
+`openai-v0.2.0`, whose one asset is `<name>.wasm`. mesher installs a
+connector from the release of its newest such tag that is not a pre-release,
+so one connector releases without the others, and none of them is the
+repository's "latest" release.
+
+A push to `main` releases the connectors it changed: a connector's own files
+make it a candidate, and so do `crates/` and the workspace files for every
+connector (`scripts/release-plan.mjs`, using `scripts/affected.mjs`). A
+connector whose tag already exists is skipped, so bump its version (in
+manifest.json and Cargo.toml) to release a change. The Release workflow can
+also be run by hand for one connector by name, or `all`. Discover lists the
+repository through its `mesher-connector` topic.
+
+```sh
+node scripts/release-plan.mjs --base origin/main   # what a merge would release
+node scripts/release-plan.mjs --all                # every connector not yet released
+```
 
 ## Catalog
 
@@ -171,21 +197,28 @@ limit).
 A repository is listed when:
 
 - a wasm repository (`mesher-connector`) is licensed MIT or Apache-2.0, and
-  its latest release has a `.wasm` asset (one `<name>.wasm` per connector
-  when it publishes several);
-- its connectors are in a root `manifest.json`, or listed in a
-  `mesher-manifest.json` index, in alphanumeric path order. Each manifest
-  needs `icons` and `instructions`;
-- the index may also list up to 100 remote MCP servers in `remotes`
-  (`[{ "file": "<path>.json" }]`, also in alphanumeric order). Each file has
-  the shape of a `remote-connector.json` (`url` over https, optional `name`,
-  `title`, `description`). A remote file that is missing or invalid, or a
-  remote `name` already taken in the repository, keeps the repository out;
+  has a valid `mesher-manifest.json` at its root (none: not listed). The
+  index files everything under a group and one of its categories, from
+  mesher's fixed table: a root names a `group` and `category` and lists
+  `connectors` and `remotes`, or links one category index per category under
+  `categories` and lists nothing itself; `bundles` go at the root only. Each
+  list is in alphanumeric path order; up to 1000 connectors and 1000 remote
+  servers over all categories, 20 bundles of 1 to 100 connectors;
+- each listed manifest has a `group` and `category` matching its index, plus
+  `icons` and `instructions`; each remote file (`url` over https, `group`,
+  `category`, optional `name`, `title`, `description`) is filed as its index
+  says. One that is missing, invalid, filed elsewhere or reuses an earlier
+  name is left out, with a warning, and the rest are listed;
+- each connector has a component: the asset `<name>.wasm` of its newest
+  `<name>-v<semver>` release that is not a pre-release, or else of the
+  latest release (any `.wasm` for a repository's only connector). One
+  without is left out; a repository left with nothing is not listed;
 - a remote-only repository (`mesher-remote-connector`) has a valid root
   `remote-connector.json`. The licence rule doesn't apply to it.
 
-Problems that don't keep a repository out, such as unknown keys or a missing
-description, are listed in its row's `warnings`.
+Problems that don't keep a repository out, such as unknown keys, a missing
+description or a connector left out, are listed in its row's `warnings`.
+Each connector on a row carries its `release` (tag and asset).
 
 ## License
 

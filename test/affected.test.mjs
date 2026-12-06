@@ -32,10 +32,10 @@ const script = new URL('../scripts/affected.mjs', import.meta.url).pathname
 
 const pkg = (group, name) => ({ name, dir: group === 'crates' ? `crates/${name}` : `connectors/${group}/${name}`, group })
 const kit = { name: 'mesher-connectors-kit', dir: 'crates/kit', group: 'crates' }
-const PACKAGES = [kit, pkg('ai', 'anthropic'), pkg('ai', 'openai'), pkg('search', 'brave')]
+const PACKAGES = [kit, pkg('ai/ai', 'anthropic'), pkg('ai/ai', 'openai'), pkg('software/search', 'brave')]
 
-/** `n` connectors named <group>-<i> in `group`. */
-const many = (group, n) => Array.from({ length: n }, (_, i) => pkg(group, `${group}-${String(i).padStart(4, '0')}`))
+/** `n` connectors named <category>-<i> in `group` (`<group>/<category>`). */
+const many = (group, n) => Array.from({ length: n }, (_, i) => pkg(group, `${group.split('/').pop()}-${String(i).padStart(4, '0')}`))
 
 /** Writes `files` ({ path: text }) under a new temporary directory. */
 function tree(files) {
@@ -52,16 +52,16 @@ const cargo = (name) => `[package]\nname = "${name}"\nversion = "0.1.0"\n\n[lib]
 /** A git repository like this one, with main committed and a branch `pr` checked out. */
 function repository() {
   const root = tree({
-    'Cargo.toml': '[workspace]\nmembers = ["crates/kit", "connectors/*/*"]\n',
+    'Cargo.toml': '[workspace]\nmembers = ["crates/kit", "connectors/*/*/*"]\n',
     'README.md': '# connectors\n',
     'crates/kit/Cargo.toml': cargo('mesher-connectors-kit'),
     'crates/kit/src/lib.rs': '',
-    'connectors/ai/openai/Cargo.toml': cargo('openai'),
-    'connectors/ai/openai/src/lib.rs': '',
-    'connectors/ai/anthropic/Cargo.toml': cargo('anthropic'),
-    'connectors/ai/anthropic/src/lib.rs': '',
-    'connectors/search/brave/Cargo.toml': cargo('brave'),
-    'connectors/search/brave/src/lib.rs': '',
+    'connectors/ai/ai/openai/Cargo.toml': cargo('openai'),
+    'connectors/ai/ai/openai/src/lib.rs': '',
+    'connectors/ai/ai/anthropic/Cargo.toml': cargo('anthropic'),
+    'connectors/ai/ai/anthropic/src/lib.rs': '',
+    'connectors/software/search/brave/Cargo.toml': cargo('brave'),
+    'connectors/software/search/brave/src/lib.rs': '',
   })
   mkdirSync(join(root, 'scripts'))
   copyFileSync(script, join(root, 'scripts/affected.mjs'))
@@ -90,13 +90,13 @@ function github(root, argv) {
   return { result, outputs, summary: readFileSync(summary, 'utf8') }
 }
 
-test('workspacePackages lists crates/, then connectors/<category>/<name>, in path order', () => {
+test('workspacePackages lists crates/, then connectors/<group>/<category>/<name>, in path order', () => {
   const root = tree({
     'crates/kit/Cargo.toml': cargo('mesher-connectors-kit'),
     'crates/notes/README.md': 'not a crate',
-    'connectors/search/brave/Cargo.toml': cargo('brave'),
-    'connectors/ai/openai/Cargo.toml': cargo('openai'),
-    'connectors/ai/anthropic/Cargo.toml': cargo('anthropic'),
+    'connectors/software/search/brave/Cargo.toml': cargo('brave'),
+    'connectors/ai/ai/openai/Cargo.toml': cargo('openai'),
+    'connectors/ai/ai/anthropic/Cargo.toml': cargo('anthropic'),
   })
   try {
     assert.deepEqual(workspacePackages(root), PACKAGES)
@@ -116,9 +116,9 @@ test('workspacePackages takes a repository without connectors/ or crates/', () =
 
 test('workspacePackages refuses a package name that is no cargo name', () => {
   for (const text of ['[package]\nversion = "1.0.0"\n', cargo('$(touch x)'), cargo('')]) {
-    const root = tree({ 'connectors/ai/bad/Cargo.toml': text })
+    const root = tree({ 'connectors/ai/ai/bad/Cargo.toml': text })
     try {
-      assert.throws(() => workspacePackages(root), /connectors\/ai\/bad\/Cargo\.toml: no valid package name/)
+      assert.throws(() => workspacePackages(root), /connectors\/ai\/ai\/bad\/Cargo\.toml: no valid package name/)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
@@ -127,12 +127,12 @@ test('workspacePackages refuses a package name that is no cargo name', () => {
 
 test('a change under a connector checks that connector, once, in path order', () => {
   const files = [
-    'connectors/ai/openai/src/lib.rs',
-    'connectors/search/brave/manifest.json',
-    'connectors/ai/openai/skills/openai-models/SKILL.md',
-    'connectors/ai/openai/Cargo.toml',
+    'connectors/ai/ai/openai/src/lib.rs',
+    'connectors/software/search/brave/manifest.json',
+    'connectors/ai/ai/openai/skills/openai-models/SKILL.md',
+    'connectors/ai/ai/openai/Cargo.toml',
   ]
-  assert.deepEqual(affected(files, PACKAGES), { workspace: false, packages: [pkg('ai', 'openai'), pkg('search', 'brave')] })
+  assert.deepEqual(affected(files, PACKAGES), { workspace: false, packages: [pkg('ai/ai', 'openai'), pkg('software/search', 'brave')] })
 })
 
 test('a change to crates/, a workspace file or the CI checks every package', () => {
@@ -151,7 +151,8 @@ test('docs, tests, deleted connectors and stray files check nothing', () => {
     '.github/workflows/release.yml',
     'scripts/release-assets.sh',
     'connectors/ai/README.md',
-    'connectors/ai/gone/src/lib.rs',
+    'connectors/ai/ai/mesher-manifest.json',
+    'connectors/ai/ai/gone/src/lib.rs',
     'docs/Cargo.toml',
   ]
   assert.deepEqual(affected(files, PACKAGES), { workspace: false, packages: [] })
@@ -159,7 +160,7 @@ test('docs, tests, deleted connectors and stray files check nothing', () => {
 })
 
 test('flags spells packages as cargo arguments', () => {
-  assert.equal(flags([pkg('ai', 'openai'), pkg('search', 'brave')]), '-p openai -p brave')
+  assert.equal(flags([pkg('ai/ai', 'openai'), pkg('software/search', 'brave')]), '-p openai -p brave')
   assert.equal(flags([]), '')
 })
 
@@ -169,21 +170,21 @@ test('no package makes no group, a few make one', () => {
   assert.deepEqual(groups({ workspace: false, packages: PACKAGES.slice(1, 3) }), [
     { name: 'affected', packages: '-p anthropic -p openai' },
   ])
-  const most = many('ai', PER_JOB)
+  const most = many('ai/ai', PER_JOB)
   assert.deepEqual(groups({ workspace: false, packages: most }), [{ name: 'affected', packages: flags(most) }])
 })
 
 test('many packages split by category, a big category in near-equal chunks', () => {
-  const packages = [kit, ...many('ai', 61), ...many('search', 2)]
+  const packages = [kit, ...many('ai/ai', 61), ...many('software/search', 2)]
   assert.deepEqual(groups({ workspace: true, packages }), [
     { name: 'crates', packages: '-p mesher-connectors-kit' },
-    { name: 'ai-1', packages: flags(packages.slice(1, 22)) },
-    { name: 'ai-2', packages: flags(packages.slice(22, 43)) },
-    { name: 'ai-3', packages: flags(packages.slice(43, 62)) },
-    { name: 'search', packages: '-p search-0000 -p search-0001' },
+    { name: 'ai/ai-1', packages: flags(packages.slice(1, 22)) },
+    { name: 'ai/ai-2', packages: flags(packages.slice(22, 43)) },
+    { name: 'ai/ai-3', packages: flags(packages.slice(43, 62)) },
+    { name: 'software/search', packages: '-p search-0000 -p search-0001' },
   ])
   const affectedOnly = groups({ workspace: false, packages: packages.slice(1) }, 40)
-  assert.deepEqual(affectedOnly.map((group) => group.name), ['ai-1', 'ai-2', 'search'])
+  assert.deepEqual(affectedOnly.map((group) => group.name), ['ai/ai-1', 'ai/ai-2', 'software/search'])
   assert.equal(affectedOnly[0].packages.split(' -p ').length, 31)
 })
 
@@ -221,8 +222,8 @@ test('parseArgs takes --base or --all, --github and --per-job', () => {
 test('run checks the connectors a branch changed, and writes the GitHub outputs', () => {
   const root = repository()
   try {
-    writeFileSync(join(root, 'connectors/search/brave/src/lib.rs'), '// changed')
-    writeFileSync(join(root, 'connectors/ai/openai/src/lib.rs'), '// changed')
+    writeFileSync(join(root, 'connectors/software/search/brave/src/lib.rs'), '// changed')
+    writeFileSync(join(root, 'connectors/ai/ai/openai/src/lib.rs'), '// changed')
     writeFileSync(join(root, 'README.md'), '# changed')
     commit(root, 'change two connectors')
     const { result, outputs, summary } = github(root, ['--base', 'main'])
@@ -258,7 +259,7 @@ test('run checks nothing for a docs change, and everything for --all or a kit ch
     commit(root, 'kit')
     const split = github(root, ['--base', 'main', '--per-job', '2'])
     assert.equal(split.result.line, '--workspace')
-    assert.deepEqual(JSON.parse(split.outputs.matrix).map((group) => group.name), ['crates', 'ai', 'search'])
+    assert.deepEqual(JSON.parse(split.outputs.matrix).map((group) => group.name), ['crates', 'ai/ai', 'software/search'])
 
     // Without a step summary file (a local --github run), only the outputs are written.
     const out = join(root, '.out')
@@ -272,14 +273,14 @@ test('run checks nothing for a docs change, and everything for --all or a kit ch
 test('changedFiles lists a renamed connector as gone and new', () => {
   const root = repository()
   try {
-    renameSync(join(root, 'connectors/ai/anthropic'), join(root, 'connectors/ai/claude'))
-    writeFileSync(join(root, 'connectors/ai/claude/Cargo.toml'), cargo('claude'))
+    renameSync(join(root, 'connectors/ai/ai/anthropic'), join(root, 'connectors/ai/ai/claude'))
+    writeFileSync(join(root, 'connectors/ai/ai/claude/Cargo.toml'), cargo('claude'))
     commit(root, 'rename')
     assert.deepEqual(changedFiles('main', root), [
-      'connectors/ai/anthropic/Cargo.toml',
-      'connectors/ai/anthropic/src/lib.rs',
-      'connectors/ai/claude/Cargo.toml',
-      'connectors/ai/claude/src/lib.rs',
+      'connectors/ai/ai/anthropic/Cargo.toml',
+      'connectors/ai/ai/anthropic/src/lib.rs',
+      'connectors/ai/ai/claude/Cargo.toml',
+      'connectors/ai/ai/claude/src/lib.rs',
     ])
     assert.equal(run(['--base', 'main'], root).line, '-p claude')
     assert.throws(() => changedFiles('no-such-ref', root), /unknown revision/)
@@ -291,7 +292,7 @@ test('changedFiles lists a renamed connector as gone and new', () => {
 test('the command line prints the cargo arguments, and exits 2 on a bad call', () => {
   const root = repository()
   try {
-    writeFileSync(join(root, 'connectors/ai/openai/src/lib.rs'), '// changed')
+    writeFileSync(join(root, 'connectors/ai/ai/openai/src/lib.rs'), '// changed')
     commit(root, 'openai')
     const cli = (...args) => spawnSync(process.execPath, [join(root, 'scripts/affected.mjs'), ...args], { cwd: tmpdir(), encoding: 'utf8' })
 

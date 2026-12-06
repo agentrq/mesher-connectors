@@ -3,6 +3,8 @@
   "manifestVersion": 1,
   "mcpVersion": "2026-07-28",
   "name": "anthropic",
+  "group": "ai",
+  "category": "ai",
   "title": "Anthropic",
   "version": "0.2.0",
   "description": "Anthropic's Claude models through your API key: text or JSON from the Messages API with images, PDFs, citations, web search, code execution, skills and tool use; token counts, models, message batches, files and skills.",

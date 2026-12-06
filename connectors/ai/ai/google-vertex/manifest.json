@@ -3,6 +3,8 @@
   "manifestVersion": 1,
   "mcpVersion": "2026-07-28",
   "name": "google-vertex",
+  "group": "ai",
+  "category": "ai",
   "title": "Google Vertex AI",
   "version": "0.1.0",
   "description": "Vertex AI (the Gemini Enterprise Agent Platform) through Google sign-in: Gemini text, JSON, files, tools and thinking; token counts; embeddings; Gemini and Imagen images; speech; Veo video; partner models and Claude; batches, context caches and tuning.",

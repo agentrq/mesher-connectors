@@ -1,0 +1,13 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
+  "manifestVersion": 1,
+  "group": "ai",
+  "category": "ai",
+  "connectors": [
+    { "manifest": "connectors/ai/ai/anthropic/manifest.json" },
+    { "manifest": "connectors/ai/ai/google-vertex-key/manifest.json" },
+    { "manifest": "connectors/ai/ai/google-vertex/manifest.json" },
+    { "manifest": "connectors/ai/ai/openai/manifest.json" },
+    { "manifest": "connectors/ai/ai/typesafe-jev/manifest.json" }
+  ]
+}

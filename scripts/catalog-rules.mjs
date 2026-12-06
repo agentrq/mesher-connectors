@@ -6,14 +6,17 @@
  * The files a connector repository publishes, and whether they are those files.
  *
  * A connector is an MCP server compiled to a wasm component, attached to a
- * GitHub release and described by a `manifest.json`. A repository that publishes
- * several lists them in a `mesher-manifest.json` at its root, which may also
- * list remote MCP servers, each in a file shaped like a `remote-connector.json`.
- * These formats are defined by the server, in `crates/domain/src/catalog/` of
- * `agentrq/mesher` — this module is a second reader of the same documents,
- * and every rule below is there to match a rule in `manifest.rs`, `index.rs`,
- * `remote_file.rs` or `connector_id.rs`. When one of those changes, this
- * changes with it.
+ * GitHub release and described by a `manifest.json`. A repository lists its
+ * connectors in a `mesher-manifest.json` at its root, filed by group and
+ * category: one category at the root, or one category index per category. An
+ * index may also list remote MCP servers, each in a file shaped like a
+ * `remote-connector.json`. These formats are defined by the server, in
+ * `crates/domain/src/catalog/` of `agentrq/mesher` and in the SDK's
+ * `mesher-manifest` crate (`taxonomy.rs`) — this module is a second reader of
+ * the same documents, and every rule below is there to match a rule in
+ * `index.rs`, `remote_file.rs`, `connector_id.rs`, the manifest's
+ * `classification` rule, or the bundle rules of `accounts/bundle.rs`. When one
+ * of those changes, this changes with it.
  *
  * ## Why a second reader is worth having
  *
@@ -28,12 +31,13 @@
  *
  * - An **error** is something the catalog will not list: a document that is
  *   not JSON, a `manifestVersion` that is not 1, a name that is not a connector
- *   id, a path that leaves the repository — or a manifest with no `icons` or
- *   no `instructions`, or an index that does not list its connectors (or its
- *   remotes) in alphanumeric order. The first group the server would refuse too; the rest
- *   is the catalog's own bar, and it is deliberate: the server installs
- *   whatever it can, but the catalog lists only a connector that shows an
- *   icon, tells the model how to use it, and sits in an order a reader can scan.
+ *   id, a group or category not in the table, a path that leaves the
+ *   repository — or a manifest with no `icons` or no `instructions`, or an
+ *   index that does not list its connectors (or its remotes) in alphanumeric
+ *   order. The first group the server would refuse too; the rest is the
+ *   catalog's own bar, and it is deliberate: the server installs whatever it
+ *   can, but the catalog lists only a connector that shows an icon, tells the
+ *   model how to use it, and sits in an order a reader can scan.
  * - A **warning** is everything that depends on a version or on judgement — an
  *   unknown key (today's server refuses it, a newer one may not), a connector
  *   with no description, a repository whose licence the catalog does not
@@ -45,26 +49,59 @@
  * worth the same care as anything else a person reads.
  */
 
-/** The file a repository publishing several connectors must have at its root. */
+/** The file at a repository's root that lists what it publishes. */
 export const INDEX_FILE = 'mesher-manifest.json'
 
-/** The file describing one connector. At the root, unless the index moves it. */
+/** The file describing one connector. */
 export const MANIFEST_FILE = 'manifest.json'
 
 /** Both files carry this, and it is always 1. */
 export const MANIFEST_VERSION = 1
 
-/** `index.rs`: the most connectors, remote servers and bundles one index may list. */
-export const INDEX_MAX_CONNECTORS = 100
-export const INDEX_MAX_REMOTES = 100
+/**
+ * `index.rs`: the most connectors and remote servers one repository may list
+ * over all its categories, the most bundles its root may declare, and the
+ * most connectors in one bundle. These are the server's defaults; an operator
+ * may change them on their own server, but the public catalog reads these.
+ */
+export const INDEX_MAX_CONNECTORS = 1000
+export const INDEX_MAX_REMOTES = 1000
 export const INDEX_MAX_BUNDLES = 20
+export const INDEX_MAX_BUNDLE_CONNECTORS = 100
 export const INDEX_BUNDLE_DESCRIPTION_MAX_LEN = 4096
 
+/** `accounts/bundle.rs`: a bundle's name and title. */
+export const BUNDLE_NAME_RE = /^[a-z0-9]{1,32}$/
+const BUNDLE_TITLE_MAX_LEN = 32
+
 /** `index.rs`: the keys an index may carry. */
-export const INDEX_KEYS = new Set(['$schema', 'manifestVersion', 'connectors', 'remotes', 'bundles'])
+export const INDEX_KEYS = new Set(['$schema', 'manifestVersion', 'group', 'category', 'connectors', 'remotes', 'categories', 'bundles'])
+
+/** `index.rs`: the keys of a `categories` entry and of a bundle. */
+const LINK_KEYS = ['group', 'category', 'index']
+const BUNDLE_KEYS = ['name', 'title', 'description', 'icons', 'connectors']
 
 /** `index.rs`: the longest file path an index may hold. */
 const PATH_MAX_LEN = 256
+
+/**
+ * `mesher_manifest::taxonomy::GROUPS`: every group, and the categories of
+ * each, in the SDK's order. A connector, a remote server and an index are
+ * filed under one group and one of its own categories; nothing else is a
+ * valid filing.
+ */
+export const GROUPS = new Map([
+  ['productivity', ['documents', 'cloud-storage', 'email', 'communication', 'calendar', 'project-management', 'customer-support', 'hr', 'automation']],
+  ['sales-marketing', ['crm', 'marketing']],
+  ['finance', ['payments', 'finance', 'crypto']],
+  ['commerce', ['ecommerce', 'local-business', 'real-estate']],
+  ['ai', ['ai', 'video-audio', 'design', 'machine-learning']],
+  ['software', ['developer-tools', 'cloud-platforms', 'databases', 'security', 'search', 'iot']],
+  ['data', ['government-legal', 'health', 'education', 'news']],
+  ['travel', ['travel', 'entertainment']],
+  ['utilities', ['utilities']],
+  ['social-media', ['social-media']],
+])
 
 /**
  * `connector_id.rs`: `^[a-z][a-z0-9-]{0,62}$`.
@@ -80,6 +117,8 @@ export const MANIFEST_KEYS = new Set([
   'manifestVersion',
   'mcpVersion',
   'name',
+  'group',
+  'category',
   'title',
   'version',
   'description',
@@ -99,6 +138,9 @@ export const MANIFEST_KEYS = new Set([
   'workflow',
 ])
 
+/** `remote_file.rs`: the keys a remote file may carry. */
+export const REMOTE_KEYS = new Set(['url', 'group', 'category', 'name', 'title', 'description'])
+
 /**
  * The licences the public catalog accepts for a wasm connector.
  *
@@ -115,6 +157,10 @@ export const ACCEPTED_LICENSES = new Set([
 const fail = (reason) => ({ ok: false, reason })
 const str = (value) => (typeof value === 'string' ? value.trim() : '')
 const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+const present = (value) => value !== undefined && value !== null
+/** Whether a list field lists something: an empty array, like none, does not. */
+const lists = (value) => present(value) && !(Array.isArray(value) && value.length === 0)
+const quoted = (keys) => keys.map((key) => `"${key}"`).join(', ')
 
 /** Whether the catalog lists a wasm connector under this licence. */
 export function isAcceptedLicense(spdxId) {
@@ -138,9 +184,38 @@ export function licenseReason(spdxId) {
 }
 
 /**
- * A repository-relative path an index lists — a connector's manifest or a
- * remote server's file — or why it is not one. `index.rs` holds both to the
- * same rules (`ManifestPath`).
+ * A group and one of its categories, or why they are not: `taxonomy.rs`'s
+ * `Classification::parse`, word for word. `filed` is `<group>/<category>`,
+ * as the server writes it.
+ */
+export function parseClassification(group, category) {
+  const categories = typeof group === 'string' ? GROUPS.get(group) : undefined
+  if (!categories) {
+    return fail(`${JSON.stringify(group ?? null)} is not a group: use one of ${[...GROUPS.keys()].join(', ')}.`)
+  }
+  if (typeof category !== 'string' || !categories.includes(category)) {
+    return fail(`${JSON.stringify(category ?? null)} is not a category of ${group}: use one of ${categories.join(', ')}.`)
+  }
+  return { ok: true, group, category, filed: `${group}/${category}` }
+}
+
+const SEMVER_RE =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/
+
+/**
+ * A semantic version, as the `semver` crate parses one, or null: a
+ * manifest's `version`, and the `<version>` of a `<name>-v<version>` tag.
+ */
+export function parseSemver(text) {
+  const match = SEMVER_RE.exec(String(text))
+  if (!match) return null
+  return { major: BigInt(match[1]), minor: BigInt(match[2]), patch: BigInt(match[3]), pre: match[4] ?? '', build: match[5] ?? '' }
+}
+
+/**
+ * A repository-relative path an index lists — a connector's manifest, a
+ * remote server's file or a category index — or why it is not one.
+ * `index.rs` holds them all to the same rules (`ManifestPath`).
  */
 export function parseFilePath(value) {
   const path = str(value)
@@ -172,11 +247,11 @@ export function parseFilePath(value) {
  * like `icons` and `instructions`: the server installs a misordered index fine,
  * but the catalog will not list it.
  */
-function checkOrder(paths, what) {
+function checkOrder(paths, what, file) {
   for (let i = 1; i < paths.length; i += 1) {
     if (paths[i] < paths[i - 1]) {
       return fail(
-        `${INDEX_FILE}: "${paths[i]}" is listed after "${paths[i - 1]}", ` +
+        `${file}: "${paths[i]}" is listed after "${paths[i - 1]}", ` +
           `but ${what} must be listed in alphanumeric order.`,
       )
     }
@@ -184,135 +259,269 @@ function checkOrder(paths, what) {
   return { ok: true }
 }
 
-/**
- * The index's `remotes`: the files naming the remote MCP servers it lists.
- *
- * `listed` holds the connector manifest paths already read: one path is one
- * file, so it cannot be both a manifest and a remote server (`index.rs`).
- */
-function parseRemotes(raw, listed) {
-  if (raw === undefined) return { ok: true, remotes: [] }
-  if (!Array.isArray(raw)) return fail(`${INDEX_FILE}: "remotes" must be an array.`)
-  if (raw.length > INDEX_MAX_REMOTES) {
-    return fail(`${INDEX_FILE}: at most ${INDEX_MAX_REMOTES} remote servers, not ${raw.length}.`)
+/** An index document, read: JSON, an object, version 1. */
+function readIndexDocument(source, file) {
+  let doc
+  try {
+    doc = JSON.parse(source)
+  } catch (error) {
+    return fail(`${file} is not valid JSON: ${error.message}`)
   }
-
-  const remotes = []
-  for (const item of raw) {
-    if (!isPlainObject(item)) return fail(`${INDEX_FILE}: "remotes" holds an entry that is not an object.`)
-    const unknown = Object.keys(item).filter((key) => key !== 'file')
-    if (unknown.length > 0) {
-      // `RawRemote` denies unknown fields: the server refuses the whole index.
-      return fail(`${INDEX_FILE}: a "remotes" entry holds only "file", not ${unknown.map((k) => `"${k}"`).join(', ')}.`)
-    }
-    const parsed = parseFilePath(item.file)
-    if (!parsed.ok) return fail(`${INDEX_FILE}: ${parsed.reason}`)
-    if (listed.includes(parsed.path) || remotes.includes(parsed.path)) {
-      return fail(`${INDEX_FILE}: it lists "${parsed.path}" twice.`)
-    }
-    remotes.push(parsed.path)
+  if (!isPlainObject(doc)) return fail(`${file} must be a JSON object.`)
+  if (doc.manifestVersion !== MANIFEST_VERSION) {
+    return fail(`${file}: "manifestVersion" must be ${MANIFEST_VERSION}, not ${JSON.stringify(doc.manifestVersion ?? null)}.`)
   }
-
-  const order = checkOrder(remotes, 'remotes')
-  if (!order.ok) return order
-  return { ok: true, remotes }
+  return { ok: true, doc }
 }
 
+/** The warning for keys an index carries that `index.rs` does not know. */
+function unknownIndexKeys(doc, file) {
+  const unknown = Object.keys(doc).filter((key) => !INDEX_KEYS.has(key))
+  if (unknown.length === 0) return []
+  return [`${file} has ${unknown.length > 1 ? 'keys' : 'a key'} the server does not know: ${quoted(unknown)}.`]
+}
+
+/**
+ * One list of an index — `connectors` (each `{ "manifest": … }`) or
+ * `remotes` (each `{ "file": … }`) — as paths, in order. `seen` holds the
+ * paths already listed in this index: one path is one file, so it cannot be
+ * both a manifest and a remote server, nor either twice (`index.rs`).
+ */
+function parseEntries(doc, { key, field, noun, max, file, seen }) {
+  const raw = doc[key]
+  if (!present(raw)) return { ok: true, paths: [] }
+  if (!Array.isArray(raw)) return fail(`${file}: "${key}" must be an array.`)
+  if (raw.length > max) return fail(`${file}: lists ${raw.length} ${noun}, at most ${max} are allowed.`)
+
+  const paths = []
+  for (const item of raw) {
+    if (!isPlainObject(item)) return fail(`${file}: "${key}" holds an entry that is not an object.`)
+    const unknown = Object.keys(item).filter((name) => name !== field)
+    if (unknown.length > 0) {
+      // `RawEntry` and `RawRemote` deny unknown fields: the server refuses the
+      // whole index.
+      return fail(`${file}: a "${key}" entry holds only "${field}", not ${quoted(unknown)}.`)
+    }
+    const parsed = parseFilePath(item[field])
+    if (!parsed.ok) return fail(`${file}: ${parsed.reason}`)
+    if (seen.has(parsed.path)) return fail(`${file}: "${parsed.path}" is listed twice.`)
+    seen.add(parsed.path)
+    paths.push(parsed.path)
+  }
+
+  const order = checkOrder(paths, key, file)
+  if (!order.ok) return order
+  return { ok: true, paths }
+}
+
+/**
+ * What one category lists: a category index, or the root of a repository
+ * with one category. It names its group and category and lists at least one
+ * connector or remote server.
+ */
+function parseCategory(doc, file) {
+  if (!present(doc.group) || !present(doc.category)) {
+    return fail(`${file}: name a "group" and a "category", or link to category indexes under "categories".`)
+  }
+  const filed = parseClassification(doc.group, doc.category)
+  if (!filed.ok) return fail(`${file}: ${filed.reason}`)
+  if (!lists(doc.connectors) && !lists(doc.remotes)) {
+    return fail(`${file}: ${filed.filed} lists no connector and no remote server.`)
+  }
+
+  const seen = new Set()
+  const manifests = parseEntries(doc, { key: 'connectors', field: 'manifest', noun: 'connectors', max: INDEX_MAX_CONNECTORS, file, seen })
+  if (!manifests.ok) return manifests
+  const remotes = parseEntries(doc, { key: 'remotes', field: 'file', noun: 'remote servers', max: INDEX_MAX_REMOTES, file, seen })
+  if (!remotes.ok) return remotes
+
+  return { ok: true, category: { group: filed.group, category: filed.category, manifests: manifests.paths, remotes: remotes.paths } }
+}
+
+/** A root's `categories`: the category index of each category it files under. */
+function parseLinks(raw) {
+  if (!Array.isArray(raw)) return fail(`${INDEX_FILE}: "categories" must be an array.`)
+  if (raw.length === 0) return fail(`${INDEX_FILE}: "categories" is empty.`)
+
+  const filedSeen = new Set()
+  const paths = new Set()
+  const sections = []
+  for (const item of raw) {
+    if (!isPlainObject(item)) return fail(`${INDEX_FILE}: "categories" holds an entry that is not an object.`)
+    const unknown = Object.keys(item).filter((key) => !LINK_KEYS.includes(key))
+    if (unknown.length > 0) {
+      return fail(`${INDEX_FILE}: a "categories" entry holds only "group", "category" and "index", not ${quoted(unknown)}.`)
+    }
+    const filed = parseClassification(item.group, item.category)
+    if (!filed.ok) return fail(`${INDEX_FILE}: categories: ${filed.reason}`)
+    if (filedSeen.has(filed.filed)) return fail(`${INDEX_FILE}: ${filed.filed} is listed twice.`)
+    filedSeen.add(filed.filed)
+
+    const index = parseFilePath(item.index)
+    if (!index.ok) return fail(`${INDEX_FILE}: ${index.reason}`)
+    if (index.path === INDEX_FILE || paths.has(index.path)) {
+      return fail(`${INDEX_FILE}: "${index.path}" cannot be a category index here.`)
+    }
+    paths.add(index.path)
+    sections.push({ group: filed.group, category: filed.category, index: index.path })
+  }
+  return { ok: true, sections }
+}
+
+/** A bundle's `icons`: absent, or a list of icons whose `src` is https: or data:. */
+function validBundleIcons(icons) {
+  if (!present(icons)) return true
+  if (!Array.isArray(icons)) return false
+  return icons.every((icon) => {
+    const src = typeof icon?.src === 'string' ? icon.src : ''
+    return src.startsWith('https://') || src.startsWith('data:')
+  })
+}
+
+/** The root's `bundles`, as `index.rs` and `accounts/bundle.rs` check them. */
 function parseBundles(raw) {
-  if (raw === undefined) return { ok: true, bundles: [] }
+  if (!present(raw)) return { ok: true, bundles: [] }
   if (!Array.isArray(raw)) return fail(`${INDEX_FILE}: "bundles" must be an array.`)
   if (raw.length > INDEX_MAX_BUNDLES) {
-    return fail(`${INDEX_FILE}: at most ${INDEX_MAX_BUNDLES} bundles, not ${raw.length}.`)
+    return fail(`${INDEX_FILE}: declares ${raw.length} bundles, at most ${INDEX_MAX_BUNDLES} are allowed.`)
   }
 
   const bundles = []
   const claimed = new Set()
   for (const item of raw) {
     if (!isPlainObject(item)) return fail(`${INDEX_FILE}: "bundles" holds an entry that is not a bundle.`)
-
-    const name = str(item.name)
-    if (!CONNECTOR_ID_RE.test(name)) {
-      return fail(`${INDEX_FILE}: "${name || '(none)'}" is not a bundle name: a lowercase letter, then lowercase letters, digits or '-'.`)
+    const unknown = Object.keys(item).filter((key) => !BUNDLE_KEYS.includes(key))
+    if (unknown.length > 0) {
+      return fail(`${INDEX_FILE}: a bundle holds only "name", "title", "description", "icons" and "connectors", not ${quoted(unknown)}.`)
     }
-    if (claimed.has(name)) return fail(`${INDEX_FILE}: it declares the bundle "${name}" twice.`)
 
+    const name = typeof item.name === 'string' ? item.name : ''
+    if (!BUNDLE_NAME_RE.test(name)) {
+      return fail(`${INDEX_FILE}: bundles: ${JSON.stringify(name)} is not a bundle name: use 1 to 32 lowercase letters and digits.`)
+    }
+    if (claimed.has(name)) return fail(`${INDEX_FILE}: bundle "${name}" is declared twice.`)
+    const bad = (why) => fail(`${INDEX_FILE}: bundle "${name}": ${why}`)
+
+    const rawTitle = present(item.title) ? item.title : name
+    const title = typeof rawTitle === 'string' ? rawTitle.trim() : ''
+    if (title === '' || [...title].length > BUNDLE_TITLE_MAX_LEN || /[\u0000-\u001f\u007f-\u009f]/.test(title)) {
+      return bad(`${JSON.stringify(rawTitle)} is not a bundle title: use 1 to ${BUNDLE_TITLE_MAX_LEN} characters.`)
+    }
+    if (present(item.description) && typeof item.description !== 'string') return bad('its description must be text.')
     const description = str(item.description)
-    if (description.length > INDEX_BUNDLE_DESCRIPTION_MAX_LEN) {
-      return fail(`${INDEX_FILE}: the bundle "${name}" has a description longer than ${INDEX_BUNDLE_DESCRIPTION_MAX_LEN} characters.`)
+    if ([...(item.description ?? '')].length > INDEX_BUNDLE_DESCRIPTION_MAX_LEN) {
+      return bad(`its description is too long: at most ${INDEX_BUNDLE_DESCRIPTION_MAX_LEN} characters.`)
     }
-    if (!Array.isArray(item.connectors) || item.connectors.length === 0) {
-      return fail(`${INDEX_FILE}: the bundle "${name}" must list the connectors in it.`)
+    if (!validBundleIcons(item.icons)) return bad('an icon src must be an https: URL or a data: URI.')
+
+    const listed = Array.isArray(item.connectors) ? item.connectors : []
+    if (listed.length === 0 || listed.length > INDEX_MAX_BUNDLE_CONNECTORS) {
+      return bad(`list 1 to ${INDEX_MAX_BUNDLE_CONNECTORS} connectors.`)
     }
-    const connectors = item.connectors.map(str)
-    const bad = connectors.find((id) => !CONNECTOR_ID_RE.test(id))
-    if (bad !== undefined) {
-      return fail(`${INDEX_FILE}: the bundle "${name}" lists "${bad || '(none)'}", which is not a connector name.`)
+    const connectors = []
+    for (const id of listed) {
+      if (typeof id !== 'string' || !CONNECTOR_ID_RE.test(id)) return bad(`${JSON.stringify(id)} is not a connector name.`)
+      if (connectors.includes(id)) return bad(`${id} is listed twice.`)
+      connectors.push(id)
     }
 
     claimed.add(name)
-    bundles.push({ name, title: str(item.title) || name, description, connectors })
+    bundles.push({ name, title, description, connectors })
   }
   return { ok: true, bundles }
 }
 
 /**
- * Reads a `mesher-manifest.json`.
+ * Reads a repository's root `mesher-manifest.json`.
  *
- * The file is optional: a repository publishing one connector keeps its
- * `manifest.json` at the root and needs no index. A repository publishing
- * several must have one, which is a rule only the release can confirm — so it is
- * checked in the builder, where the release is, and not here.
+ * The catalog lists a repository by its index alone: one with none, or with
+ * one that breaks these rules, is not listed. A root either
  *
- * Besides `connectors` it may list `remotes`, each `{ "file": "<path>" }` to a
- * file shaped like a `remote-connector.json`. Their paths follow the manifest
- * paths' rules, and no path is listed twice across the two lists. The files
- * themselves are read by the builder, like the manifests.
+ * - names a `group` and a `category` and lists `connectors`, `remotes` or
+ *   both (`{ "manifest": … }` and `{ "file": … }`), as one category; or
+ * - links to one category index per category under `categories`
+ *   (`{ "group", "category", "index" }`) and lists nothing itself.
+ *
+ * `bundles` are declared at the root only. `index.sections` holds each
+ * category: listed (`{ group, category, manifests, remotes }`) or linked
+ * (`{ group, category, index }`), whose file `parseCategoryIndex` reads.
  */
 export function parseIndex(source) {
-  if (source === null || source === undefined) return { ok: true, index: null }
-
-  let doc
-  try {
-    doc = JSON.parse(source)
-  } catch (error) {
-    return fail(`${INDEX_FILE} is not valid JSON: ${error.message}`)
+  if (!present(source)) {
+    return fail(`No ${INDEX_FILE} in this repository: the catalog lists a repository by its index.`)
   }
-  if (!isPlainObject(doc)) return fail(`${INDEX_FILE} must be a JSON object.`)
-  if (doc.manifestVersion !== MANIFEST_VERSION) {
-    return fail(`${INDEX_FILE}: "manifestVersion" must be ${MANIFEST_VERSION}, not ${JSON.stringify(doc.manifestVersion ?? null)}.`)
-  }
-  if (!Array.isArray(doc.connectors) || doc.connectors.length === 0) {
-    return fail(`${INDEX_FILE}: "connectors" must list at least one connector.`)
-  }
-  if (doc.connectors.length > INDEX_MAX_CONNECTORS) {
-    return fail(`${INDEX_FILE}: at most ${INDEX_MAX_CONNECTORS} connectors, not ${doc.connectors.length}.`)
-  }
-
-  const manifests = []
-  for (const item of doc.connectors) {
-    if (!isPlainObject(item)) return fail(`${INDEX_FILE}: "connectors" holds an entry that is not an object.`)
-    const parsed = parseFilePath(item.manifest)
-    if (!parsed.ok) return fail(`${INDEX_FILE}: ${parsed.reason}`)
-    if (manifests.includes(parsed.path)) return fail(`${INDEX_FILE}: it lists "${parsed.path}" twice.`)
-    manifests.push(parsed.path)
-  }
-
-  const order = checkOrder(manifests, 'connectors')
-  if (!order.ok) return order
-
-  const remotes = parseRemotes(doc.remotes, manifests)
-  if (!remotes.ok) return remotes
+  const read = readIndexDocument(source, INDEX_FILE)
+  if (!read.ok) return read
+  const { doc } = read
 
   const bundles = parseBundles(doc.bundles)
   if (!bundles.ok) return bundles
 
-  const warnings = []
-  const unknown = Object.keys(doc).filter((key) => !INDEX_KEYS.has(key))
-  if (unknown.length > 0) {
-    warnings.push(`${INDEX_FILE} has ${unknown.length > 1 ? 'keys' : 'a key'} the server does not know: ${unknown.map((k) => `"${k}"`).join(', ')}.`)
+  let sections
+  if (present(doc.categories)) {
+    if (present(doc.group) || present(doc.category) || lists(doc.connectors) || lists(doc.remotes)) {
+      return fail(
+        `${INDEX_FILE}: an index with "categories" lists its connectors and remote servers in their category indexes, not at the root.`,
+      )
+    }
+    const linked = parseLinks(doc.categories)
+    if (!linked.ok) return linked
+    sections = linked.sections
+  } else {
+    const listed = parseCategory(doc, INDEX_FILE)
+    if (!listed.ok) return listed
+    sections = [listed.category]
   }
 
-  return { ok: true, warnings, index: { manifests, remotes: remotes.remotes, bundles: bundles.bundles } }
+  return { ok: true, warnings: unknownIndexKeys(doc, INDEX_FILE), index: { sections, bundles: bundles.bundles } }
+}
+
+/**
+ * Reads a category index that the root links to as `group`/`category`, at
+ * `path`. It has the shape of a root with one category, names the same group
+ * and category as its link, and links to no categories and declares no
+ * bundles. One that is missing or broken keeps the whole repository out.
+ */
+export function parseCategoryIndex(source, { path, group, category }) {
+  const linked = `${group}/${category}`
+  if (!present(source)) return fail(`${INDEX_FILE}: the category index ${path} of ${linked} does not exist.`)
+  const read = readIndexDocument(source, path)
+  if (!read.ok) return read
+  const { doc } = read
+
+  if (present(doc.categories) || lists(doc.bundles)) {
+    return fail(`${path}: the category index of ${linked} links to no categories and declares no bundles.`)
+  }
+  const parsed = parseCategory(doc, path)
+  if (!parsed.ok) return parsed
+  if (parsed.category.group !== group || parsed.category.category !== category) {
+    return fail(`${path}: the category index of ${linked} is filed under ${parsed.category.group}/${parsed.category.category}.`)
+  }
+  return { ok: true, warnings: unknownIndexKeys(doc, path), category: parsed.category }
+}
+
+/**
+ * Checks the categories of one repository together (`CategoryIndex::together`):
+ * no more connectors and remote servers in all than the limits allow, and no
+ * path in two of them.
+ */
+export function checkTogether(categories) {
+  const connectors = categories.reduce((sum, category) => sum + category.manifests.length, 0)
+  if (connectors > INDEX_MAX_CONNECTORS) {
+    return fail(`${INDEX_FILE}: its categories list ${connectors} connectors, at most ${INDEX_MAX_CONNECTORS} are allowed.`)
+  }
+  const remotes = categories.reduce((sum, category) => sum + category.remotes.length, 0)
+  if (remotes > INDEX_MAX_REMOTES) {
+    return fail(`${INDEX_FILE}: its categories list ${remotes} remote servers, at most ${INDEX_MAX_REMOTES} are allowed.`)
+  }
+  const seen = new Set()
+  for (const category of categories) {
+    for (const path of [...category.manifests, ...category.remotes]) {
+      if (seen.has(path)) return fail(`${INDEX_FILE}: "${path}" is listed in two categories.`)
+      seen.add(path)
+    }
+  }
+  return { ok: true }
 }
 
 /**
@@ -326,11 +535,22 @@ function isAllowedIconSrc(src) {
   return scheme === 'https' || scheme === 'data'
 }
 
+/** A document's `group` and `category`: both required, from the table. */
+function filingOf(doc, path, what) {
+  if (!present(doc.group) || !present(doc.category)) {
+    return fail(`${path}: "group" and "category" are required — where the catalog files ${what}, such as "productivity" and "email".`)
+  }
+  const filed = parseClassification(doc.group, doc.category)
+  if (!filed.ok) return fail(`${path}: ${filed.reason}`)
+  return filed
+}
+
 /**
  * Reads one connector's `manifest.json`.
  *
- * Four fields are required because the server's `Manifest` makes them so, and two
- * more — `icons` and `instructions` — because the catalog does: a row with no
+ * Six fields are required because the server's `Manifest` makes them so
+ * (`group` and `category` by the `classification` rule), and two more —
+ * `icons` and `instructions` — because the catalog does: a row with no
  * icon, or with nothing to tell the model using the connector, is not listed.
  * Everything else it carries — tools, auth, inputs, permissions, limits — is
  * read for the listing but not judged here. Those are the fields that say what a
@@ -358,6 +578,9 @@ export function parseManifest(source, { path = MANIFEST_FILE } = {}) {
   if (!CONNECTOR_ID_RE.test(name)) {
     return fail(`${path}: "${name || '(none)'}" is not a connector name — a lowercase letter, then up to 62 lowercase letters, digits or '-'.`)
   }
+
+  const filed = filingOf(doc, path, 'the connector')
+  if (!filed.ok) return filed
 
   const version = str(doc.version)
   if (!version) return fail(`${path}: "version" is required, for example "0.1.0".`)
@@ -389,7 +612,7 @@ export function parseManifest(source, { path = MANIFEST_FILE } = {}) {
     // call for an install it has never seen.
     warnings.push(
       `${path} has ${unknown.length > 1 ? 'keys' : 'a key'} the server does not know: ` +
-        `${unknown.map((k) => `"${k}"`).join(', ')}. Today's server refuses a manifest with an unknown key.`,
+        `${quoted(unknown)}. Today's server refuses a manifest with an unknown key.`,
     )
   }
 
@@ -410,13 +633,15 @@ export function parseManifest(source, { path = MANIFEST_FILE } = {}) {
     warnings,
     manifest: {
       name,
+      group: filed.group,
+      category: filed.category,
       title: str(doc.title) || name,
       version,
       mcpVersion,
       description,
       instructions,
       websiteUrl: str(doc.websiteUrl),
-      icons: Array.isArray(doc.icons) ? doc.icons.length : 0,
+      icons: icons.length,
       tools: tools.map((tool) => str(tool?.name)).filter(Boolean),
       skills: doc.skills === true,
       auth: isPlainObject(doc.auth) ? str(doc.auth.type) || 'yes' : '',
@@ -447,12 +672,14 @@ function remoteText(doc, key, max, path) {
 }
 
 /**
- * Reads a `remote-connector.json`: where a remote MCP server is.
+ * Reads a `remote-connector.json`: where a remote MCP server is, and where
+ * the catalog files it.
  *
  * A remote connector is not a wasm component and has no release — the repository
- * is a pointer to somebody's hosted server. Only `url` is required, and it must
- * be `https:`, because the alternative is publishing a catalog row that sends
- * a user's credentials over plaintext; like the server, it takes no fragment.
+ * is a pointer to somebody's hosted server. `url`, `group` and `category` are
+ * required. The url must be `https:`, because the alternative is publishing a
+ * catalog row that sends a user's credentials over plaintext; like the server,
+ * it takes no fragment.
  *
  * `path` is where the file was read: the root `remote-connector.json` of a
  * repository with the remote topic, or a file an index lists in `remotes`,
@@ -481,6 +708,9 @@ export function parseRemoteFile(source, { path = REMOTE_FILE } = {}) {
   }
   if (url.includes('#')) return fail(`${path}: "url" must not carry a fragment ("#…").`)
 
+  const filed = filingOf(doc, path, 'the server')
+  if (!filed.ok) return filed
+
   const name = str(doc.name)
   if (doc.name !== undefined && doc.name !== null && !CONNECTOR_ID_RE.test(name)) {
     return fail(`${path}: "${name || '(empty)'}" is not a connector name — a lowercase letter, then lowercase letters, digits or '-'.`)
@@ -492,11 +722,15 @@ export function parseRemoteFile(source, { path = REMOTE_FILE } = {}) {
   if (!description.ok) return description
 
   const warnings = []
-  const unknown = Object.keys(doc).filter((key) => !['url', 'name', 'title', 'description'].includes(key))
+  const unknown = Object.keys(doc).filter((key) => !REMOTE_KEYS.has(key))
   if (unknown.length > 0) {
-    warnings.push(`${path} has ${unknown.length > 1 ? 'keys' : 'a key'} the server refuses: ${unknown.map((k) => `"${k}"`).join(', ')}.`)
+    warnings.push(`${path} has ${unknown.length > 1 ? 'keys' : 'a key'} the server refuses: ${quoted(unknown)}.`)
   }
   if (!description.text) warnings.push(`${path} has no "description", so the catalog has nothing to say about it.`)
 
-  return { ok: true, warnings, remote: { url, name, title: title.text, description: description.text } }
+  return {
+    ok: true,
+    warnings,
+    remote: { url, group: filed.group, category: filed.category, name, title: title.text, description: description.text },
+  }
 }

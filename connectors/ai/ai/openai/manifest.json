@@ -3,6 +3,8 @@
   "manifestVersion": 1,
   "mcpVersion": "2026-07-28",
   "name": "openai",
+  "group": "ai",
+  "category": "ai",
   "title": "OpenAI",
   "version": "0.2.0",
   "description": "OpenAI through your API key: the Responses API with web search, file search, code interpreter and image generation; chat completions and decisions; embeddings and moderation; image generation and editing; speech and transcription; and files, vector stores, batches, fine-tuning, containers and conversations.",

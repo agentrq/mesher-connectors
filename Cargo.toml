@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "connectors/*/*"] # connectors/<category>/<connector>
+members = ["crates/*", "connectors/*/*/*"] # connectors/<group>/<category>/<connector>
 
 [workspace.package]
 edition = "2024"
@@ -14,7 +14,7 @@ base64 = "0.23"
 indexmap = { version = "2", features = ["serde"] }
 mesher-connectors-kit = { path = "crates/kit" }
 mesher-connectors-vertex = { path = "crates/vertex" }
-mesher-sdk = "0.1"
+mesher-sdk = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] } # agents order options and keys on purpose
 

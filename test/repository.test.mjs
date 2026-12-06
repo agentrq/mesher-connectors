@@ -5,13 +5,17 @@
 /**
  * The repository's own rules, the ones no single crate can check:
  *
- * - every connector sits in a category folder, connectors/<category>/<name>/,
- *   and nothing else sits under connectors/;
- * - mesher-manifest.json lists every connector, in path order, and its
+ * - every connector sits in connectors/<group>/<category>/<name>/, filed in
+ *   its manifest under that group and category (from the SDK's table) and
+ *   named after its folder; nothing else sits under connectors/ but each
+ *   category's mesher-manifest.json;
+ * - every remote MCP server sits in remote-connectors/<group>/<category>/<name>/
+ *   as a remote-connector.json that mesher's catalog accepts, filed and named
+ *   after its folders;
+ * - the root mesher-manifest.json links one category index per category on
+ *   disk, in path order, and each category index lists exactly the
+ *   connectors and remote servers of its category, in path order; its
  *   bundles name only connectors it lists;
- * - every remote MCP server sits in remote-connectors/<category>/<name>/
- *   as a remote-connector.json that mesher's catalog accepts, named after
- *   its folder, and mesher-manifest.json lists every one in path order;
  * - each connector's manifest.json agrees with its Cargo.toml (name,
  *   version), carries what the catalog and agents need (icons,
  *   instructions naming its skills, an example, an output schema and every
@@ -24,6 +28,8 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { GROUPS, INDEX_FILE, checkTogether, parseCategoryIndex, parseIndex } from '../scripts/catalog-rules.mjs'
+
 const root = new URL('..', import.meta.url).pathname
 const read = (path) => readFileSync(join(root, path), 'utf8')
 const json = (path) => JSON.parse(read(path))
@@ -34,19 +40,35 @@ const subdirs = (path) =>
     .map((entry) => entry.name)
     .sort()
 
-const categories = subdirs('connectors')
+/** Every `<group>/<category>` folder under `top`. */
+const categoriesUnder = (top) =>
+  existsSync(join(root, top)) ? subdirs(top).flatMap((group) => subdirs(`${top}/${group}`).map((category) => `${group}/${category}`)) : []
 
-/** Every connector, as `<category>/<name>`, in path order. */
-const connectors = categories
-  .flatMap((category) => subdirs(`connectors/${category}`).map((name) => `${category}/${name}`))
-  .filter((dir) => existsSync(join(root, 'connectors', dir, 'manifest.json')))
+/** Every `<group>/<category>/<name>` folder under `top` holding `file`, in path order. */
+const leavesUnder = (top, file) =>
+  categoriesUnder(top)
+    .flatMap((category) => subdirs(`${top}/${category}`).map((name) => `${category}/${name}`))
+    .filter((dir) => existsSync(join(root, top, dir, file)))
 
-const remoteCategories = subdirs('remote-connectors')
+/** Every connector, as `<group>/<category>/<name>`. */
+const connectors = leavesUnder('connectors', 'manifest.json')
 
-/** Every remote MCP server, as `<category>/<name>`, in path order. */
-const remotes = remoteCategories
-  .flatMap((category) => subdirs(`remote-connectors/${category}`).map((name) => `${category}/${name}`))
-  .filter((dir) => existsSync(join(root, 'remote-connectors', dir, 'remote-connector.json')))
+/** Every remote MCP server, as `<group>/<category>/<name>`. */
+const remotes = leavesUnder('remote-connectors', 'remote-connector.json')
+
+const manifestPath = (dir) => `connectors/${dir}/manifest.json`
+const remotePath = (dir) => `remote-connectors/${dir}/remote-connector.json`
+const inCategory = (category) => (dir) => dir.startsWith(`${category}/`)
+
+/** Every category something is filed under, as `<group>/<category>`. */
+const categories = [...new Set([...connectors, ...remotes].map((dir) => dir.split('/').slice(0, 2).join('/')))].sort()
+
+/**
+ * Where a category's index lives: with its connectors, or with its remote
+ * servers when it has no connector.
+ */
+const categoryIndexPath = (category) =>
+  connectors.some(inCategory(category)) ? `connectors/${category}/${INDEX_FILE}` : `remote-connectors/${category}/${INDEX_FILE}`
 
 /** The first `key = "value"` of Cargo.toml's [package] table. */
 function cargoField (dir, key) {
@@ -54,67 +76,108 @@ function cargoField (dir, key) {
   return match?.[1]
 }
 
-test('every connector sits in a category folder, and nothing else does', () => {
-  const loose = readdirSync(join(root, 'connectors')).filter((entry) => !categories.includes(entry))
-  assert.deepEqual(loose, [], 'no files directly under connectors/')
-  for (const category of categories) {
-    assert.match(category, /^[a-z0-9][a-z0-9-]*$/, `category ${category}`)
-    assert.ok(!existsSync(join(root, 'connectors', category, 'manifest.json')), `${category} is a category, not a connector`)
-    const names = readdirSync(join(root, 'connectors', category))
-    assert.ok(names.length > 0, `${category} is not empty`)
-    for (const name of names) {
-      assert.ok(connectors.includes(`${category}/${name}`), `connectors/${category}/${name} is a connector`)
+/** Checks `top`'s folders: groups, then their categories, from the SDK's table, then `leaves`. */
+function checkFolders (top, leaves) {
+  for (const group of subdirs(top)) {
+    assert.ok(GROUPS.has(group), `${top}/${group} is a group`)
+    const loose = readdirSync(join(root, top, group)).filter((entry) => !subdirs(`${top}/${group}`).includes(entry))
+    assert.deepEqual(loose, [], `no files directly under ${top}/${group}/`)
+    for (const category of subdirs(`${top}/${group}`)) {
+      assert.ok(GROUPS.get(group).includes(category), `${top}/${group}/${category} is a category of ${group}`)
+      const names = readdirSync(join(root, top, group, category)).filter((entry) => entry !== INDEX_FILE)
+      assert.ok(names.length > 0, `${top}/${group}/${category} is not empty`)
+      for (const name of names) {
+        assert.ok(leaves.includes(`${group}/${category}/${name}`), `${top}/${group}/${category}/${name} is a connector folder`)
+      }
+    }
+  }
+  const loose = readdirSync(join(root, top)).filter((entry) => !subdirs(top).includes(entry))
+  assert.deepEqual(loose, [], `no files directly under ${top}/`)
+}
+
+test('every connector sits in connectors/<group>/<category>/<name>/, and nothing else does', () => {
+  checkFolders('connectors', connectors)
+  assert.ok(connectors.length > 0)
+})
+
+test('every remote server sits in remote-connectors/<group>/<category>/<name>/, and nothing else does', () => {
+  checkFolders('remote-connectors', remotes)
+  for (const dir of remotes) {
+    assert.deepEqual(readdirSync(join(root, 'remote-connectors', dir)), ['remote-connector.json'])
+  }
+})
+
+test('a category index lives only where its category has something to list', () => {
+  for (const top of ['connectors', 'remote-connectors']) {
+    for (const category of categoriesUnder(top)) {
+      const has = existsSync(join(root, top, category, INDEX_FILE))
+      assert.equal(has, categoryIndexPath(category) === `${top}/${category}/${INDEX_FILE}`, `${top}/${category}/${INDEX_FILE}`)
     }
   }
 })
 
-test('mesher-manifest.json lists every connector, in path order', () => {
-  const index = json('mesher-manifest.json')
+test('mesher-manifest.json links one category index per category, in path order', () => {
+  const index = json(INDEX_FILE)
+  assert.equal(index.$schema, 'https://mesher.sh/schemas/mesher-manifest/v1.json')
   assert.equal(index.manifestVersion, 1)
-  assert.deepEqual(
-    index.connectors.map((entry) => entry.manifest),
-    connectors.map((dir) => `connectors/${dir}/manifest.json`)
-  )
+  for (const key of ['group', 'category', 'connectors', 'remotes']) assert.equal(key in index, false, `the root lists no ${key}`)
+  const links = categories
+    .map((category) => {
+      const [group, name] = category.split('/')
+      return { group, category: name, index: categoryIndexPath(category) }
+    })
+    .sort((a, b) => (a.index < b.index ? -1 : 1))
+  assert.deepEqual(index.categories, links)
+})
+
+for (const category of categories) {
+  test(`${category}: its category index lists exactly what is filed there, in path order`, () => {
+    const [group, name] = category.split('/')
+    const index = json(categoryIndexPath(category))
+    assert.deepEqual(Object.keys(index).filter((key) => !['connectors', 'remotes'].includes(key)), ['$schema', 'manifestVersion', 'group', 'category'])
+    assert.equal(index.$schema, 'https://mesher.sh/schemas/mesher-manifest/v1.json')
+    assert.equal(index.manifestVersion, 1)
+    assert.equal(index.group, group)
+    assert.equal(index.category, name)
+    // Path order is code-point order of the whole path, as the catalog checks
+    // it: "google-vertex-key/" sorts before "google-vertex/".
+    assert.deepEqual((index.connectors ?? []).map((entry) => entry.manifest), connectors.filter(inCategory(category)).map(manifestPath).sort())
+    assert.deepEqual((index.remotes ?? []).map((entry) => entry.file), remotes.filter(inCategory(category)).map(remotePath).sort())
+    for (const entry of index.connectors ?? []) assert.deepEqual(Object.keys(entry), ['manifest'])
+    for (const entry of index.remotes ?? []) assert.deepEqual(Object.keys(entry), ['file'])
+  })
+}
+
+test('the indexes pass the rules mesher\'s catalog reads them by', () => {
+  const index = parseIndex(read(INDEX_FILE))
+  assert.equal(index.ok, true, index.reason)
+  assert.deepEqual(index.warnings, [])
+  const parsed = index.index.sections.map((section) => parseCategoryIndex(read(section.index), { path: section.index, group: section.group, category: section.category }))
+  for (const category of parsed) {
+    assert.equal(category.ok, true, category.reason)
+    assert.deepEqual(category.warnings, [])
+  }
+  assert.deepEqual(checkTogether(parsed.map((category) => category.category)), { ok: true })
 })
 
 test('connector names are unique across categories', () => {
-  const names = connectors.map((dir) => dir.split('/')[1])
+  const names = connectors.map((dir) => dir.split('/')[2])
   assert.equal(new Set(names).size, names.length)
-})
-
-test('every remote server sits in a category folder, and nothing else does', () => {
-  const loose = readdirSync(join(root, 'remote-connectors')).filter((entry) => !remoteCategories.includes(entry))
-  assert.deepEqual(loose, [], 'no files directly under remote-connectors/')
-  for (const category of remoteCategories) {
-    assert.match(category, /^[a-z0-9][a-z0-9-]*$/, `category ${category}`)
-    const names = readdirSync(join(root, 'remote-connectors', category))
-    assert.ok(names.length > 0, `${category} is not empty`)
-    for (const name of names) {
-      assert.ok(remotes.includes(`${category}/${name}`), `remote-connectors/${category}/${name} is a remote server`)
-      assert.deepEqual(readdirSync(join(root, 'remote-connectors', category, name)), ['remote-connector.json'])
-    }
-  }
-})
-
-test('mesher-manifest.json lists every remote server, in path order', () => {
-  const index = json('mesher-manifest.json')
-  assert.deepEqual(
-    (index.remotes ?? []).map((entry) => entry.file),
-    remotes.map((dir) => `remote-connectors/${dir}/remote-connector.json`)
-  )
-  for (const entry of index.remotes ?? []) assert.deepEqual(Object.keys(entry), ['file'])
 })
 
 // The rules of mesher's catalog for the file (crates/domain/src/catalog/remote_file.rs),
 // plus this repository's: a name, a title and a description, all given.
 for (const dir of remotes) {
   test(`${dir}: remote-connector.json is one the catalog lists`, () => {
-    const file = json(`remote-connectors/${dir}/remote-connector.json`)
-    assert.deepEqual(Object.keys(file).sort(), ['description', 'name', 'title', 'url'])
+    const [group, category, name] = dir.split('/')
+    const file = json(remotePath(dir))
+    assert.deepEqual(Object.keys(file).sort(), ['category', 'description', 'group', 'name', 'title', 'url'])
     const url = new URL(file.url)
     assert.equal(url.protocol, 'https:')
     assert.equal(url.hash, '')
-    assert.equal(file.name, dir.split('/')[1], 'the directory is named after the server')
+    assert.equal(file.name, name, 'the directory is named after the server')
+    assert.equal(file.group, group, 'the server is filed under its group folder')
+    assert.equal(file.category, category, 'the server is filed under its category folder')
     assert.match(file.name, /^[a-z][a-z0-9-]{0,62}$/)
     assert.ok(file.title.trim() && [...file.title.trim()].length <= 128, 'title')
     assert.ok(file.description.trim() && [...file.description.trim()].length <= 4096, 'description')
@@ -122,15 +185,15 @@ for (const dir of remotes) {
 }
 
 test('remote server names are unique, and none is a connector name', () => {
-  const names = remotes.map((dir) => dir.split('/')[1])
+  const names = remotes.map((dir) => dir.split('/')[2])
   assert.equal(new Set(names).size, names.length)
-  const connectorNames = new Set(connectors.map((dir) => dir.split('/')[1]))
+  const connectorNames = new Set(connectors.map((dir) => dir.split('/')[2]))
   assert.deepEqual(names.filter((name) => connectorNames.has(name)), [])
 })
 
 test('bundles name only listed connectors', () => {
-  const index = json('mesher-manifest.json')
-  const names = new Set(connectors.map((dir) => json(`connectors/${dir}/manifest.json`).name))
+  const index = json(INDEX_FILE)
+  const names = new Set(connectors.map((dir) => json(manifestPath(dir)).name))
   for (const bundle of index.bundles ?? []) {
     assert.match(bundle.name, /^[a-z0-9]{1,32}$/)
     for (const name of bundle.connectors) assert.ok(names.has(name), `${bundle.name}: ${name}`)
@@ -139,8 +202,12 @@ test('bundles name only listed connectors', () => {
 
 for (const dir of connectors) {
   test(`${dir}: manifest.json agrees with Cargo.toml and serves agents`, () => {
-    const manifest = json(`connectors/${dir}/manifest.json`)
-    assert.equal(manifest.name, dir.split('/')[1], 'the directory is named after the connector')
+    const [group, category, name] = dir.split('/')
+    const manifest = json(manifestPath(dir))
+    assert.equal(manifest.name, name, 'the directory is named after the connector')
+    assert.equal(manifest.group, group, 'the connector is filed under its group folder')
+    assert.equal(manifest.category, category, 'the connector is filed under its category folder')
+    assert.deepEqual(Object.keys(manifest).slice(Object.keys(manifest).indexOf('name'), Object.keys(manifest).indexOf('name') + 3), ['name', 'group', 'category'])
     assert.equal(cargoField(dir, 'name'), manifest.name, 'the crate is named after the connector')
     assert.equal(cargoField(dir, 'version'), manifest.version)
     assert.ok(manifest.icons?.length > 0, 'icons')

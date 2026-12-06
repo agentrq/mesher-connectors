@@ -11,7 +11,7 @@
 # CI_PACKAGES picks the packages clippy, test, coverage and build check, as
 # cargo arguments (-p openai -p anthropic). Unset or empty, they check the
 # whole workspace (--workspace: crates/kit and every connector under
-# connectors/<category>/). scripts/affected.mjs prints the packages a branch
+# connectors/<group>/<category>/). scripts/affected.mjs prints the packages a branch
 # changed, which is what CI checks on a pull request:
 #
 #   p=$(node scripts/affected.mjs --base origin/main) && [ -n "$p" ] && CI_PACKAGES="$p" scripts/ci.sh clippy test

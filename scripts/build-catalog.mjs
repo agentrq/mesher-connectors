@@ -46,14 +46,17 @@ import {
   MANIFEST_FILE,
   REMOTE_FILE,
   ACCEPTED_LICENSES,
+  checkTogether,
   isAcceptedLicense,
   licenseReason,
+  parseCategoryIndex,
   parseIndex,
   parseManifest,
   parseRemoteFile,
+  parseSemver,
 } from './catalog-rules.mjs'
 
-export { INDEX_FILE, MANIFEST_FILE, REMOTE_FILE, ACCEPTED_LICENSES }
+export { INDEX_FILE, MANIFEST_FILE, REMOTE_FILE, ACCEPTED_LICENSES, parseSemver }
 
 /** The topic that makes a repository findable as a wasm connector. */
 export const CATALOG_TOPIC = 'mesher-connector'
@@ -108,8 +111,17 @@ export const SEARCH_RESULT_CAP = 1000
  */
 export const STAR_BUCKETS = ['>=1000', '200..999', '50..199', '10..49', '3..9', '1..2', '0']
 
-/** Bumped when the shape below changes in a way a reader has to know about. */
-export const SCHEMA_VERSION = 4
+/**
+ * Bumped when the shape below changes in a way a reader has to know about.
+ * 5: each connector carries its own `release`, and a row carries none.
+ */
+export const SCHEMA_VERSION = 5
+
+/** Files of one repository read at once: mesher's `READS_AT_ONCE`. */
+export const READS_AT_ONCE = 16
+
+/** Release lookups of one repository at once: API calls, so fewer. */
+export const RELEASE_CHECKS_AT_ONCE = 4
 
 /**
  * The catalog's companion file: the repositories the search found but the
@@ -147,6 +159,16 @@ export function rawUrl({ fullName, defaultBranch }, path) {
 /** The repository's newest published release. */
 export function latestReleaseUrl(fullName) {
   return `https://api.github.com/repos/${fullName}/releases/latest`
+}
+
+/** The repository's tags that start with `prefix`, as mesher asks for them. */
+export function matchingTagsUrl(fullName, prefix) {
+  return `https://api.github.com/repos/${fullName}/git/matching-refs/tags/${prefix}`
+}
+
+/** The release of one tag. */
+export function releaseByTagUrl(fullName, tag) {
+  return `https://api.github.com/repos/${fullName}/releases/tags/${encodeURIComponent(tag)}`
 }
 
 /**
@@ -268,136 +290,249 @@ export function describeFailure(error) {
   return String(error?.message ?? error ?? 'Unknown error')
 }
 
+/** The warning a document left out of the catalog is listed with. */
+const leftOut = (reason) => `Left out of the catalog: ${reason}`
+
+/**
+ * The categories a root index lists or links to, each category index read
+ * and checked (`READS_AT_ONCE` at a time), then all of them together. A
+ * category index that is missing or broken fails the repository, as an
+ * index that breaks the rules does.
+ */
+async function readCategories(repo, sections, fetchText) {
+  const read = await pooled(sections, READS_AT_ONCE, async (section) => {
+    if (!('index' in section)) return { ok: true, warnings: [], category: section }
+    const source = await fetchText(rawUrl(repo, section.index))
+    return parseCategoryIndex(source, { path: section.index, group: section.group, category: section.category })
+  })
+  const broken = read.find((category) => !category.ok)
+  if (broken) return broken
+  const categories = read.map((category) => category.category)
+  const together = checkTogether(categories)
+  if (!together.ok) return together
+  return { ok: true, categories, warnings: read.flatMap((category) => category.warnings) }
+}
+
+/** Why a document an index files under `index` is filed elsewhere, or ''. */
+function elsewhere(path, own, index) {
+  if (own.group === index.group && own.category === index.category) return ''
+  return `${path}: it is filed under ${own.group}/${own.category}, its index under ${index.group}/${index.category}.`
+}
+
 /**
  * The connectors and remote servers a wasm repository publishes, read from its
  * own documents.
  *
- * One connector lives in a `manifest.json` at the root. Several are listed in a
- * `mesher-manifest.json`, which points at each one's manifest — so the index
- * is read first, and the root manifest is only the fallback for a repository
- * that has no index. The index may also list remote MCP servers, each in a file
- * shaped like a `remote-connector.json`; each is read the same way, and one that
- * is missing or invalid fails the repository just as a bad manifest does. A
- * remote server's `name` is a connector name like any other, so it may not be
- * one a listed connector or an earlier remote server already has.
+ * The repository's `mesher-manifest.json` is read first: a repository without
+ * one, or with one that breaks the rules — or a category index that is missing
+ * or broken — is not listed. Then every manifest and remote server file its
+ * categories list, as mesher reads them: one that is missing or invalid, filed
+ * under another category than its index, or that reuses the name of a
+ * connector or server listed before it is left out, with a warning, and the
+ * rest are listed. One bad connector of a thousand does not hide the others.
+ * A repository left with nothing to list is not listed, with every reason.
  */
 export async function readConnectors(repo, fetchText) {
-  const indexSource = await fetchText(rawUrl(repo, INDEX_FILE))
-  const index = parseIndex(indexSource)
+  const index = parseIndex(await fetchText(rawUrl(repo, INDEX_FILE)))
   if (!index.ok) return { ok: false, reason: index.reason }
 
-  const paths = index.index ? index.index.manifests : [MANIFEST_FILE]
-  const warnings = [...(index.warnings ?? [])]
-  const connectors = []
-  const remotes = []
-  const failures = []
+  const read = await readCategories(repo, index.index.sections, fetchText)
+  if (!read.ok) return { ok: false, reason: read.reason }
 
-  for (const path of paths) {
-    const parsed = parseManifest(await fetchText(rawUrl(repo, path)), { path })
-    if (!parsed.ok) {
-      failures.push(parsed.reason)
-      continue
+  const warnings = [...index.warnings, ...read.warnings]
+  const reasons = []
+  const names = new Set()
+  const listed = (kind) => read.categories.flatMap((category) => category[kind].map((path) => ({ path, filed: category })))
+  const fetchAll = (entries) => pooled(entries, READS_AT_ONCE, ({ path }) => fetchText(rawUrl(repo, path)))
+
+  const manifests = listed('manifests')
+  const manifestSources = await fetchAll(manifests)
+  const connectors = []
+  manifests.forEach(({ path, filed }, i) => {
+    const parsed = parseManifest(manifestSources[i], { path })
+    const { name } = parsed.manifest ?? {}
+    const reason = !parsed.ok
+      ? parsed.reason
+      : elsewhere(path, parsed.manifest, filed) ||
+        (names.has(name) ? `${path}: "${name}" is the name of a connector listed before it.` : '')
+    if (reason) {
+      reasons.push(reason)
+      return
     }
-    if (connectors.some((connector) => connector.name === parsed.manifest.name)) {
-      failures.push(`${INDEX_FILE}: two of the manifests it lists are both named "${parsed.manifest.name}".`)
-      continue
-    }
+    names.add(name)
     warnings.push(...parsed.warnings)
     connectors.push({ ...parsed.manifest, path })
-  }
+  })
 
-  for (const path of index.index?.remotes ?? []) {
-    const parsed = parseRemoteFile(await fetchText(rawUrl(repo, path)), { path })
-    if (!parsed.ok) {
-      failures.push(parsed.reason)
-      continue
+  const remoteFiles = listed('remotes')
+  const remoteSources = await fetchAll(remoteFiles)
+  const remotes = []
+  remoteFiles.forEach(({ path, filed }, i) => {
+    const parsed = parseRemoteFile(remoteSources[i], { path })
+    const { name } = parsed.remote ?? {}
+    const reason = !parsed.ok
+      ? parsed.reason
+      : elsewhere(path, parsed.remote, filed) ||
+        (name && names.has(name) ? `${path}: the remote server is named "${name}", like a connector or server listed before it.` : '')
+    if (reason) {
+      reasons.push(reason)
+      return
     }
-    const { name } = parsed.remote
-    if (name && connectors.some((connector) => connector.name === name)) {
-      failures.push(`${INDEX_FILE}: the remote server in "${path}" is named "${name}", like a connector it lists.`)
-      continue
-    }
-    if (name && remotes.some((remote) => remote.name === name)) {
-      failures.push(`${INDEX_FILE}: two of the remote servers it lists are both named "${name}".`)
-      continue
-    }
+    if (name) names.add(name)
     warnings.push(...parsed.warnings)
     remotes.push(parsed.remote)
-  }
-  if (failures.length > 0) return { ok: false, reason: failures.join(' ') }
+  })
 
-  const bundles = index.index?.bundles ?? []
-  for (const bundle of bundles) {
-    const missing = bundle.connectors.filter((id) => !connectors.some((connector) => connector.name === id))
-    if (missing.length > 0) {
-      warnings.push(`${INDEX_FILE}: the bundle "${bundle.name}" lists ${missing.join(', ')}, which this repository does not publish.`)
-    }
-  }
-  return { ok: true, warnings, connectors, remotes, bundles }
+  if (connectors.length === 0 && remotes.length === 0) return { ok: false, reason: reasons.join(' ') }
+  warnings.push(...reasons.map(leftOut))
+  return { ok: true, warnings, connectors, remotes, bundles: index.index.bundles }
 }
 
 /**
- * Whether the latest release really carries the component for each connector.
- *
- * This is the check that leaves the documents, and the reason the catalog can
- * claim anything at all. Everything else says the manifests are well-formed;
- * this says the thing they promise is there to install. A repository that
- * publishes several must name each asset `<connector name>.wasm`; one that
- * publishes a single connector may name its asset anything, so any `.wasm` will
- * do.
- *
- * A request that *failed* is not the same as a release that is *absent*: a
- * timeout says nothing about the release, so it warns rather than excluding a
- * working connector from the catalog on a bad network day.
+ * `bundles` as a row lists them, as mesher does: each keeps only the
+ * connectors the repository really publishes, and a bundle left with none is
+ * not listed. Either way the author is told.
  */
-export async function verifyRelease(repo, connectors, fetchJson, { several }) {
-  let release
-  try {
-    release = await fetchJson(latestReleaseUrl(repo.fullName))
-  } catch (error) {
-    return { ok: true, warnings: [`Could not check the latest release: ${describeFailure(error)}`], release: null }
-  }
-  if (release === null) {
-    return { ok: false, reason: 'No published release, so there is no component to install.' }
-  }
-
-  const assets = (release.assets ?? []).filter((asset) => str(asset?.name).endsWith('.wasm'))
-  if (assets.length === 0) {
-    return { ok: false, reason: `Release "${release.tag_name ?? '(untagged)'}" has no .wasm asset.` }
-  }
-
+export function listedBundles(bundles, connectors) {
+  const published = new Set(connectors.map((connector) => connector.name))
   const warnings = []
-  if (several) {
-    const missing = connectors.filter((connector) => !assets.some((asset) => asset.name === `${connector.name}.wasm`))
+  const listed = []
+  for (const bundle of bundles) {
+    const missing = bundle.connectors.filter((name) => !published.has(name))
     if (missing.length > 0) {
+      warnings.push(`${INDEX_FILE}: the bundle "${bundle.name}" lists ${missing.join(', ')}, which this repository does not publish.`)
+    }
+    const kept = bundle.connectors.filter((name) => published.has(name))
+    if (kept.length > 0) listed.push({ ...bundle, connectors: kept })
+  }
+  return { bundles: listed, warnings }
+}
+
+/** Orders two release versions (no pre-release): numbers first, then build. */
+function compareVersions(a, b) {
+  for (const key of ['major', 'minor', 'patch']) {
+    if (a[key] !== b[key]) return a[key] < b[key] ? -1 : 1
+  }
+  return a.build < b.build ? -1 : a.build > b.build ? 1 : 0
+}
+
+/**
+ * The newest `<name>-v<semver>` tag that is not a pre-release, among the refs
+ * `git/matching-refs/tags/<name>-v` answered, or null: mesher's `own_release`.
+ */
+export function newestOwnTag(refs, name) {
+  const prefix = `${name}-v`
+  let newest = null
+  for (const ref of Array.isArray(refs) ? refs : []) {
+    const full = typeof ref?.ref === 'string' ? ref.ref : ''
+    if (!full.startsWith(`refs/tags/${prefix}`)) continue
+    const tag = full.slice('refs/tags/'.length)
+    const version = parseSemver(tag.slice(prefix.length))
+    if (!version || version.pre) continue
+    if (!newest || compareVersions(version, newest.version) > 0) newest = { tag, version }
+  }
+  return newest?.tag ?? null
+}
+
+const wasmAssets = (release) => (release.assets ?? []).filter((asset) => str(asset?.name).endsWith('.wasm'))
+
+/**
+ * Where a connector installs from, as mesher finds it: the release of its
+ * newest `<name>-v<semver>` tag that is not a pre-release, with the asset
+ * `<name>.wasm`; or, when it has no such tag (or the tag no release), the
+ * repository's latest release, whose asset must be named `<name>.wasm` too
+ * unless it is the only component of a repository with one connector.
+ */
+async function releaseOf(repo, connector, { fetchJson, latest, several }) {
+  const { name } = connector
+  const wanted = `${name}.wasm`
+  const tag = newestOwnTag(await fetchJson(matchingTagsUrl(repo.fullName, `${name}-v`)), name)
+  const own = tag ? await fetchJson(releaseByTagUrl(repo.fullName, tag)) : null
+
+  let release
+  let asset
+  if (own) {
+    release = own
+    asset = wasmAssets(own).find((candidate) => candidate.name === wanted)
+    if (!asset) return { ok: false, reason: `Release "${own.tag_name ?? tag}" has no "${wanted}" asset.` }
+  } else {
+    release = await latest()
+    if (release === null) {
+      return { ok: false, reason: `"${name}" has no release: no ${name}-v<version> tag and no published release, so there is no component to install.` }
+    }
+    const assets = wasmAssets(release)
+    const tagName = release.tag_name ?? '(untagged)'
+    if (assets.length === 0) return { ok: false, reason: `Release "${tagName}" has no .wasm asset for "${name}".` }
+    asset = assets.length === 1 && !several ? assets[0] : assets.find((candidate) => candidate.name === wanted)
+    if (!asset) {
       return {
         ok: false,
         reason:
-          `Release "${release.tag_name ?? '(untagged)'}" is missing ` +
-          `${missing.map((connector) => `"${connector.name}.wasm"`).join(', ')}. ` +
-          'A repository publishing several connectors must name each asset after its connector.',
+          `Release "${tagName}" has no "${wanted}", and "${name}" has no ${name}-v<version> tag. ` +
+          'A release with several components, or of a repository with several connectors, names each asset after its connector.',
       }
     }
   }
 
-  const undigested = assets.filter((asset) => !asset.digest)
-  if (undigested.length > 0) {
+  const releaseTag = release.tag_name ?? tag ?? ''
+  const warnings = []
+  if (!asset.digest) {
     // The server checks the component against the digest GitHub publishes. One
     // that has none is installable but unverifiable, and the author is the only
     // person who can do anything about that.
-    warnings.push(`GitHub publishes no digest for ${undigested.map((a) => `"${a.name}"`).join(', ')}, so an install cannot verify it.`)
+    warnings.push(`GitHub publishes no digest for "${asset.name}" of release "${releaseTag}", so an install cannot verify it.`)
   }
-  if (release.prerelease) warnings.push(`The latest release, "${release.tag_name}", is marked as a pre-release.`)
-
+  if (release.prerelease) warnings.push(`Release "${releaseTag}", which "${name}" installs from, is marked as a pre-release.`)
   return {
     ok: true,
     warnings,
     release: {
-      tag: release.tag_name ?? '',
+      tag: releaseTag,
       publishedAt: release.published_at ?? '',
-      assets: assets.map((asset) => ({ name: asset.name, size: asset.size ?? 0, digest: asset.digest ?? '' })),
+      asset: { name: asset.name, size: asset.size ?? 0, digest: asset.digest ?? '' },
     },
   }
+}
+
+/**
+ * Whether each connector's release really carries its component.
+ *
+ * This is the check that leaves the documents, and the reason the catalog can
+ * claim anything at all. Everything else says the manifests are well-formed;
+ * this says the thing they promise is there to install. Each connector is
+ * released on its own (see `releaseOf`), so each is checked on its own: one
+ * whose component is missing is left out, and the others are listed.
+ *
+ * A request that *failed* is not the same as a release that is *absent*: a
+ * timeout says nothing about the release, so it warns rather than leaving a
+ * working connector out of the catalog on a bad network day.
+ */
+export async function verifyReleases(repo, connectors, fetchJson, { concurrency = RELEASE_CHECKS_AT_ONCE } = {}) {
+  let latestRelease
+  // Asked once, and only for a connector without a release of its own.
+  const latest = () => (latestRelease ??= fetchJson(latestReleaseUrl(repo.fullName)))
+  const several = connectors.length > 1
+
+  const results = await pooled(connectors, concurrency, async (connector) => {
+    try {
+      return await releaseOf(repo, connector, { fetchJson, latest, several })
+    } catch (error) {
+      return { ok: true, warnings: [`Could not check the release of "${connector.name}": ${describeFailure(error)}`], release: null }
+    }
+  })
+
+  const listed = []
+  const warnings = []
+  const reasons = []
+  results.forEach((result, i) => {
+    if (!result.ok) {
+      reasons.push(result.reason)
+      return
+    }
+    warnings.push(...result.warnings)
+    listed.push({ ...connectors[i], release: result.release })
+  })
+  return { connectors: listed, warnings, reasons }
 }
 
 const str = (value) => (typeof value === 'string' ? value.trim() : '')
@@ -439,19 +574,25 @@ export async function toEntry(repo, { fetchJson, fetchText }) {
   const read = await readConnectors(repo, fetchText)
   if (!read.ok) return { ...repo, ok: false, warnings: [], reason: read.reason }
 
-  const release = await verifyRelease(repo, read.connectors, fetchJson, { several: read.connectors.length > 1 })
-  if (!release.ok) {
-    return { ...repo, ok: false, warnings: read.warnings, connectors: read.connectors, reason: release.reason }
+  const released = await verifyReleases(repo, read.connectors, fetchJson)
+  if (released.connectors.length === 0 && read.remotes.length === 0) {
+    return { ...repo, ok: false, warnings: read.warnings, connectors: read.connectors, reason: released.reasons.join(' ') }
   }
 
+  const bundles = listedBundles(read.bundles, released.connectors)
   return {
     ...repo,
     ok: true,
-    connectors: read.connectors,
+    connectors: released.connectors,
     remotes: read.remotes,
-    bundles: read.bundles,
-    release: release.release,
-    warnings: [...read.warnings, ...release.warnings, ...repoWarnings(repo)],
+    bundles: bundles.bundles,
+    warnings: [
+      ...read.warnings,
+      ...released.warnings,
+      ...released.reasons.map(leftOut),
+      ...bundles.warnings,
+      ...repoWarnings(repo),
+    ],
   }
 }
 
@@ -610,7 +751,6 @@ export function toRow(entry) {
           connectors: entry.connectors,
           ...(entry.remotes?.length > 0 ? { remotes: entry.remotes } : {}),
           ...(entry.bundles.length > 0 ? { bundles: entry.bundles } : {}),
-          release: entry.release,
         }),
   }
 }
