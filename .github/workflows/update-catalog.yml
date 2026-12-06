@@ -39,6 +39,7 @@ concurrency:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   update:
@@ -63,20 +64,33 @@ jobs:
 
       - name: Commit the catalog
         if: steps.build.outputs.changed == 'true'
+        env:
+          # gh reads GH_TOKEN, not GITHUB_TOKEN.
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # main's ruleset takes changes only through a pull request (no
+          # approval or check required), so the bot opens one and merges it
+          # at once: the builder's tests already passed above, and the diff is
+          # only the generated files. A pull request opened with the
+          # workflow's token starts no workflow, so nothing waits on checks.
+          # A cancelled run can leave its pull request open: close those
+          # first, so they never pile up.
+          for stale in $(gh pr list --state open --json number,headRefName \
+              --jq '.[] | select(.headRefName | startswith("catalog/update-")) | .number'); do
+            gh pr close "$stale" --delete-branch
+          done
+          branch="catalog/update-$RUN_ID"
+          git checkout -b "$branch"
           git add catalog.json catalog-excluded.json
           git commit -m 'Update the connector catalog'
-          # main has no branch protection or ruleset, so the bot pushes to it
-          # directly. A push made with the workflow's token starts no other
-          # workflow, so this does not loop. If a ruleset that requires pull
-          # requests is ever added, this must instead push a branch, open a
-          # pull request and merge it (with pull-requests: write), as the
-          # catalog's previous home, agentrq-os-connectors, had to.
-          # A push that loses a race to a newer commit is a stale result: the
-          # next run rebuilds from the new main.
-          git push origin HEAD:main
+          git push -u origin "$branch"
+          gh pr create --title 'Update the connector catalog' \
+            --body 'Daily rebuild of catalog.json by the Update catalog workflow.' \
+            --head "$branch" --base main
+          gh pr merge "$branch" --merge --delete-branch
 
       - name: Report
         if: always() && steps.build.outcome == 'success'
