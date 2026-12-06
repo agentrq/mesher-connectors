@@ -2,17 +2,18 @@
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: Apache-2.0
 
-//! The tools: their inputs, the requests they make and the answers they
-//! give. Field names follow the manifest's schemas.
+//! Embeddings, moderation and the model list, and how a tool picks a
+//! model when the call names none. Field names follow the manifest's
+//! schemas.
 
 use std::collections::BTreeMap;
 
-use mesher_connectors_kit::{Failure, Transport, fetch, structured};
-use mesher_sdk::{ConnectorError, ToolResponse};
+use mesher_connectors_kit::{Failure, Transport, encode, fetch, structured};
+use mesher_sdk::ToolResponse;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::{Api, PROVIDER};
+use crate::{Api, PROVIDER, invalid};
 
 /// The embedding model unless a call names one.
 pub const DEFAULT_EMBEDDING_MODEL: &str = "text-embedding-3-small";
@@ -30,243 +31,9 @@ pub enum Texts {
     Many(Vec<String>),
 }
 
-// ---- createResponse ----
-
-/// `createResponse`'s input.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct CreateResponse {
-    prompt: Option<String>,
-    input: Option<Vec<Value>>,
-    instructions: Option<String>,
-    model: Option<String>,
-    max_output_tokens: Option<u32>,
-    temperature: Option<f64>,
-    reasoning_effort: Option<String>,
-    json_schema: Option<JsonSchema>,
-}
-
-/// The schema a JSON answer must match.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct JsonSchema {
-    name: String,
-    schema: Value,
-    #[serde(default = "strict_by_default")]
-    strict: bool,
-}
-
-const fn strict_by_default() -> bool {
-    true
-}
-
-/// The Responses API request body.
-#[derive(Debug, Serialize)]
-struct ResponseRequest<'a> {
-    model: &'a str,
-    input: ResponseInput,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    instructions: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    max_output_tokens: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    temperature: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    reasoning: Option<Reasoning>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    text: Option<TextFormat>,
-    /// Nothing is kept at OpenAI: the tool is read-only.
-    store: bool,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(untagged)]
-enum ResponseInput {
-    Prompt(String),
-    Items(Vec<Value>),
-}
-
-#[derive(Debug, Serialize)]
-struct Reasoning {
-    effort: String,
-}
-
-#[derive(Debug, Serialize)]
-struct TextFormat {
-    format: JsonFormat,
-}
-
-#[derive(Debug, Serialize)]
-struct JsonFormat {
-    #[serde(rename = "type")]
-    kind: &'static str,
-    name: String,
-    schema: Value,
-    strict: bool,
-}
-
-/// The parts of a Responses API answer the tool reads.
-#[derive(Debug, Deserialize)]
-struct ResponseBody {
-    id: String,
-    model: String,
-    status: String,
-    #[serde(default)]
-    output: Vec<OutputItem>,
-    incomplete_details: Option<Incomplete>,
-    #[serde(default)]
-    usage: RawUsage,
-}
-
-#[derive(Debug, Deserialize)]
-struct OutputItem {
-    #[serde(default)]
-    content: Vec<ContentPart>,
-}
-
-/// A part of a message: `output_text` with `text`, or `refusal`.
-#[derive(Debug, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-enum ContentPart {
-    OutputText {
-        text: String,
-    },
-    Refusal {
-        refusal: String,
-    },
-    #[serde(other)]
-    Other,
-}
-
-#[derive(Debug, Deserialize)]
-struct Incomplete {
-    reason: Option<String>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-struct RawUsage {
-    #[serde(default)]
-    input_tokens: u64,
-    #[serde(default)]
-    output_tokens: u64,
-    #[serde(default)]
-    total_tokens: u64,
-    output_tokens_details: Option<OutputDetails>,
-}
-
-#[derive(Debug, Deserialize)]
-struct OutputDetails {
-    #[serde(default)]
-    reasoning_tokens: u64,
-}
-
-/// `createResponse`'s answer.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Answer {
-    id: String,
-    model: String,
-    status: String,
-    text: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    json: Option<Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    refusal: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    incomplete_reason: Option<String>,
-    usage: Usage,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[expect(
-    clippy::struct_field_names,
-    reason = "the token counts the API reports, named as it names them"
-)]
-struct Usage {
-    input_tokens: u64,
-    output_tokens: u64,
-    reasoning_tokens: u64,
-    total_tokens: u64,
-}
-
-impl From<RawUsage> for Usage {
-    fn from(raw: RawUsage) -> Self {
-        Self {
-            input_tokens: raw.input_tokens,
-            output_tokens: raw.output_tokens,
-            reasoning_tokens: raw.output_tokens_details.map_or(0, |d| d.reasoning_tokens),
-            total_tokens: raw.total_tokens,
-        }
-    }
-}
-
-/// Answers a prompt with the Responses API, after picking the model.
-pub fn create_response(
-    api: &Api,
-    transport: &mut impl Transport,
-    input: CreateResponse,
-) -> Result<ToolResponse, Failure> {
-    let prompt = match (input.prompt, input.input) {
-        (Some(prompt), None) => ResponseInput::Prompt(prompt),
-        (None, Some(items)) => ResponseInput::Items(items),
-        _ => return Err(invalid("give either prompt or input")),
-    };
-    let wants_json = input.json_schema.is_some();
-    let model = pick_model(api, transport, input.model)?;
-    let body = ResponseRequest {
-        model: &model,
-        input: prompt,
-        instructions: input.instructions,
-        max_output_tokens: input.max_output_tokens,
-        temperature: input.temperature,
-        reasoning: input.reasoning_effort.map(|effort| Reasoning { effort }),
-        text: input.json_schema.map(|schema| TextFormat {
-            format: JsonFormat {
-                kind: "json_schema",
-                name: schema.name,
-                schema: schema.schema,
-                strict: schema.strict,
-            },
-        }),
-        store: false,
-    };
-    let answer: ResponseBody = fetch(transport, PROVIDER, api.post("/responses", &body))?;
-    structured(&summarise(answer, wants_json))
-}
-
-/// The tool's answer from the API's: the text joined, JSON parsed when a
-/// schema asked for it.
-fn summarise(body: ResponseBody, wants_json: bool) -> Answer {
-    let mut text = String::new();
-    let mut refusal: Option<String> = None;
-    for part in body.output.into_iter().flat_map(|item| item.content) {
-        match part {
-            ContentPart::OutputText { text: chunk } => text.push_str(&chunk),
-            ContentPart::Refusal { refusal: said } => {
-                refusal.get_or_insert_with(String::new).push_str(&said);
-            }
-            ContentPart::Other => {}
-        }
-    }
-    let json = wants_json
-        .then(|| serde_json::from_str(&text).ok())
-        .flatten();
-    Answer {
-        id: body.id,
-        model: body.model,
-        status: body.status,
-        text,
-        json,
-        refusal,
-        incomplete_reason: body.incomplete_details.and_then(|d| d.reason),
-        usage: body.usage.into(),
-    }
-}
-
 /// The model a call names, else the `default_model` input, else the newest
 /// `gpt-N` model the key can list.
-fn pick_model(
+pub fn pick_model(
     api: &Api,
     transport: &mut impl Transport,
     named: Option<String>,
@@ -380,13 +147,15 @@ pub fn create_embeddings(
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Moderate {
-    input: Texts,
+    input: Option<Texts>,
+    #[serde(default)]
+    images: Vec<String>,
     model: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
 struct ModerationRequest<'a> {
-    input: &'a Texts,
+    input: Value,
     model: &'a str,
 }
 
@@ -440,10 +209,31 @@ impl From<RawModeration> for Verdict {
 pub fn moderate(
     api: &Api,
     transport: &mut impl Transport,
-    input: &Moderate,
+    input: Moderate,
 ) -> Result<ToolResponse, Failure> {
+    let input_value = match (input.input, input.images.is_empty()) {
+        (None, true) => return Err(invalid("give input, images or both")),
+        (Some(Texts::One(text)), true) => Value::String(text),
+        (Some(Texts::Many(texts)), true) => Value::from(texts),
+        (texts, false) => {
+            // One multimodal input: its texts and images are judged together.
+            let texts = match texts {
+                Some(Texts::One(text)) => vec![text],
+                Some(Texts::Many(texts)) => texts,
+                None => Vec::new(),
+            };
+            let texts = texts
+                .into_iter()
+                .map(|text| json!({ "type": "text", "text": text }));
+            let images = input
+                .images
+                .iter()
+                .map(|url| json!({ "type": "image_url", "image_url": { "url": url } }));
+            Value::Array(texts.chain(images).collect())
+        }
+    };
     let body = ModerationRequest {
-        input: &input.input,
+        input: input_value,
         model: input.model.as_deref().unwrap_or(DEFAULT_MODERATION_MODEL),
     };
     let answer: ModerationBody = fetch(transport, PROVIDER, api.post("/moderations", &body))?;
@@ -462,6 +252,7 @@ pub fn moderate(
 #[serde(deny_unknown_fields)]
 pub struct ListModels {
     contains: Option<String>,
+    id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -490,6 +281,13 @@ pub fn list_models(
     transport: &mut impl Transport,
     input: &ListModels,
 ) -> Result<ToolResponse, Failure> {
+    if let Some(id) = &input.id {
+        let path = format!("/models/{}", encode(id));
+        let model: Model = fetch(transport, PROVIDER, api.get(&path))?;
+        return structured(&Models {
+            models: vec![model],
+        });
+    }
     let listed: ModelList = fetch(transport, PROVIDER, api.get("/models"))?;
     let needle = input.contains.as_deref().map(str::to_lowercase);
     let mut models: Vec<Model> = listed
@@ -503,8 +301,4 @@ pub fn list_models(
         .collect();
     models.sort_unstable_by(|a, b| b.created.cmp(&a.created).then_with(|| a.id.cmp(&b.id)));
     structured(&Models { models })
-}
-
-fn invalid(why: &str) -> Failure {
-    Failure::Connector(ConnectorError::InvalidInput(why.to_owned()))
 }
