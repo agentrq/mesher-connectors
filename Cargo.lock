@@ -21,7 +21,7 @@ checksum = "6c7a9e344b352bef7873e51ff425c2f90d5aa2a252db2b84289c93ff30beb3d7"
 
 [[package]]
 name = "anthropic"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mesher-connectors-kit",
  "mesher-sdk",
@@ -638,7 +638,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 
 [[package]]
 name = "typesafe-jev"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "indexmap",
  "mesher-connectors-kit",

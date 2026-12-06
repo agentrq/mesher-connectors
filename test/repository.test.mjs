@@ -9,6 +9,9 @@
  *   and nothing else sits under connectors/;
  * - mesher-manifest.json lists every connector, in path order, and its
  *   bundles name only connectors it lists;
+ * - every remote MCP server sits in remote-connectors/<category>/<name>/
+ *   as a remote-connector.json that mesher's catalog accepts, named after
+ *   its folder, and mesher-manifest.json lists every one in path order;
  * - each connector's manifest.json agrees with its Cargo.toml (name,
  *   version), carries what the catalog and agents need (icons,
  *   instructions naming its skills, an example, an output schema and every
@@ -37,6 +40,13 @@ const categories = subdirs('connectors')
 const connectors = categories
   .flatMap((category) => subdirs(`connectors/${category}`).map((name) => `${category}/${name}`))
   .filter((dir) => existsSync(join(root, 'connectors', dir, 'manifest.json')))
+
+const remoteCategories = subdirs('remote-connectors')
+
+/** Every remote MCP server, as `<category>/<name>`, in path order. */
+const remotes = remoteCategories
+  .flatMap((category) => subdirs(`remote-connectors/${category}`).map((name) => `${category}/${name}`))
+  .filter((dir) => existsSync(join(root, 'remote-connectors', dir, 'remote-connector.json')))
 
 /** The first `key = "value"` of Cargo.toml's [package] table. */
 function cargoField (dir, key) {
@@ -70,6 +80,52 @@ test('mesher-manifest.json lists every connector, in path order', () => {
 test('connector names are unique across categories', () => {
   const names = connectors.map((dir) => dir.split('/')[1])
   assert.equal(new Set(names).size, names.length)
+})
+
+test('every remote server sits in a category folder, and nothing else does', () => {
+  const loose = readdirSync(join(root, 'remote-connectors')).filter((entry) => !remoteCategories.includes(entry))
+  assert.deepEqual(loose, [], 'no files directly under remote-connectors/')
+  for (const category of remoteCategories) {
+    assert.match(category, /^[a-z0-9][a-z0-9-]*$/, `category ${category}`)
+    const names = readdirSync(join(root, 'remote-connectors', category))
+    assert.ok(names.length > 0, `${category} is not empty`)
+    for (const name of names) {
+      assert.ok(remotes.includes(`${category}/${name}`), `remote-connectors/${category}/${name} is a remote server`)
+      assert.deepEqual(readdirSync(join(root, 'remote-connectors', category, name)), ['remote-connector.json'])
+    }
+  }
+})
+
+test('mesher-manifest.json lists every remote server, in path order', () => {
+  const index = json('mesher-manifest.json')
+  assert.deepEqual(
+    (index.remotes ?? []).map((entry) => entry.file),
+    remotes.map((dir) => `remote-connectors/${dir}/remote-connector.json`)
+  )
+  for (const entry of index.remotes ?? []) assert.deepEqual(Object.keys(entry), ['file'])
+})
+
+// The rules of mesher's catalog for the file (crates/domain/src/catalog/remote_file.rs),
+// plus this repository's: a name, a title and a description, all given.
+for (const dir of remotes) {
+  test(`${dir}: remote-connector.json is one the catalog lists`, () => {
+    const file = json(`remote-connectors/${dir}/remote-connector.json`)
+    assert.deepEqual(Object.keys(file).sort(), ['description', 'name', 'title', 'url'])
+    const url = new URL(file.url)
+    assert.equal(url.protocol, 'https:')
+    assert.equal(url.hash, '')
+    assert.equal(file.name, dir.split('/')[1], 'the directory is named after the server')
+    assert.match(file.name, /^[a-z][a-z0-9-]{0,62}$/)
+    assert.ok(file.title.trim() && [...file.title.trim()].length <= 128, 'title')
+    assert.ok(file.description.trim() && [...file.description.trim()].length <= 4096, 'description')
+  })
+}
+
+test('remote server names are unique, and none is a connector name', () => {
+  const names = remotes.map((dir) => dir.split('/')[1])
+  assert.equal(new Set(names).size, names.length)
+  const connectorNames = new Set(connectors.map((dir) => dir.split('/')[1]))
+  assert.deepEqual(names.filter((name) => connectorNames.has(name)), [])
 })
 
 test('bundles name only listed connectors', () => {
