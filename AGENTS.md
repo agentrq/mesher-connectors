@@ -70,7 +70,11 @@ and durable: add an entry only when a future session needs to know it.
   `validate`), or test every instantiation.
 
 ## Repository
-- `mesher-manifest.json` lists every `connectors/*/manifest.json` in path
+- Every connector lives in a category folder: `connectors/<category>/<name>/`
+  (categories are lowercase letters, digits and `-`, such as `ai`). Put a new
+  connector in the category of its kind; add a category only when none fits,
+  and list it in the README. Nothing lives directly under `connectors/`.
+- `mesher-manifest.json` lists every `connectors/*/*/manifest.json` in path
   order. A connector's directory, crate name and manifest `name` are the
   same, and the crate version equals the manifest version.
   `test/repository.test.mjs` checks these rules and the copyright notice.

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/kit", "connectors/*"]
+members = ["crates/kit", "connectors/*/*"] # connectors/<category>/<connector>
 
 [workspace.package]
 edition = "2024"

@@ -2,9 +2,9 @@
   "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
   "manifestVersion": 1,
   "connectors": [
-    { "manifest": "connectors/anthropic/manifest.json" },
-    { "manifest": "connectors/openai/manifest.json" },
-    { "manifest": "connectors/typesafe-jev/manifest.json" }
+    { "manifest": "connectors/ai/anthropic/manifest.json" },
+    { "manifest": "connectors/ai/openai/manifest.json" },
+    { "manifest": "connectors/ai/typesafe-jev/manifest.json" }
   ],
   "bundles": [
     {

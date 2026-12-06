@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Runs the checks CI runs, for the whole workspace (crates/kit and every
-# connector under connectors/):
+# connector under connectors/<category>/):
 #
 #   scripts/ci.sh [fmt|clippy|test|coverage|build|node|licenses]...
 #   (no job: all but licenses)

@@ -5,8 +5,10 @@
 /**
  * The repository's own rules, the ones no single crate can check:
  *
- * - mesher-manifest.json lists every connector under connectors/, in path
- *   order, and its bundles name only connectors it lists;
+ * - every connector sits in a category folder, connectors/<category>/<name>/,
+ *   and nothing else sits under connectors/;
+ * - mesher-manifest.json lists every connector, in path order, and its
+ *   bundles name only connectors it lists;
  * - each connector's manifest.json agrees with its Cargo.toml (name,
  *   version), carries what the catalog and agents need (icons,
  *   instructions naming its skills, an example, an output schema and every
@@ -23,15 +25,38 @@ const root = new URL('..', import.meta.url).pathname
 const read = (path) => readFileSync(join(root, path), 'utf8')
 const json = (path) => JSON.parse(read(path))
 
-const connectors = readdirSync(join(root, 'connectors'))
+const subdirs = (path) =>
+  readdirSync(join(root, path), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+
+const categories = subdirs('connectors')
+
+/** Every connector, as `<category>/<name>`, in path order. */
+const connectors = categories
+  .flatMap((category) => subdirs(`connectors/${category}`).map((name) => `${category}/${name}`))
   .filter((dir) => existsSync(join(root, 'connectors', dir, 'manifest.json')))
-  .sort()
 
 /** The first `key = "value"` of Cargo.toml's [package] table. */
 function cargoField (dir, key) {
   const match = read(`connectors/${dir}/Cargo.toml`).match(new RegExp(`^${key} = "([^"]*)"`, 'm'))
   return match?.[1]
 }
+
+test('every connector sits in a category folder, and nothing else does', () => {
+  const loose = readdirSync(join(root, 'connectors')).filter((entry) => !categories.includes(entry))
+  assert.deepEqual(loose, [], 'no files directly under connectors/')
+  for (const category of categories) {
+    assert.match(category, /^[a-z0-9][a-z0-9-]*$/, `category ${category}`)
+    assert.ok(!existsSync(join(root, 'connectors', category, 'manifest.json')), `${category} is a category, not a connector`)
+    const names = readdirSync(join(root, 'connectors', category))
+    assert.ok(names.length > 0, `${category} is not empty`)
+    for (const name of names) {
+      assert.ok(connectors.includes(`${category}/${name}`), `connectors/${category}/${name} is a connector`)
+    }
+  }
+})
 
 test('mesher-manifest.json lists every connector, in path order', () => {
   const index = json('mesher-manifest.json')
@@ -40,6 +65,11 @@ test('mesher-manifest.json lists every connector, in path order', () => {
     index.connectors.map((entry) => entry.manifest),
     connectors.map((dir) => `connectors/${dir}/manifest.json`)
   )
+})
+
+test('connector names are unique across categories', () => {
+  const names = connectors.map((dir) => dir.split('/')[1])
+  assert.equal(new Set(names).size, names.length)
 })
 
 test('bundles name only listed connectors', () => {
@@ -54,7 +84,7 @@ test('bundles name only listed connectors', () => {
 for (const dir of connectors) {
   test(`${dir}: manifest.json agrees with Cargo.toml and serves agents`, () => {
     const manifest = json(`connectors/${dir}/manifest.json`)
-    assert.equal(manifest.name, dir, 'the directory is named after the connector')
+    assert.equal(manifest.name, dir.split('/')[1], 'the directory is named after the connector')
     assert.equal(cargoField(dir, 'name'), manifest.name, 'the crate is named after the connector')
     assert.equal(cargoField(dir, 'version'), manifest.version)
     assert.ok(manifest.icons?.length > 0, 'icons')

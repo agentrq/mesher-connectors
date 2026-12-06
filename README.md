@@ -6,11 +6,13 @@ Rust `wasm32-wasip2` component built on
 serves it as an MCP server and as a CLI app. Your API key stays with the host,
 which adds it to each request after the request leaves the component.
 
+### AI models (`connectors/ai/`)
+
 | Connector | Key | Tools |
 | --- | --- | --- |
-| [`anthropic`](connectors/anthropic) | `x-api-key` | `createMessage` (text, or JSON matching a schema; effort and adaptive thinking), `countTokens`, `listModels` |
-| [`openai`](connectors/openai) | `Authorization: Bearer` | `createResponse` (Responses API: text, or JSON matching a schema; reasoning effort), `createEmbeddings`, `moderate`, `listModels` |
-| [`typesafe-jev`](connectors/typesafe-jev) | `Authorization: Bearer` | `check` (yes/no probability), `classify` (pick one option), `score` (grade on a rubric), `ask` (several typed questions in one call), `listModels` |
+| [`anthropic`](connectors/ai/anthropic) | `x-api-key` | `createMessage` (text, or JSON matching a schema; effort and adaptive thinking), `countTokens`, `listModels` |
+| [`openai`](connectors/ai/openai) | `Authorization: Bearer` | `createResponse` (Responses API: text, or JSON matching a schema; reasoning effort), `createEmbeddings`, `moderate`, `listModels` |
+| [`typesafe-jev`](connectors/ai/typesafe-jev) | `Authorization: Bearer` | `check` (yes/no probability), `classify` (pick one option), `score` (grade on a rubric), `ask` (several typed questions in one call), `listModels` |
 
 The `aimodels` bundle in [mesher-manifest.json](mesher-manifest.json)
 installs all three at once.
@@ -60,7 +62,9 @@ use it.
 ## Layout
 
 ```
-connectors/<name>/   one connector: Cargo.toml, manifest.json, icon.svg, skills/, src/
+connectors/<category>/<name>/
+                     one connector: Cargo.toml, manifest.json, icon.svg,
+                     skills/, src/. Categories are lowercase, such as ai/
 crates/kit/          what every connector shares: the transport and settings
                      traits (with fakes for tests), error-body reading,
                      query building
