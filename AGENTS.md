@@ -81,6 +81,15 @@ and durable: add an entry only when a future session needs to know it.
 - Every source file starts with the notice: `Copyright 2026 Contextual, Inc.
   https://mesher.sh`, `This notice may not be modified or removed.` and
   `SPDX-License-Identifier: Apache-2.0`.
+- A connector depends on the kit and on outside crates, never on another
+  connector (the repository test checks it): CI checks a connector's change
+  on that connector alone (`scripts/affected.mjs`). Code two connectors share
+  goes into `crates/`, whose change checks every connector.
+- CI jobs run `scripts/ci.sh <job>`, for the packages in `CI_PACKAGES`
+  (unset or empty: the whole workspace). `node scripts/affected.mjs --base
+  origin/main` prints a branch's packages; when it prints nothing, no Rust
+  check is needed. Keep the job names `fmt`, `check`, `coverage` and `node`:
+  branch rules and auto-merge wait for them.
 - Connectors build against the real `mesher-sdk` from agentrq/mesher-sdks,
   pinned by Cargo.lock. Never vendor or stub the SDK.
 - Try a build in the real host before opening a PR:

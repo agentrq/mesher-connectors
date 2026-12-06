@@ -4,14 +4,26 @@
 
 name: CI
 
-# Every job runs locally with the same command: scripts/ci.sh <job>.
+# Every job runs locally with the same command: scripts/ci.sh <job>, for the
+# cargo packages in CI_PACKAGES (default: the whole workspace).
 # rustup reads rust-toolchain.toml: the toolchain, clippy, rustfmt,
 # llvm-tools and the wasm32-wasip2 target. The connectors build against the
 # real mesher-sdk (agentrq/mesher-sdks, pinned by Cargo.lock).
+#
+# Which packages: on a pull request, `changes` asks scripts/affected.mjs what
+# the branch touched. A connector's files check that connector; crates/, a
+# workspace file or a CI file checks every package; docs alone check none.
+# A push to main, the nightly run and a dispatch check the whole workspace.
+# Up to 30 packages run as one group, more as one group per category (a big
+# category in chunks), each a check (<group>) and a coverage (<group>) job.
+# The jobs named check and coverage, which branch rules and auto-merge wait
+# for, pass once every group passed, or when no group was needed.
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "37 2 * * *" # nightly, the whole workspace
   # Auto-merge dispatches it after a merge (automerge.yml).
   workflow_dispatch:
 
@@ -34,25 +46,88 @@ jobs:
       - run: rustup toolchain install
       - run: scripts/ci.sh fmt
 
+  # The packages to check, as a matrix of groups (scripts/affected.mjs).
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      any: ${{ steps.affected.outputs.any }}
+      matrix: ${{ steps.affected.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The base branch too, to diff against; trees without file contents.
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - id: affected
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            node scripts/affected.mjs --base "origin/$BASE_REF" --github
+          else
+            node scripts/affected.mjs --all --github
+          fi
+
   # clippy on the host and wasm32-wasip2, the host tests, and the component
   # builds (which check every manifest.json and skill).
-  check:
+  check-group:
+    name: check (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.any == 'true'
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.matrix) }}
+    env:
+      CI_PACKAGES: ${{ matrix.packages }}
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: ${{ matrix.name }}
       - run: scripts/ci.sh clippy test build
 
-  # 100% lines, functions and regions for the kit and every connector. A
-  # region that cannot be covered carries a `// coverage: exclude — <reason>`
-  # note; the gate rejects notes without a reason and notes gone stale.
-  coverage:
+  check:
+    needs: [changes, check-group]
+    if: always()
     runs-on: ubuntu-24.04
+    steps:
+      - name: Every group passed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          GROUPS: ${{ needs.check-group.result }}
+        run: |
+          case "$CHANGES/$GROUPS" in
+            success/success | success/skipped) echo "changes: $CHANGES, groups: $GROUPS" ;;
+            *) echo "::error::changes: $CHANGES, groups: $GROUPS"; exit 1 ;;
+          esac
+
+  # 100% lines, functions and regions for each package checked, from its own
+  # tests. A region that cannot be covered carries a
+  # `// coverage: exclude — <reason>` note; the gate rejects notes without a
+  # reason and notes gone stale.
+  coverage-group:
+    name: coverage (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.any == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.matrix) }}
+    env:
+      CI_PACKAGES: ${{ matrix.packages }}
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: coverage-${{ matrix.name }}
       - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-llvm-cov
@@ -61,7 +136,24 @@ jobs:
           node-version: "22"
       - run: scripts/ci.sh coverage
 
-  # mesher-manifest.json against connectors/, and the coverage gate's tests.
+  coverage:
+    needs: [changes, coverage-group]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Every group passed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          GROUPS: ${{ needs.coverage-group.result }}
+        run: |
+          case "$CHANGES/$GROUPS" in
+            success/success | success/skipped) echo "changes: $CHANGES, groups: $GROUPS" ;;
+            *) echo "::error::changes: $CHANGES, groups: $GROUPS"; exit 1 ;;
+          esac
+
+  # The repository's rules (mesher-manifest.json against connectors/, no
+  # connector depending on another), the coverage gate's and affected.mjs's
+  # tests: always the whole repository, it takes seconds.
   node:
     runs-on: ubuntu-24.04
     steps:

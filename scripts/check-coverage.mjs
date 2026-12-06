@@ -28,8 +28,11 @@
  * exclusion an honest, reviewable claim instead of a quiet hole in the bar.
  *
  * Run it from the repository root (or pass it): it runs
- * `cargo llvm-cov --workspace --all-features --json`, reads the report, and
- * fails on any line, function, or un-noted region below the bar.
+ * `cargo llvm-cov <packages> --all-features --json`, reads the report, and
+ * fails on any line, function, or un-noted region below the bar. The
+ * packages are CI_PACKAGES, as cargo arguments (`-p openai -p anthropic`),
+ * else the whole workspace. A run with `-p` reports only those packages'
+ * files, so each package has to reach the bar with its own tests.
  */
 
 import { execFileSync } from 'node:child_process'
@@ -42,6 +45,17 @@ import { join } from 'node:path'
  * dash, an en dash, a hyphen, or a colon; the reason must be non-empty.
  */
 const NOTE_RE = /\/\/\s*coverage:\s*exclude\b\s*(?:[—–\-:]\s*)?(.*?)\s*$/
+
+/**
+ * The package arguments for `cargo llvm-cov`: CI_PACKAGES split into words,
+ * or `--workspace` when it is unset or blank.
+ *
+ * @returns {string[]}
+ */
+export function packageArgs(value) {
+  const words = (value ?? '').split(/\s+/).filter(Boolean)
+  return words.length > 0 ? words : ['--workspace']
+}
 
 /**
  * Reads the exclusion notes out of source text.
@@ -194,7 +208,8 @@ function main() {
   const jsonPath = join(scratch, 'coverage.json')
 
   try {
-    execFileSync('cargo', ['llvm-cov', '--workspace', '--all-features', '--json', '--output-path', jsonPath], {
+    const packages = packageArgs(process.env.CI_PACKAGES)
+    execFileSync('cargo', ['llvm-cov', ...packages, '--all-features', '--json', '--output-path', jsonPath], {
       cwd: dir,
       stdio: 'inherit',
     })
