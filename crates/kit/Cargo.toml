@@ -1,0 +1,21 @@
+[package]
+name = "mesher-connectors-kit"
+version = "0.1.0"
+description = "What the connectors in this repository share: settings, the HTTP transport, encoding and API answers."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# Fakes of the transport and the settings, for the connectors' own tests.
+test-util = []
+
+[dependencies]
+mesher-sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

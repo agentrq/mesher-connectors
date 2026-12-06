@@ -1,0 +1,25 @@
+[package]
+name = "typesafe-jev"
+version = "0.1.0"
+description = "TypeSafe Jev decision models for mesher.sh"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"] # cdylib for the component, rlib for host tests
+
+[dependencies]
+indexmap.workspace = true
+mesher-connectors-kit.workspace = true
+mesher-sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+mesher-connectors-kit = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

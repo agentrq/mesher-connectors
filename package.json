@@ -1,0 +1,14 @@
+{
+  "name": "mesher-connectors",
+  "private": true,
+  "type": "module",
+  "description": "mesher.sh connectors for AI model APIs, built on mesher-sdk.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "coverage": "node scripts/check-coverage.mjs"
+  }
+}

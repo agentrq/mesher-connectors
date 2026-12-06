@@ -1,0 +1,107 @@
+# Copyright 2026 Contextual, Inc. https://mesher.sh
+# This notice may not be modified or removed.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Release
+
+# Builds every connector mesher-manifest.json lists and publishes them as one
+# release, each as <manifest name>.wasm: the catalog installs that asset from
+# the latest release, and lists the repository only when the release carries
+# one for every listed connector.
+on:
+  # A change to the code on main releases every connector, under a tag made
+  # from the date and the commit. A tag pushed by hand releases too:
+  # git tag v0.2.0 && git push origin v0.2.0
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "connectors/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "mesher-manifest.json"
+      - "scripts/release-assets.sh"
+      - ".github/workflows/release.yml"
+  # Or release from the Actions tab; the tag is created at the selected
+  # commit. Auto-merge dispatches it without a tag (automerge.yml), which tags
+  # it the way a push to main does.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release, e.g. v0.2.0 (empty: v<date>-<commit>)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Test on the host
+        run: scripts/ci.sh test node
+      - name: Build the components
+        run: |
+          scripts/ci.sh build
+          scripts/release-assets.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: components
+          path: dist/*.wasm
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: components
+          path: dist
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # From the environment, never interpolated into the script: the
+          # dispatch input is free text.
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF_TYPE" in
+            push:tag) tag="$GITHUB_REF_NAME" ;;
+            push:branch) tag="v$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}" ;;
+            *) tag="${INPUT_TAG:-v$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}}" ;;
+          esac
+          # Drafted first and published once every asset is up: the catalog
+          # reads only the latest release, and one caught half-uploaded would
+          # hide the repository until the next.
+          gh release create "$tag" dist/*.wasm \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$tag" \
+            --generate-notes \
+            --draft
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+      - name: Check the catalog topic
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          topics=$(gh repo view "$GITHUB_REPOSITORY" --json repositoryTopics --jq '[.repositoryTopics[]?.name] | join(" ")')
+          case " $topics " in
+            *" mesher-connector "*) ;;
+            *) echo "::warning::Released, but Discover lists this repository only with the mesher-connector topic: gh repo edit --add-topic mesher-connector" ;;
+          esac

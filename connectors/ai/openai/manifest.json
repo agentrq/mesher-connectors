@@ -1,0 +1,555 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "openai",
+  "title": "OpenAI",
+  "version": "0.1.0",
+  "description": "OpenAI models through your API key: generate text or JSON with the Responses API, embed text, moderate content and list models.",
+  "websiteUrl": "https://platform.openai.com",
+  "instructions": "createResponse answers a prompt with an OpenAI model; give jsonSchema to get JSON that matches it in `json`. Without model it uses the default_model input, else the newest gpt-N model the key can use (listModels shows them). createEmbeddings turns text into vectors, moderate flags harmful text. Every tool returns structured JSON whose fields match its outputSchema, so a workflow can pass them on. Worked examples, request and response for every tool, are in the skill skill://openai/openai-models/SKILL.md (MCP skills/get or resources/read; CLI: mesher skills export openai); read it before the first call.",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;base64,PHN2ZyByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+T3BlbkFJPC90aXRsZT48cGF0aCBmaWxsPSIjNDEyOTkxIiBkPSJNMjIuMjgxOSA5LjgyMTFhNS45ODQ3IDUuOTg0NyAwIDAgMC0uNTE1Ny00LjkxMDggNi4wNDYyIDYuMDQ2MiAwIDAgMC02LjUwOTgtMi45QTYuMDY1MSA2LjA2NTEgMCAwIDAgNC45ODA3IDQuMTgxOGE1Ljk4NDcgNS45ODQ3IDAgMCAwLTMuOTk3NyAyLjkgNi4wNDYyIDYuMDQ2MiAwIDAgMCAuNzQyNyA3LjA5NjYgNS45OCA1Ljk4IDAgMCAwIC41MTEgNC45MTA3IDYuMDUxIDYuMDUxIDAgMCAwIDYuNTE0NiAyLjkwMDFBNS45ODQ3IDUuOTg0NyAwIDAgMCAxMy4yNTk5IDI0YTYuMDU1NyA2LjA1NTcgMCAwIDAgNS43NzE4LTQuMjA1OCA1Ljk4OTQgNS45ODk0IDAgMCAwIDMuOTk3Ny0yLjkwMDEgNi4wNTU3IDYuMDU1NyAwIDAgMC0uNzQ3NS03LjA3Mjl6bS05LjAyMiAxMi42MDgxYTQuNDc1NSA0LjQ3NTUgMCAwIDEtMi44NzY0LTEuMDQwOGwuMTQxOS0uMDgwNCA0Ljc3ODMtMi43NTgyYS43OTQ4Ljc5NDggMCAwIDAgLjM5MjctLjY4MTN2LTYuNzM2OWwyLjAyIDEuMTY4NmEuMDcxLjA3MSAwIDAgMSAuMDM4LjA1MnY1LjU4MjZhNC41MDQgNC41MDQgMCAwIDEtNC40OTQ1IDQuNDk0NHptLTkuNjYwNy00LjEyNTRhNC40NzA4IDQuNDcwOCAwIDAgMS0uNTM0Ni0zLjAxMzdsLjE0Mi4wODUyIDQuNzgzIDIuNzU4MmEuNzcxMi43NzEyIDAgMCAwIC43ODA2IDBsNS44NDI4LTMuMzY4NXYyLjMzMjRhLjA4MDQuMDgwNCAwIDAgMS0uMDMzMi4wNjE1TDkuNzQgMTkuOTUwMmE0LjQ5OTIgNC40OTkyIDAgMCAxLTYuMTQwOC0xLjY0NjR6TTIuMzQwOCA3Ljg5NTZhNC40ODUgNC40ODUgMCAwIDEgMi4zNjU1LTEuOTcyOFYxMS42YS43NjY0Ljc2NjQgMCAwIDAgLjM4NzkuNjc2NWw1LjgxNDQgMy4zNTQzLTIuMDIwMSAxLjE2ODVhLjA3NTcuMDc1NyAwIDAgMS0uMDcxIDBsLTQuODMwMy0yLjc4NjVBNC41MDQgNC41MDQgMCAwIDEgMi4zNDA4IDcuODcyem0xNi41OTYzIDMuODU1OEwxMy4xMDM4IDguMzY0IDE1LjExOTIgNy4yYS4wNzU3LjA3NTcgMCAwIDEgLjA3MSAwbDQuODMwMyAyLjc5MTNhNC40OTQ0IDQuNDk0NCAwIDAgMS0uNjc2NSA4LjEwNDJ2LTUuNjc3MmEuNzkuNzkgMCAwIDAtLjQwNy0uNjY3em0yLjAxMDctMy4wMjMxbC0uMTQyLS4wODUyLTQuNzczNS0yLjc4MThhLjc3NTkuNzc1OSAwIDAgMC0uNzg1NCAwTDkuNDA5IDkuMjI5N1Y2Ljg5NzRhLjA2NjIuMDY2MiAwIDAgMSAuMDI4NC0uMDYxNWw0LjgzMDMtMi43ODY2YTQuNDk5MiA0LjQ5OTIgMCAwIDEgNi42ODAyIDQuNjZ6TTguMzA2NSAxMi44NjNsLTIuMDItMS4xNjM4YS4wODA0LjA4MDQgMCAwIDEtLjAzOC0uMDU2N1Y2LjA3NDJhNC40OTkyIDQuNDk5MiAwIDAgMSA3LjM3NTctMy40NTM3bC0uMTQyLjA4MDVMOC43MDQgNS40NTlhLjc5NDguNzk0OCAwIDAgMC0uMzkyNy42ODEzem0xLjA5NzYtMi4zNjU0bDIuNjAyLTEuNDk5OCAyLjYwNjkgMS40OTk4djIuOTk5NGwtMi41OTc0IDEuNDk5Ny0yLjYwNjctMS40OTk3WiIvPjwvc3ZnPg==",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
+  "skills": true,
+  "tools": [
+    {
+      "name": "createResponse",
+      "title": "Create a response",
+      "description": "Answer a prompt with an OpenAI model (Responses API). Returns the text, or JSON matching jsonSchema, with token usage. Nothing is stored at OpenAI.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The user's message. Give prompt or input.",
+            "examples": [
+              "Summarise this in one sentence: ..."
+            ]
+          },
+          "input": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object"
+            },
+            "description": "Responses API input items, for a conversation or images: [{\"role\":\"user\",\"content\":\"...\"}]. Give prompt or input."
+          },
+          "instructions": {
+            "type": "string",
+            "description": "System guidance for the model",
+            "examples": [
+              "Answer in French."
+            ]
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model id; default: the default_model input, else the newest gpt-N model",
+            "examples": [
+              "gpt-5.2"
+            ]
+          },
+          "maxOutputTokens": {
+            "type": "integer",
+            "minimum": 16,
+            "description": "Upper bound on output tokens, reasoning included"
+          },
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2,
+            "description": "Sampling temperature; not every model takes it"
+          },
+          "reasoningEffort": {
+            "type": "string",
+            "enum": [
+              "none",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "description": "How hard a reasoning model thinks"
+          },
+          "jsonSchema": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$",
+                "description": "A name for the schema"
+              },
+              "schema": {
+                "type": "object",
+                "description": "JSON Schema of the answer; strict mode needs every property required and additionalProperties false"
+              },
+              "strict": {
+                "type": "boolean",
+                "default": true,
+                "description": "Enforce the schema exactly"
+              }
+            },
+            "required": [
+              "name",
+              "schema"
+            ],
+            "additionalProperties": false,
+            "description": "Answer with JSON matching this schema; it comes back parsed in `json`"
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "prompt"
+            ]
+          },
+          {
+            "required": [
+              "input"
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "prompt": "Name three uses of Rust in one line each."
+          },
+          {
+            "prompt": "Extract the city and date: 'See you in Lisbon on 3 May.'",
+            "jsonSchema": {
+              "name": "meeting",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  },
+                  "date": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city",
+                  "date"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "completed, or incomplete when cut short"
+          },
+          "text": {
+            "type": "string",
+            "description": "The answer's text"
+          },
+          "json": {
+            "description": "The answer parsed as JSON, with jsonSchema"
+          },
+          "incompleteReason": {
+            "type": "string",
+            "description": "Why it stopped early, such as max_output_tokens"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "reasoningTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "id",
+          "model",
+          "status",
+          "text",
+          "usage"
+        ],
+        "examples": [
+          {
+            "id": "resp_123",
+            "model": "gpt-5.2-2026-05-01",
+            "status": "completed",
+            "text": "{\"city\":\"Lisbon\",\"date\":\"3 May\"}",
+            "json": {
+              "city": "Lisbon",
+              "date": "3 May"
+            },
+            "usage": {
+              "inputTokens": 41,
+              "outputTokens": 12,
+              "reasoningTokens": 0,
+              "totalTokens": 53
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "createEmbeddings",
+      "title": "Create embeddings",
+      "description": "Turn one text or a list of texts into embedding vectors, in input order.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1,
+                "maxItems": 2048
+              }
+            ],
+            "description": "The text, or up to 2048 texts"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "default": "text-embedding-3-small",
+            "description": "Embedding model"
+          },
+          "dimensions": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Shorter vectors, for text-embedding-3 models"
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "input": [
+              "cheap flights to Lisbon",
+              "budget travel Portugal"
+            ],
+            "dimensions": 256
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "embeddings": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "model",
+          "embeddings",
+          "usage"
+        ],
+        "examples": [
+          {
+            "model": "text-embedding-3-small",
+            "embeddings": [
+              [
+                0.011,
+                -0.024,
+                0.031
+              ]
+            ],
+            "usage": {
+              "inputTokens": 5
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "moderate",
+      "title": "Moderate text",
+      "description": "Check text against OpenAI's moderation categories (harassment, hate, self-harm, sexual, violence…). Returns whether each text is flagged and why.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1,
+                "maxItems": 32
+              }
+            ],
+            "description": "The text, or several"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "default": "omni-moderation-latest",
+            "description": "Moderation model"
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "input": "I will find you."
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "flagged": {
+            "type": "boolean",
+            "description": "Whether any text is flagged"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "flagged": {
+                  "type": "boolean"
+                },
+                "categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The flagged categories"
+                },
+                "scores": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "description": "Each flagged category's score, 0 to 1"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "model",
+          "flagged",
+          "results"
+        ],
+        "examples": [
+          {
+            "model": "omni-moderation-2024-09-26",
+            "flagged": true,
+            "results": [
+              {
+                "flagged": true,
+                "categories": [
+                  "harassment/threatening",
+                  "violence"
+                ],
+                "scores": {
+                  "harassment/threatening": 0.83,
+                  "violence": 0.71
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "listModels",
+      "title": "List models",
+      "description": "The models your key can use, newest first. Filter with contains, such as gpt or embedding.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "contains": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Only ids that contain this text, ignoring case",
+            "examples": [
+              "gpt"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "examples": [
+          {},
+          {
+            "contains": "embedding"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "created": {
+                  "type": "integer",
+                  "description": "Unix seconds"
+                },
+                "ownedBy": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "examples": [
+          {
+            "models": [
+              {
+                "id": "gpt-5.2",
+                "created": 1767225600,
+                "ownedBy": "system"
+              }
+            ]
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    }
+  ],
+  "auth": {
+    "required": true,
+    "schemes": [
+      {
+        "type": "bearer"
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "default_model",
+      "title": "Default model",
+      "description": "Model createResponse uses when a call names none; empty: the newest gpt-N model",
+      "type": "string"
+    },
+    {
+      "name": "organization",
+      "title": "Organization",
+      "description": "OpenAI organization id (org-…), when your key belongs to several",
+      "type": "string"
+    },
+    {
+      "name": "project",
+      "title": "Project",
+      "description": "OpenAI project id (proj_…), to bill a project",
+      "type": "string"
+    },
+    {
+      "name": "base_url",
+      "title": "API base URL",
+      "description": "Where the API is; it must be allowed below",
+      "type": "string",
+      "default": "https://api.openai.com/v1"
+    }
+  ],
+  "permissions": {
+    "http": {
+      "allow": [
+        "https://api.openai.com"
+      ]
+    }
+  },
+  "limits": {
+    "timeoutMs": 300000,
+    "cli": {
+      "timeoutMs": 300000
+    }
+  }
+}
