@@ -48,8 +48,8 @@ API errors come back as tool errors that quote the provider, for example
 
 A remote server: from Discover › **Remote MCP** in the mesher web UI, or
 `mesher install https://mcp.tmphost.io/mcp`. It needs a mesher whose catalog
-reads `remotes` in `mesher-manifest.json` (agentrq/mesher, task
-0nADn0SFnJt); an older one cannot read this repository's index at all.
+reads `remotes` in `mesher-manifest.json` (agentrq/mesher#59); an older
+one cannot read this repository's index at all.
 
 A component: from Discover in the mesher web UI (search for the connector or the
 `aimodels` bundle), or with the CLI from a downloaded release asset:
