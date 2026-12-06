@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! TypeSafe's Jev decision models through the user's API key: typed
-//! answers about a text or JSON state, as yes/no probabilities, a pick
-//! among options or a score on a rubric.
+//! answers about a text, JSON or image state, as yes/no probabilities, a
+//! pick among options, a score on a rubric or a box around something in a
+//! picture.
 //!
 //! The host adds the key as `Authorization: Bearer` after a request leaves
 //! the component, so this code never sees it.
@@ -16,6 +17,7 @@ use mesher_sdk::http::Request;
 use mesher_sdk::skills::Skills;
 use mesher_sdk::{Connector, ConnectorError, ToolRequest, ToolResponse};
 
+mod images;
 mod tools;
 
 mesher_sdk::manifest!("manifest.json");
@@ -52,6 +54,7 @@ enum Tool {
     Check,
     Classify,
     Score,
+    Locate,
     Ask,
     ListModels,
 }
@@ -64,6 +67,7 @@ impl FromStr for Tool {
             "check" => Ok(Self::Check),
             "classify" => Ok(Self::Classify),
             "score" => Ok(Self::Score),
+            "locate" => Ok(Self::Locate),
             "ask" => Ok(Self::Ask),
             "listModels" => Ok(Self::ListModels),
             other => Err(ConnectorError::NotFound(format!("no tool {other}"))),
@@ -83,6 +87,7 @@ fn run(
         Tool::Check => tools::check(&api, transport, request.json()?),
         Tool::Classify => tools::classify(&api, transport, request.json()?),
         Tool::Score => tools::score(&api, transport, request.json()?),
+        Tool::Locate => tools::locate(&api, transport, request.json()?),
         Tool::Ask => tools::ask(&api, transport, &request.json()?),
         Tool::ListModels => tools::list_models(&api, transport, &request.json()?),
     }

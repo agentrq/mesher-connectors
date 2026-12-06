@@ -4,10 +4,10 @@
   "mcpVersion": "2026-07-28",
   "name": "typesafe-jev",
   "title": "TypeSafe Jev",
-  "version": "0.1.0",
-  "description": "TypeSafe's Jev decision model through your API key: typed answers about text or JSON, as yes/no probabilities, a pick among options, or a score on a rubric.",
+  "version": "0.2.0",
+  "description": "TypeSafe's Jev decision model through your API key: typed answers about text, JSON or pictures, as yes/no probabilities, a pick among options, a score on a rubric, or a box around something in a picture.",
   "websiteUrl": "https://typesafe.ai",
-  "instructions": "Jev answers typed questions about a state (text or JSON) with numbers, not prose. check gives the probability that a yes/no question is true; classify picks one of your options with each option's probability; score grades on your rubric of up to 10 levels; ask sends several questions of any of these types about one state in a single call. Decide with the numbers (for example, act when probability > 0.8). Jev is weak at counting; use another model for arithmetic. Every tool returns structured JSON matching its outputSchema, so a workflow can branch on it. Worked examples, request and response for every tool, are in the skill skill://typesafe-jev/jev-questions/SKILL.md (MCP skills/get or resources/read; CLI: mesher skills export typesafe-jev); read it before the first call.",
+  "instructions": "Jev answers typed questions about a state (text, JSON or pictures) with numbers, not prose. check gives the probability that a yes/no question is true; classify picks one of your options with each option's probability; score grades on your rubric of up to 10 levels; locate finds where something is in a picture, as a box; ask sends several questions of any of these types about one state in a single call. Pictures go in images as base64 PNG or JPEG under a reference you write wherever the picture belongs (the API takes no image links). Decide with the numbers (for example, act when probability > 0.8). Jev is weak at counting; use another model for arithmetic. Every tool returns structured JSON matching its outputSchema, so a workflow can branch on it. Worked examples, request and response for every tool, are in the skill skill://typesafe-jev/jev-questions/SKILL.md (MCP skills/get or resources/read; CLI: mesher skills export typesafe-jev); read it before the first call.",
   "icons": [
     {
       "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMGY3NjZlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHRpdGxlPlR5cGVTYWZlIEpldjwvdGl0bGU+PHBhdGggZD0iTTEyIDN2NiIvPjxwYXRoIGQ9Ik0xMiA5IDYgMTUiLz48cGF0aCBkPSJtMTIgOSA2IDYiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjMiIHI9IjEuNSIgZmlsbD0iIzBmNzY2ZSIvPjxyZWN0IHg9IjMiIHk9IjE1IiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS41Ii8+PHJlY3QgeD0iMTUiIHk9IjE1IiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS41Ii8+PHBhdGggZD0ibTE2LjUgMTggMS4yIDEuMiAyLTIuNCIvPjwvc3ZnPg==",
@@ -32,25 +32,59 @@
               "object",
               "array"
             ],
-            "description": "What the question is about: text, or any JSON (a ticket, a record, a conversation)"
+            "description": "What the question is about: text, or any JSON (a ticket, a record, a conversation); a picture's reference stands for the picture"
           },
           "question": {
-            "type": "string",
+            "type": [
+              "string",
+              "object",
+              "array"
+            ],
             "minLength": 1,
-            "description": "What to judge, as a question",
+            "description": "What to judge, as a question; text or JSON",
             "examples": [
               "Is this message about billing?"
             ]
           },
           "whenTrue": {
-            "type": "string",
+            "type": [
+              "string",
+              "object",
+              "array"
+            ],
             "minLength": 1,
             "description": "What counts as yes; give with whenFalse"
           },
           "whenFalse": {
-            "type": "string",
+            "type": [
+              "string",
+              "object",
+              "array"
+            ],
             "minLength": 1,
             "description": "What counts as no; give with whenTrue"
+          },
+          "images": {
+            "type": "object",
+            "description": "Pictures by reference: base64 PNG or JPEG (or a data: URL), 280 to 1568 px a side, up to 16 MiB; write each reference where its picture belongs",
+            "propertyNames": {
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            },
+            "examples": [
+              {
+                "7c1e2a90-photo": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
+              }
+            ]
+          },
+          "longContext": {
+            "type": "boolean",
+            "default": false,
+            "description": "Raise the context limits (64k a request, 32k a question) to 262k tokens"
           },
           "model": {
             "type": "string",
@@ -78,6 +112,13 @@
           {
             "state": "I was charged twice this month, please refund one.",
             "question": "Is this message about billing?"
+          },
+          {
+            "state": "7c1e2a90-door",
+            "question": "Is there a person at the door?",
+            "images": {
+              "7c1e2a90-door": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
+            }
           }
         ]
       },
@@ -140,10 +181,10 @@
               "object",
               "array"
             ],
-            "description": "What the question is about: text, or any JSON (a ticket, a record, a conversation)"
+            "description": "What the question is about: text, or any JSON (a ticket, a record, a conversation); a picture's reference stands for the picture"
           },
           "options": {
-            "description": "The options: names, or names mapped to what each means (up to 255)",
+            "description": "The options: names, or names mapped to what each means, as text or JSON (up to 255)",
             "oneOf": [
               {
                 "type": "array",
@@ -158,7 +199,12 @@
               {
                 "type": "object",
                 "additionalProperties": {
-                  "type": "string"
+                  "type": [
+                    "string",
+                    "object",
+                    "array",
+                    "null"
+                  ]
                 },
                 "minProperties": 1,
                 "maxProperties": 255
@@ -173,12 +219,38 @@
             ]
           },
           "instructions": {
-            "type": "string",
+            "type": [
+              "string",
+              "object",
+              "array"
+            ],
             "minLength": 1,
             "description": "What to judge, as a question",
             "examples": [
               "What is the tone of this message?"
             ]
+          },
+          "images": {
+            "type": "object",
+            "description": "Pictures by reference: base64 PNG or JPEG (or a data: URL), 280 to 1568 px a side, up to 16 MiB; write each reference where its picture belongs",
+            "propertyNames": {
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            },
+            "examples": [
+              {
+                "7c1e2a90-photo": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
+              }
+            ]
+          },
+          "longContext": {
+            "type": "boolean",
+            "default": false,
+            "description": "Raise the context limits (64k a request, 32k a question) to 262k tokens"
           },
           "model": {
             "type": "string",
@@ -282,17 +354,21 @@
               "object",
               "array"
             ],
-            "description": "What the question is about: text, or any JSON (a ticket, a record, a conversation)"
+            "description": "What the question is about: text, or any JSON (a ticket, a record, a conversation); a picture's reference stands for the picture"
           },
           "levels": {
             "type": "array",
             "items": {
-              "type": "string",
+              "type": [
+                "string",
+                "object",
+                "array"
+              ],
               "minLength": 1
             },
             "minItems": 1,
             "maxItems": 10,
-            "description": "The rubric, lowest level first (up to 10)",
+            "description": "The rubric, lowest level first, as text or JSON (up to 10)",
             "examples": [
               [
                 "Can wait",
@@ -303,12 +379,38 @@
             ]
           },
           "instructions": {
-            "type": "string",
+            "type": [
+              "string",
+              "object",
+              "array"
+            ],
             "minLength": 1,
             "description": "What to judge, as a question",
             "examples": [
               "How urgent is this?"
             ]
+          },
+          "images": {
+            "type": "object",
+            "description": "Pictures by reference: base64 PNG or JPEG (or a data: URL), 280 to 1568 px a side, up to 16 MiB; write each reference where its picture belongs",
+            "propertyNames": {
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            },
+            "examples": [
+              {
+                "7c1e2a90-photo": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
+              }
+            ]
+          },
+          "longContext": {
+            "type": "boolean",
+            "default": false,
+            "description": "Raise the context limits (64k a request, 32k a question) to 262k tokens"
           },
           "model": {
             "type": "string",
@@ -412,9 +514,168 @@
       }
     },
     {
+      "name": "locate",
+      "title": "Locate in a picture",
+      "description": "Where something is in a picture, as a box of fractions of its height and width, with the probability that it is there at all.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The picture to search: base64 PNG or JPEG (or a data: URL), 280 to 1568 px a side, up to 16 MiB",
+            "examples": [
+              "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
+            ]
+          },
+          "target": {
+            "type": [
+              "string",
+              "object",
+              "array"
+            ],
+            "description": "What to find, as text or JSON; a reference in images stands for a picture of it",
+            "examples": [
+              "the coffee mug"
+            ]
+          },
+          "images": {
+            "type": "object",
+            "description": "Pictures the target refers to, by reference: base64 PNG or JPEG (or a data: URL); write each reference in target",
+            "propertyNames": {
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            },
+            "examples": [
+              {
+                "7c1e2a90-photo": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
+              }
+            ]
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model id; default: the default_model input, else jev-latest. Boxes need Jev 1.14 or later",
+            "examples": [
+              "jev-1.14.0"
+            ]
+          }
+        },
+        "required": [
+          "image",
+          "target"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "image": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…",
+            "target": "the coffee mug"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "box": {
+            "type": "object",
+            "description": "Edges as fractions (0 to 1) of the height (top, bottom) and width (left, right), from the top-left corner",
+            "properties": {
+              "top": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "bottom": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "left": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "right": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "top",
+              "bottom",
+              "left",
+              "right"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Confidence in the box, 0 to 1; null when the model gives none"
+          },
+          "present": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Probability that the target is in the picture; ignore the box when it is low"
+          },
+          "model": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "box",
+          "confidence",
+          "present",
+          "model",
+          "usage"
+        ],
+        "examples": [
+          {
+            "box": {
+              "top": 0.25,
+              "bottom": 0.82,
+              "left": 0.44,
+              "right": 0.84
+            },
+            "confidence": 0.92,
+            "present": 0.97,
+            "model": "jev-1.14.0",
+            "usage": {
+              "inputTokens": 290,
+              "outputTokens": 2
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
       "name": "ask",
       "title": "Ask several questions",
-      "description": "Several typed questions about one state in one call: noul (yes/no), choice or score. Answers come back under your question names.",
+      "description": "Several typed questions about one state in one call: noul (yes/no), choice, score or box (where in a picture). Answers come back under your question names.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -424,7 +685,7 @@
               "object",
               "array"
             ],
-            "description": "What the question is about: text, or any JSON (a ticket, a record, a conversation)"
+            "description": "What the question is about: text, or any JSON (a ticket, a record, a conversation); a picture's reference stands for the picture"
           },
           "questions": {
             "type": "object",
@@ -441,17 +702,40 @@
                   "enum": [
                     "noul",
                     "choice",
-                    "score"
+                    "score",
+                    "box"
                   ]
                 },
                 "instructions": {
-                  "description": "What to judge"
+                  "description": "What to judge (box: what to find), as text or JSON"
                 },
                 "criteria": {
-                  "description": "noul: {\"true\": …, \"false\": …}; choice: option name mapped to its meaning (1-255); score: levels, lowest first (1-10)"
+                  "description": "noul: {\"true\": …, \"false\": …} (optional); choice: option name mapped to its meaning (1-255); score: levels, lowest first (1-10); box: none. Text or JSON"
                 }
               }
             }
+          },
+          "images": {
+            "type": "object",
+            "description": "Pictures by reference: base64 PNG or JPEG (or a data: URL), 280 to 1568 px a side, up to 16 MiB; write each reference where its picture belongs",
+            "propertyNames": {
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            },
+            "examples": [
+              {
+                "7c1e2a90-photo": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
+              }
+            ]
+          },
+          "longContext": {
+            "type": "boolean",
+            "default": false,
+            "description": "Raise the context limits (64k a request, 32k a question) to 262k tokens"
           },
           "model": {
             "type": "string",
@@ -493,6 +777,24 @@
                 ]
               }
             }
+          },
+          {
+            "state": {
+              "photo": "7c1e2a90-kitchen"
+            },
+            "images": {
+              "7c1e2a90-kitchen": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
+            },
+            "questions": {
+              "mug_visible": {
+                "type": "noul",
+                "instructions": "Is there a coffee mug in `photo`?"
+              },
+              "mug": {
+                "type": "box",
+                "instructions": "the coffee mug in `photo`"
+              }
+            }
           }
         ]
       },
@@ -501,7 +803,7 @@
         "properties": {
           "answers": {
             "type": "object",
-            "description": "Question name mapped to its answer: {type:noul, noul}, {type:choice, choice, confidence, probabilities} or {type:score, score, confidence, legend, probabilities}"
+            "description": "Question name mapped to its answer: {type:noul, noul}, {type:choice, choice, confidence, probabilities}, {type:score, score, confidence, legend, probabilities} or {type:box, box:{top,bottom,left,right}, confidence}"
           },
           "model": {
             "type": "string"
