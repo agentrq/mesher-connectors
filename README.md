@@ -17,6 +17,17 @@ which adds it to each request after the request leaves the component.
 The `aimodels` bundle in [mesher-manifest.json](mesher-manifest.json)
 installs all three at once.
 
+### Remote MCP servers (`remote-connectors/`)
+
+Hosted MCP servers that the catalog lists next to the components. Nothing is
+built or downloaded: adding one points the host at its URL, and the host
+signs in with the server's own OAuth.
+
+| Server | URL | What it does |
+| --- | --- | --- |
+| [`permahost`](remote-connectors/file-hosting/permahost/remote-connector.json) | `https://mcp.permahost.io/mcp` | Permanent file hosting: publish sites, reports, images and files at public URLs that stay up |
+| [`tmphost`](remote-connectors/file-hosting/tmphost/remote-connector.json) | `https://mcp.tmphost.io/mcp` | Ephemeral file hosting: publish HTML, images and files to a temporary URL that expires on its own |
+
 Every tool comes with:
 
 - an input example;
@@ -35,7 +46,12 @@ API errors come back as tool errors that quote the provider, for example
 
 ## Install
 
-From Discover in the mesher web UI (search for the connector or the
+A remote server: from Discover › **Remote MCP** in the mesher web UI, or
+`mesher install https://mcp.tmphost.io/mcp`. It needs a mesher whose catalog
+reads `remotes` in `mesher-manifest.json` (agentrq/mesher, task
+0nADn0SFnJt); an older one cannot read this repository's index at all.
+
+A component: from Discover in the mesher web UI (search for the connector or the
 `aimodels` bundle), or with the CLI from a downloaded release asset:
 
 ```sh
@@ -65,6 +81,9 @@ use it.
 connectors/<category>/<name>/
                      one connector: Cargo.toml, manifest.json, icon.svg,
                      skills/, src/. Categories are lowercase, such as ai/
+remote-connectors/<category>/<name>/remote-connector.json
+                     one remote MCP server: its url, name, title and
+                     description, as mesher's catalog reads it
 crates/kit/          what every connector shares: the transport and settings
                      traits (with fakes for tests), error-body reading,
                      query building
@@ -73,7 +92,8 @@ scripts/             ci.sh (every CI job), check-coverage.mjs (the 100% gate),
                      release-assets.sh, build-catalog.mjs (builds
                      catalog.json) and catalog-rules.mjs (the listing rules
                      it checks each repository's documents against)
-test/                repository rules: mesher-manifest.json vs connectors/,
+test/                repository rules: mesher-manifest.json vs connectors/
+                     and remote-connectors/,
                      manifests vs Cargo.toml, no connector depending on
                      another, copyright notices; the scripts' tests
 catalog.json         the public connector catalog (generated daily, see Catalog)

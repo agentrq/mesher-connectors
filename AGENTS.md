@@ -74,6 +74,11 @@ and durable: add an entry only when a future session needs to know it.
   (categories are lowercase letters, digits and `-`, such as `ai`). Put a new
   connector in the category of its kind; add a category only when none fits,
   and list it in the README. Nothing lives directly under `connectors/`.
+- A remote MCP server lives in `remote-connectors/<category>/<name>/` as a
+  single `remote-connector.json` (`url` https, `name` = the folder, `title`,
+  `description`; no other key), listed in `mesher-manifest.json`'s `remotes`
+  in path order. Its name must not be a connector's. Probe the URL first
+  (it should answer MCP, or 401 with OAuth metadata).
 - `mesher-manifest.json` lists every `connectors/*/*/manifest.json` in path
   order. A connector's directory, crate name and manifest `name` are the
   same, and the crate version equals the manifest version.
