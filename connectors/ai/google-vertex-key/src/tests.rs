@@ -7,10 +7,6 @@ use serde_json::{Value, json};
 
 use super::*;
 
-mod content;
-mod generate;
-mod image;
-
 pub(crate) fn request(tool: &str, body: &Value) -> ToolRequest {
     ToolRequest {
         tool: tool.into(),
@@ -36,16 +32,6 @@ pub(crate) fn call_with(
     finish(run(&request(tool, body), transport, settings))
 }
 
-pub(crate) fn structured_of(answer: &ToolResponse) -> Value {
-    serde_json::from_str(answer.structured.as_deref().expect("structured content")).unwrap()
-}
-
-/// The content blocks after the structured text block.
-pub(crate) fn blocks_of(answer: &ToolResponse) -> Vec<Value> {
-    let content: Vec<Value> = serde_json::from_str(&answer.content).unwrap();
-    content.into_iter().skip(1).collect()
-}
-
 pub(crate) fn invalid_input(answer: Result<ToolResponse, ConnectorError>) -> String {
     match answer {
         Err(ConnectorError::InvalidInput(message)) => message,
@@ -53,8 +39,7 @@ pub(crate) fn invalid_input(answer: Result<ToolResponse, ConnectorError>) -> Str
     }
 }
 
-pub(crate) const URL: &str =
-    "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.8-flash";
+const URL: &str = "https://aiplatform.googleapis.com/v1/publishers/google/models/";
 
 #[test]
 fn unknown_tools_are_not_found() {
@@ -78,42 +63,23 @@ fn the_inputs_set_the_default_models() {
         ("image_model", ""),
         ("base_url", "https://aiplatform.us.rep.googleapis.com/"),
     ]);
-    let api = Api::new(&settings);
+    let api = api(&settings);
     assert_eq!(api.base, "https://aiplatform.us.rep.googleapis.com");
     assert_eq!(api.text_model, "gemini-4-argon");
     assert_eq!(api.image_model, DEFAULT_IMAGE_MODEL);
 }
 
 #[test]
-fn models_are_ids_or_publisher_names() {
-    let google = Model::pick(None, "gemini-3.8-flash").unwrap();
-    assert_eq!(
-        google,
-        Model {
-            id: "gemini-3.8-flash".into(),
-            path: "publishers/google/models/gemini-3.8-flash".into(),
-        }
-    );
-    let named = Model::pick(
-        Some("publishers/google/models/gemini-2.5-flash@001".into()),
-        "x",
-    )
-    .unwrap();
-    assert_eq!(named.id, "gemini-2.5-flash@001");
-    assert_eq!(named.path, "publishers/google/models/gemini-2.5-flash@001");
-
-    for bad in [
-        "publishers/google",
-        "gemini 3",
-        "",
-        "publishers//models/x",
-        "../x/y",
+fn every_tool_answers() {
+    let answer = r#"{"candidates":[{"content":{"parts":[{"text":"Hi"}]},"finishReason":"STOP"}]}"#;
+    for (tool, method) in [
+        ("generateContent", "gemini-3.8-flash:generateContent"),
+        ("countTokens", "gemini-3.8-flash:countTokens"),
+        ("generateImage", "gemini-3.1-flash-image:generateContent"),
     ] {
-        let refused = Model::pick(Some(bad.into()), "x");
-        assert!(
-            matches!(&refused, Err(Failure::Connector(ConnectorError::InvalidInput(m))) if m.starts_with("model ")),
-            "{bad}: {refused:?}"
-        );
+        let mut transport = FakeTransport::answering([(200, answer)]);
+        call(tool, &json!({ "prompt": "Hi" }), &mut transport).unwrap();
+        assert_eq!(transport.sent[0].url, format!("{URL}{method}"), "{tool}");
     }
 }
 

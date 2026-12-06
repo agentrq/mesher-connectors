@@ -2,11 +2,11 @@
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: Apache-2.0
 
-use mesher_connectors_kit::fake::{FakeSettings, FakeTransport};
+use mesher_connectors_kit::fake::FakeTransport;
 use mesher_sdk::http::Method;
 use serde_json::json;
 
-use super::{URL, blocks_of, call, call_with, invalid_input, structured_of};
+use super::{URL, blocks_of, call, invalid_input, structured_of};
 use crate::generate::decoded_len;
 
 const ANSWER: &str = r#"{
@@ -138,13 +138,11 @@ fn every_thinking_level_and_resolution_has_its_api_name() {
 
 #[test]
 fn a_bare_prompt_sends_no_config_and_an_empty_answer_reads() {
-    let settings = FakeSettings::new([("default_model", "gemini-4-argon")]);
     let mut transport = FakeTransport::answering([(200, "{}")]);
-    let answer = call_with(
+    let answer = call(
         "generateContent",
-        &json!({ "prompt": "Hi" }),
+        &json!({ "prompt": "Hi", "model": "gemini-4-argon" }),
         &mut transport,
-        &settings,
     )
     .unwrap();
     assert_eq!(
@@ -338,4 +336,12 @@ fn a_conversation_is_checked_before_generating() {
         &mut FakeTransport::default(),
     ));
     assert_eq!(message, "give either prompt or contents");
+}
+
+#[test]
+fn count_tokens_quotes_a_refusal() {
+    let mut transport = FakeTransport::answering([(400, r#"{"error":{"message":"bad"}}"#)]);
+    let answer = call("countTokens", &json!({ "prompt": "Hi" }), &mut transport).unwrap();
+    assert!(answer.is_error);
+    assert!(answer.content.contains("Vertex AI answered 400: bad"));
 }

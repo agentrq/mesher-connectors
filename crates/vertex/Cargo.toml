@@ -1,0 +1,21 @@
+[package]
+name = "mesher-connectors-vertex"
+version = "0.1.0"
+description = "What the Vertex AI connectors share: the conversation, answer reading and Gemini images."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+mesher-connectors-kit.workspace = true
+mesher-sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+mesher-connectors-kit = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

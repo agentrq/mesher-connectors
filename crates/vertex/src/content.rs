@@ -14,17 +14,24 @@ use crate::invalid;
 
 /// A file for the model: a URI the API reads itself (`gs://`, a public
 /// https URL, a `YouTube` video) or the bytes, base64.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FileInput {
-    uri: Option<String>,
-    data: Option<String>,
-    mime_type: Option<String>,
+    /// A URI the API reads: `gs://`, or a public http(s) URL.
+    pub uri: Option<String>,
+    /// The bytes, base64 or a `data:` URL.
+    pub data: Option<String>,
+    /// The media type; else from the URI's extension or the bytes.
+    pub mime_type: Option<String>,
 }
 
 impl FileInput {
     /// The file as an API part: `fileData` for a URI, `inlineData` for
     /// bytes. `at` names the input in errors.
+    ///
+    /// # Errors
+    ///
+    /// An invalid input the API would refuse.
     pub fn part(&self, at: &str) -> Result<Value, Failure> {
         let given = self
             .mime_type
@@ -69,6 +76,7 @@ impl FileInput {
 
 /// The media type of a file, from its first bytes: images, PDF, audio and
 /// video the models read.
+#[must_use]
 pub fn sniff(bytes: &[u8]) -> Option<&'static str> {
     let at = |range: std::ops::Range<usize>| bytes.get(range).unwrap_or_default();
     if bytes.starts_with(b"%PDF") {
@@ -135,10 +143,15 @@ fn mime_of_uri(uri: &str) -> Option<&'static str> {
 /// before the text of the last user turn, and a system instruction.
 #[derive(Debug, Default)]
 pub struct Ask {
+    /// A prompt: one user turn.
     pub prompt: Option<String>,
+    /// A conversation, in the API's `contents` shape.
     pub contents: Option<Vec<Map<String, Value>>>,
+    /// The system instruction.
     pub system_instruction: Option<String>,
+    /// A file for the model.
     pub file: Option<FileInput>,
+    /// More files for the model.
     pub files: Vec<FileInput>,
     /// The input names of `file` and `files`, for errors; default
     /// `file` and `files`.
@@ -148,6 +161,10 @@ pub struct Ask {
 impl Ask {
     /// The request body's `contents` and `systemInstruction`, in the API's
     /// names.
+    ///
+    /// # Errors
+    ///
+    /// An invalid input the API would refuse.
     pub fn body(self) -> Result<Map<String, Value>, Failure> {
         let (one, many) = self.names.unwrap_or(("file", "files"));
         let mut parts = Vec::new();

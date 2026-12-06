@@ -1,0 +1,25 @@
+[package]
+name = "google-vertex"
+version = "0.1.0"
+description = "Google Vertex AI through Google sign-in: Gemini, Claude and partner models, Imagen, Veo, embeddings, speech, batches, caches and tuning, for mesher.sh"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"] # cdylib for the component, rlib for host tests
+
+[dependencies]
+mesher-connectors-kit.workspace = true
+mesher-connectors-vertex.workspace = true
+mesher-sdk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+mesher-connectors-kit = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

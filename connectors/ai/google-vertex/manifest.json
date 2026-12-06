@@ -1,0 +1,3705 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "google-vertex",
+  "title": "Google Vertex AI",
+  "version": "0.1.0",
+  "description": "Vertex AI (the Gemini Enterprise Agent Platform) through Google sign-in: Gemini text, JSON, files, tools and thinking; token counts; embeddings; Gemini and Imagen images; speech; Veo video; partner models and Claude; batches, context caches and tuning.",
+  "websiteUrl": "https://cloud.google.com/vertex-ai",
+  "instructions": "Vertex AI (the Gemini Enterprise Agent Platform) in your Google Cloud project, signed in with Google. Sign-in uses this connector's own Google OAuth client: an admin creates a Web application client in the Google Cloud console, adds mesher's redirect URI to it and stores its client id and secret; each user then signs in, granting the cloud-platform scope. Set the project input (required); location defaults to global and every tool takes a location for one call (global, us, eu or a region such as us-central1; tunings need a region). generateContent, countTokens and embed for Gemini; generateImage (Gemini or Imagen), editImage and upscaleImage; speak (Gemini TTS, WAV); generateVideo then getVideo (Veo); chatCompletions for partner and open models (<publisher>/<model>); createClaudeMessage for Claude; models, batches, caches and tunings manage the project. Files go by gs:// URI or base64 data. Every tool returns structured JSON matching its outputSchema; images, audio and videos follow as content blocks or gs:// links (CLI: -o saves them). Worked examples, request and response for every tool, are in the skill skill://google-vertex/vertex-ai/SKILL.md (MCP skills/get or resources/read; CLI: mesher skills export google-vertex); read it before the first call.",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;base64,PHN2ZyByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+R29vZ2xlIFZlcnRleCBBSTwvdGl0bGU+PHBhdGggZmlsbD0iIzQyODVGNCIgZD0iTTEyLjE5IDIuMzhhOS4zNDQgOS4zNDQgMCAwIDAtOS4yMzQgNi44OTNjLjA1My0uMDItLjA1NS4wMTMgMCAwLTMuODc1IDIuNTUxLTMuOTIyIDguMTEtLjI0NyAxMC45NDFsLjAwNi0uMDA3LS4wMDcuMDNhNi43MTcgNi43MTcgMCAwIDAgNC4wNzcgMS4zNTZoNS4xNzNsLjAzLjAzaDUuMTkyYzYuNjg3LjA1MyA5LjM3Ni04LjYwNSAzLjgzNS0xMi4zNWE5LjM2NSA5LjM2NSAwIDAgMC0yLjgyMS00LjU1MmwtLjA0My4wNDMuMDA2LS4wNUE5LjM0NCA5LjM0NCAwIDAgMCAxMi4xOSAyLjM4em0tLjM1OCA0LjE0NmMxLjI0NC0uMDQgMi41MTguMzY4IDMuNDg2IDEuMTVhNS4xODYgNS4xODYgMCAwIDEgMS44NjIgNC4wNzh2LjUxOGMzLjUzLS4wNyAzLjUzIDUuMjYyIDAgNS4xOTNoLTUuMTkzbC0uMDA4LjAwOXYtLjA0SDYuNzg1YTIuNTkgMi41OSAwIDAgMS0xLjA2Ny0uMjNoLjAwMWEyLjU5NyAyLjU5NyAwIDEgMSAzLjQzNy0zLjQzN2wzLjAxMy0zLjAxMkE2Ljc0NyA2Ljc0NyAwIDAgMCA4LjExIDguMjRjLjAxOC0uMDEuMDQtLjAyNi4wNTQtLjAyM2E1LjE4NiA1LjE4NiAwIDAgMSAzLjY3LTEuNjl6Ii8+PC9zdmc+",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
+  "skills": true,
+  "tools": [
+    {
+      "name": "generateContent",
+      "title": "Generate content",
+      "description": "Answer a prompt or conversation with a Gemini model, with files, JSON output, Google Search grounding, code execution, URL context, your own functions, thinking and context caches.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The user's message. Give prompt or contents.",
+            "examples": [
+              "Summarise this paper in three bullet points."
+            ]
+          },
+          "contents": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The conversation, oldest first, as the API takes it: turns of {role: user|model, parts}, parts such as {text}, {fileData}, {inlineData}, {functionCall}, {functionResponse}. Send an earlier answer's `content` back as a model turn. Give prompt or contents.",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              [
+                {
+                  "role": "user",
+                  "parts": [
+                    {
+                      "text": "What is a lifetime in Rust?"
+                    }
+                  ]
+                },
+                {
+                  "role": "model",
+                  "parts": [
+                    {
+                      "text": "How long a reference stays valid."
+                    }
+                  ]
+                },
+                {
+                  "role": "user",
+                  "parts": [
+                    {
+                      "text": "Show one."
+                    }
+                  ]
+                }
+              ]
+            ]
+          },
+          "systemInstruction": {
+            "type": "string",
+            "description": "System instruction: who the model is and how to answer",
+            "examples": [
+              "You are a careful research assistant. Answer briefly."
+            ]
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Gemini model id, or publishers/google/models/<id>; default: the default_model input, else gemini-3.8-flash",
+            "examples": [
+              "gemini-3.8-flash",
+              "gemini-3.1-pro-preview"
+            ]
+          },
+          "file": {
+            "type": "object",
+            "description": "A file for the model, put before the prompt's text (the last user turn of contents): give uri or data",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "A file the API reads itself: a gs:// URI, a public http(s) URL, or one YouTube video URL",
+                "examples": [
+                  "gs://cloud-samples-data/generative-ai/pdf/2403.05530.pdf"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL)",
+                "contentEncoding": "base64"
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type; default: from a data: URL, the bytes or the URI",
+                "examples": [
+                  "application/pdf"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A file for the model: give uri or data",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "description": "A file the API reads itself: a gs:// URI, a public http(s) URL, or one YouTube video URL",
+                  "examples": [
+                    "gs://cloud-samples-data/generative-ai/pdf/2403.05530.pdf"
+                  ]
+                },
+                "data": {
+                  "type": "string",
+                  "description": "The bytes, base64 (or a data: URL)"
+                },
+                "mimeType": {
+                  "type": "string",
+                  "description": "Media type; default: from a data: URL, the bytes or the URI",
+                  "examples": [
+                    "application/pdf"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "More files, in order, after file"
+          },
+          "jsonSchema": {
+            "type": "object",
+            "description": "Answer with JSON matching this JSON Schema; it comes back parsed in `json`",
+            "examples": [
+              {
+                "type": "object",
+                "properties": {
+                  "parties": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "parties"
+                ]
+              }
+            ]
+          },
+          "builtInTools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "google_search",
+                "code_execution",
+                "url_context",
+                "google_maps"
+              ]
+            },
+            "uniqueItems": true,
+            "description": "Tools Google runs for the model: ground answers in Google Search or Maps, run Python, read the URLs in the prompt",
+            "examples": [
+              [
+                "google_search"
+              ],
+              [
+                "code_execution"
+              ]
+            ]
+          },
+          "functions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Your own functions as the API declares them ({name, description, parameters or parametersJsonSchema}); the model's calls come back in `functionCalls` for you to run",
+            "examples": [
+              [
+                {
+                  "name": "get_weather",
+                  "description": "Weather for a city",
+                  "parametersJsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "city": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "city"
+                    ]
+                  }
+                }
+              ]
+            ]
+          },
+          "toolConfig": {
+            "type": "object",
+            "description": "The API's toolConfig, such as {\"functionCallingConfig\":{\"mode\":\"ANY\"}}",
+            "examples": [
+              {
+                "functionCallingConfig": {
+                  "mode": "ANY"
+                }
+              }
+            ]
+          },
+          "thinkingLevel": {
+            "type": "string",
+            "enum": [
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "description": "How much the model thinks before answering (Gemini 3 and later); lower is faster and cheaper"
+          },
+          "thinkingBudget": {
+            "type": "integer",
+            "description": "Thinking tokens to spend (older models; 0 turns thinking off, -1 lets the model decide)",
+            "examples": [
+              1024
+            ]
+          },
+          "includeThoughts": {
+            "type": "boolean",
+            "description": "Return a summary of the model's thinking in `thoughts`"
+          },
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2,
+            "description": "Sampling temperature"
+          },
+          "topP": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Nucleus sampling"
+          },
+          "maxOutputTokens": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Most tokens the answer may use",
+            "examples": [
+              2048
+            ]
+          },
+          "stopSequences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Stop when the model writes one of these"
+          },
+          "seed": {
+            "type": "integer",
+            "description": "Seed for more repeatable answers"
+          },
+          "mediaResolution": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "description": "How finely the model sees images and video; lower uses fewer tokens"
+          },
+          "safetySettings": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "The API's safetySettings: {category, threshold} pairs",
+            "examples": [
+              [
+                {
+                  "category": "HARM_CATEGORY_DANGEROUS_CONTENT",
+                  "threshold": "BLOCK_ONLY_HIGH"
+                }
+              ]
+            ]
+          },
+          "generationConfig": {
+            "type": "object",
+            "description": "More generationConfig fields as the API names them (camelCase), such as topK or responseModalities; they override the connector's",
+            "examples": [
+              {
+                "topK": 40
+              }
+            ]
+          },
+          "extra": {
+            "type": "object",
+            "description": "More request fields as the API names them, such as labels; they override the connector's; {\"cachedContent\": \"<a cache name from caches>\"} answers on top of a context cache",
+            "examples": [
+              {
+                "cachedContent": "projects/my-project/locations/us-central1/cachedContents/4321"
+              }
+            ]
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "prompt"
+            ]
+          },
+          {
+            "required": [
+              "contents"
+            ]
+          }
+        ],
+        "examples": [
+          {
+            "prompt": "Who won the 2026 Tour de France?",
+            "builtInTools": [
+              "google_search"
+            ]
+          },
+          {
+            "prompt": "Extract the parties.",
+            "file": {
+              "uri": "gs://my-bucket/contract.pdf"
+            },
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "parties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "parties"
+              ]
+            },
+            "thinkingLevel": "low"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "modelVersion": {
+            "type": "string"
+          },
+          "responseId": {
+            "type": "string"
+          },
+          "finishReason": {
+            "type": "string",
+            "description": "STOP when done; MAX_TOKENS when cut short; SAFETY, RECITATION... when stopped; empty when the prompt was blocked"
+          },
+          "finishMessage": {
+            "type": "string"
+          },
+          "blockReason": {
+            "type": "object",
+            "description": "Why the prompt was blocked, when it was",
+            "properties": {
+              "blockReason": {
+                "type": "string"
+              },
+              "blockReasonMessage": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "blockReason"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "json": {
+            "description": "The text parsed, when jsonSchema was given",
+            "type": [
+              "object",
+              "array"
+            ]
+          },
+          "thoughts": {
+            "type": "string",
+            "description": "The thinking summary, with includeThoughts"
+          },
+          "functionCalls": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "args": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "name",
+                "args"
+              ]
+            }
+          },
+          "media": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mimeType": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer",
+                  "description": "Size; the bytes follow as a content block"
+                }
+              },
+              "required": [
+                "mimeType",
+                "bytes"
+              ]
+            },
+            "description": "Files the model made; their bytes follow as content blocks"
+          },
+          "grounding": {
+            "type": "object",
+            "description": "groundingMetadata as the API gives it: search queries, sources, supports"
+          },
+          "urlContext": {
+            "type": "object",
+            "description": "urlContextMetadata: the URLs read and how"
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "promptTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "thoughtsTokens": {
+                "type": "integer"
+              },
+              "cachedTokens": {
+                "type": "integer"
+              },
+              "toolUsePromptTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "promptTokens",
+              "outputTokens",
+              "thoughtsTokens",
+              "cachedTokens",
+              "toolUsePromptTokens",
+              "totalTokens"
+            ]
+          },
+          "content": {
+            "type": "object",
+            "description": "The model's turn as the API gives it (inline bytes elided), when it holds more than text: send it back in contents to continue after functionCalls"
+          }
+        },
+        "required": [
+          "model",
+          "finishReason",
+          "text",
+          "usage"
+        ],
+        "examples": [
+          {
+            "model": "gemini-3.8-flash",
+            "modelVersion": "gemini-3.8-flash",
+            "responseId": "mDNnaZ2iBf2v0-kPm9ekeA",
+            "finishReason": "STOP",
+            "text": "{\"parties\":[\"Acme Ltd\",\"Globex Inc\"]}",
+            "json": {
+              "parties": [
+                "Acme Ltd",
+                "Globex Inc"
+              ]
+            },
+            "usage": {
+              "promptTokens": 1290,
+              "outputTokens": 14,
+              "thoughtsTokens": 52,
+              "cachedTokens": 0,
+              "toolUsePromptTokens": 0,
+              "totalTokens": 1356
+            }
+          },
+          {
+            "model": "gemini-3.8-flash",
+            "finishReason": "STOP",
+            "text": "",
+            "functionCalls": [
+              {
+                "name": "get_weather",
+                "args": {
+                  "city": "Paris"
+                }
+              }
+            ],
+            "usage": {
+              "promptTokens": 61,
+              "outputTokens": 7,
+              "thoughtsTokens": 0,
+              "cachedTokens": 0,
+              "toolUsePromptTokens": 0,
+              "totalTokens": 68
+            },
+            "content": {
+              "role": "model",
+              "parts": [
+                {
+                  "functionCall": {
+                    "name": "get_weather",
+                    "args": {
+                      "city": "Paris"
+                    }
+                  },
+                  "thoughtSignature": "CiQB0e2Kb..."
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "countTokens",
+      "title": "Count tokens",
+      "description": "Count the tokens of a prompt or conversation for a Gemini model (and list them with showTokens) or a Claude model.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "The user's message. Give prompt, contents (Gemini) or messages (Claude).",
+            "minLength": 1,
+            "examples": [
+              "How long is this prompt?"
+            ]
+          },
+          "contents": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The conversation, oldest first, as the API takes it: turns of {role: user|model, parts}, parts such as {text}, {fileData}, {inlineData}, {functionCall}, {functionResponse}. Send an earlier answer's `content` back as a model turn. Give prompt or contents.",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              [
+                {
+                  "role": "user",
+                  "parts": [
+                    {
+                      "text": "What is a lifetime in Rust?"
+                    }
+                  ]
+                },
+                {
+                  "role": "model",
+                  "parts": [
+                    {
+                      "text": "How long a reference stays valid."
+                    }
+                  ]
+                },
+                {
+                  "role": "user",
+                  "parts": [
+                    {
+                      "text": "Show one."
+                    }
+                  ]
+                }
+              ]
+            ]
+          },
+          "messages": {
+            "type": "array",
+            "description": "Claude models: the conversation in the Messages API shape",
+            "items": {
+              "type": "object"
+            },
+            "minItems": 1,
+            "examples": [
+              [
+                {
+                  "role": "user",
+                  "content": "Hello, Claude"
+                }
+              ]
+            ]
+          },
+          "systemInstruction": {
+            "type": "string",
+            "description": "System instruction (Claude: the system prompt)",
+            "examples": [
+              "Be brief."
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "A Gemini id or publishers/<publisher>/models/<id>; a claude- id or publishers/anthropic/models/<id> counts for Claude; default: the default_model input, else gemini-3.8-flash",
+            "minLength": 1,
+            "examples": [
+              "gemini-3.8-flash",
+              "claude-opus-5-5"
+            ]
+          },
+          "file": {
+            "type": "object",
+            "description": "A file for the model, put before the prompt's text (the last user turn of contents): give uri or data",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "A file the API reads itself: a gs:// URI, a public http(s) URL, or one YouTube video URL",
+                "examples": [
+                  "gs://cloud-samples-data/generative-ai/pdf/2403.05530.pdf"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL)",
+                "contentEncoding": "base64"
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type; default: from a data: URL, the bytes or the URI",
+                "examples": [
+                  "application/pdf"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A file for the model: give uri or data",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "description": "A file the API reads itself: a gs:// URI, a public http(s) URL, or one YouTube video URL",
+                  "examples": [
+                    "gs://cloud-samples-data/generative-ai/pdf/2403.05530.pdf"
+                  ]
+                },
+                "data": {
+                  "type": "string",
+                  "description": "The bytes, base64 (or a data: URL)"
+                },
+                "mimeType": {
+                  "type": "string",
+                  "description": "Media type; default: from a data: URL, the bytes or the URI",
+                  "examples": [
+                    "application/pdf"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "More files, in order, after file"
+          },
+          "builtInTools": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "google_search",
+                "code_execution",
+                "url_context",
+                "google_maps"
+              ]
+            },
+            "uniqueItems": true,
+            "description": "Tools Google runs for the model: ground answers in Google Search or Maps, run Python, read the URLs in the prompt",
+            "examples": [
+              [
+                "google_search"
+              ],
+              [
+                "code_execution"
+              ]
+            ]
+          },
+          "functions": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Your own functions as the API declares them ({name, description, parameters or parametersJsonSchema}); the model's calls come back in `functionCalls` for you to run",
+            "examples": [
+              [
+                {
+                  "name": "get_weather",
+                  "description": "Weather for a city",
+                  "parametersJsonSchema": {
+                    "type": "object",
+                    "properties": {
+                      "city": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "city"
+                    ]
+                  }
+                }
+              ]
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "description": "Claude models: tool definitions as the Messages API takes them",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              [
+                {
+                  "name": "get_weather",
+                  "description": "Weather for a city",
+                  "input_schema": {
+                    "type": "object",
+                    "properties": {
+                      "city": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              ]
+            ]
+          },
+          "showTokens": {
+            "type": "boolean",
+            "description": "Gemini models: also list the tokens themselves (computeTokens)"
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "examples": [
+          {
+            "prompt": "How long is this prompt?",
+            "systemInstruction": "Be brief."
+          },
+          {
+            "prompt": "Count me.",
+            "showTokens": true
+          },
+          {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Hello, Claude"
+              }
+            ],
+            "model": "claude-opus-5-5"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "totalTokens": {
+            "type": "integer"
+          },
+          "totalBillableCharacters": {
+            "type": "integer"
+          },
+          "promptTokensDetails": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "modality": {
+                  "type": "string"
+                },
+                "tokenCount": {
+                  "type": "integer"
+                }
+              }
+            },
+            "description": "Tokens per modality (TEXT, IMAGE, AUDIO, VIDEO, DOCUMENT)"
+          },
+          "tokens": {
+            "type": "array",
+            "description": "With showTokens: each turn's tokens, as text, and their ids",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string"
+                },
+                "tokens": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "tokenIds": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "integer",
+                      "string"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "tokens",
+                "tokenIds"
+              ]
+            }
+          }
+        },
+        "required": [
+          "model",
+          "totalTokens"
+        ],
+        "examples": [
+          {
+            "model": "gemini-3.8-flash",
+            "totalTokens": 3,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 3
+              }
+            ],
+            "tokens": [
+              {
+                "role": "user",
+                "tokens": [
+                  "Count",
+                  " me",
+                  "."
+                ],
+                "tokenIds": [
+                  "10587",
+                  "682",
+                  "235265"
+                ]
+              }
+            ]
+          },
+          {
+            "model": "claude-opus-5-5",
+            "totalTokens": 12
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "embed",
+      "title": "Embed",
+      "description": "Turn a text, several texts or a file into embedding vectors with a Gemini embedding model.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "One text. Give text, texts or file.",
+            "minLength": 1,
+            "examples": [
+              "How do I reset my password?"
+            ]
+          },
+          "texts": {
+            "type": "array",
+            "description": "Several texts, embedded in one call (at most 250)",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 250,
+            "examples": [
+              [
+                "first document",
+                "second document"
+              ]
+            ]
+          },
+          "file": {
+            "type": "object",
+            "description": "A file to embed (multimodal models such as gemini-embedding-2): give uri or data",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "A file the API reads itself: a gs:// URI, a public http(s) URL, or one YouTube video URL",
+                "examples": [
+                  "gs://cloud-samples-data/generative-ai/pdf/2403.05530.pdf"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL)",
+                "contentEncoding": "base64"
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type; default: from a data: URL, the bytes or the URI",
+                "examples": [
+                  "application/pdf"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "model": {
+            "type": "string",
+            "description": "Embedding model; default gemini-embedding-2",
+            "minLength": 1,
+            "examples": [
+              "gemini-embedding-2",
+              "gemini-embedding-001"
+            ]
+          },
+          "taskType": {
+            "type": "string",
+            "description": "What the vectors are for",
+            "enum": [
+              "retrieval_query",
+              "retrieval_document",
+              "semantic_similarity",
+              "classification",
+              "clustering",
+              "question_answering",
+              "fact_verification",
+              "code_retrieval_query"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "The document's title, with taskType retrieval_document",
+            "examples": [
+              "Password help"
+            ]
+          },
+          "outputDimensionality": {
+            "type": "integer",
+            "description": "Fewer dimensions, cut from the full vector",
+            "minimum": 1,
+            "examples": [
+              768
+            ]
+          },
+          "autoTruncate": {
+            "type": "boolean",
+            "description": "Cut input longer than the model takes instead of failing"
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "examples": [
+          {
+            "text": "How do I reset my password?",
+            "taskType": "retrieval_query"
+          },
+          {
+            "texts": [
+              "first document",
+              "second document"
+            ],
+            "taskType": "retrieval_document",
+            "outputDimensionality": 768
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "dimensions": {
+            "type": "integer",
+            "description": "The length of each vector"
+          },
+          "embeddings": {
+            "type": "array",
+            "description": "One vector per input, in order",
+            "items": {
+              "type": "object",
+              "properties": {
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  }
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "values"
+              ]
+            }
+          },
+          "usage": {
+            "type": "object",
+            "description": "usageMetadata as the API gives it"
+          }
+        },
+        "required": [
+          "model",
+          "dimensions",
+          "embeddings"
+        ],
+        "examples": [
+          {
+            "model": "gemini-embedding-2",
+            "dimensions": 4,
+            "embeddings": [
+              {
+                "values": [
+                  0.0123,
+                  -0.0456,
+                  0.0789,
+                  0.0012
+                ]
+              }
+            ],
+            "usage": {
+              "promptTokenCount": 8
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "generateImage",
+      "title": "Generate image",
+      "description": "Make images from a prompt with a Gemini image model (which can also edit the images given) or an Imagen model.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "What to draw (Gemini: or how to change the images given)",
+            "minLength": 1,
+            "examples": [
+              "A watercolour fox reading a map, warm light"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "A Gemini image model, or an imagen- model for Imagen; default: the image_model input, else gemini-3.1-flash-image",
+            "minLength": 1,
+            "examples": [
+              "gemini-3.1-flash-image",
+              "imagen-4.0-generate-001"
+            ]
+          },
+          "image": {
+            "type": "object",
+            "description": "Gemini: an image to edit or draw from: give uri or data",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "A file the API reads itself: a gs:// URI, a public http(s) URL, or one YouTube video URL",
+                "examples": [
+                  "gs://cloud-samples-data/generative-ai/pdf/2403.05530.pdf"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL)",
+                "contentEncoding": "base64"
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type; default: from a data: URL, the bytes or the URI",
+                "examples": [
+                  "application/pdf"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "An image: give uri or data",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "description": "A file the API reads itself: a gs:// URI, a public http(s) URL, or one YouTube video URL",
+                  "examples": [
+                    "gs://cloud-samples-data/generative-ai/pdf/2403.05530.pdf"
+                  ]
+                },
+                "data": {
+                  "type": "string",
+                  "description": "The bytes, base64 (or a data: URL)"
+                },
+                "mimeType": {
+                  "type": "string",
+                  "description": "Media type; default: from a data: URL, the bytes or the URI",
+                  "examples": [
+                    "application/pdf"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "Gemini: more images to draw from"
+          },
+          "aspectRatio": {
+            "type": "string",
+            "description": "Such as 1:1, 16:9, 9:16",
+            "examples": [
+              "16:9"
+            ]
+          },
+          "imageSize": {
+            "type": "string",
+            "description": "Gemini: 1K, 2K or 4K; Imagen: 1K or 2K (sampleImageSize)",
+            "examples": [
+              "2K"
+            ]
+          },
+          "outputMimeType": {
+            "type": "string",
+            "description": "image/png or image/jpeg",
+            "examples": [
+              "image/jpeg"
+            ]
+          },
+          "imageConfig": {
+            "type": "object",
+            "description": "Gemini: more imageConfig fields, as the API names them",
+            "examples": [
+              {
+                "personGeneration": "ALLOW_ADULT"
+              }
+            ]
+          },
+          "numberOfImages": {
+            "type": "integer",
+            "description": "Imagen: how many images (sampleCount)",
+            "minimum": 1,
+            "maximum": 4,
+            "examples": [
+              2
+            ]
+          },
+          "negativePrompt": {
+            "type": "string",
+            "description": "Imagen: what to leave out",
+            "examples": [
+              "text, watermark"
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "description": "Imagen: seed for repeatable images (with addWatermark false)"
+          },
+          "storageUri": {
+            "type": "string",
+            "description": "Imagen: a gs:// prefix to store the images in; the answer then links them instead of carrying bytes",
+            "examples": [
+              "gs://my-bucket/images/"
+            ]
+          },
+          "personGeneration": {
+            "type": "string",
+            "description": "Imagen: dont_allow, allow_adult or allow_all, as the API spells it",
+            "examples": [
+              "allow_adult"
+            ]
+          },
+          "safetySetting": {
+            "type": "string",
+            "description": "Imagen: block_low_and_above, block_medium_and_above, block_only_high or block_none, as the API spells it",
+            "examples": [
+              "block_medium_and_above"
+            ]
+          },
+          "addWatermark": {
+            "type": "boolean",
+            "description": "Imagen: add a SynthID watermark (default on)"
+          },
+          "enhancePrompt": {
+            "type": "boolean",
+            "description": "Imagen: let the model rewrite the prompt"
+          },
+          "parameters": {
+            "type": "object",
+            "description": "More Imagen parameters, as the API names them",
+            "examples": [
+              {
+                "includeRaiReason": true
+              }
+            ]
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "prompt": "A watercolour fox reading a map, warm light",
+            "aspectRatio": "16:9"
+          },
+          {
+            "prompt": "Make the sky a sunset",
+            "image": {
+              "uri": "gs://my-bucket/beach.png"
+            }
+          },
+          {
+            "prompt": "A product shot of a red teapot",
+            "model": "imagen-4.0-generate-001",
+            "numberOfImages": 2,
+            "storageUri": "gs://my-bucket/images/"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mimeType": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer",
+                  "description": "Size; the bytes follow as an image block"
+                },
+                "uri": {
+                  "type": "string",
+                  "description": "With storageUri: where the image was stored (a gs:// link block follows)"
+                }
+              },
+              "required": [
+                "mimeType"
+              ]
+            },
+            "description": "The images made; their bytes follow as image blocks, or their gs:// links as resource links"
+          },
+          "filtered": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Why images were filtered out, if any were"
+          },
+          "enhancedPrompt": {
+            "type": "string",
+            "description": "The prompt Imagen rewrote, with enhancePrompt"
+          },
+          "text": {
+            "type": "string",
+            "description": "Gemini: text the model wrote with the images, if any"
+          },
+          "finishReason": {
+            "type": "string",
+            "description": "Gemini: STOP when done; IMAGE_SAFETY, NO_IMAGE... when no image was made"
+          },
+          "blockReason": {
+            "type": "object",
+            "description": "Why the prompt was blocked, when it was",
+            "properties": {
+              "blockReason": {
+                "type": "string"
+              },
+              "blockReasonMessage": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "blockReason"
+            ]
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "promptTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "thoughtsTokens": {
+                "type": "integer"
+              },
+              "cachedTokens": {
+                "type": "integer"
+              },
+              "toolUsePromptTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "promptTokens",
+              "outputTokens",
+              "thoughtsTokens",
+              "cachedTokens",
+              "toolUsePromptTokens",
+              "totalTokens"
+            ],
+            "description": "Gemini: the token counts"
+          }
+        },
+        "required": [
+          "model",
+          "images"
+        ],
+        "examples": [
+          {
+            "model": "gemini-3.1-flash-image",
+            "images": [
+              {
+                "mimeType": "image/png",
+                "bytes": 1482113
+              }
+            ],
+            "finishReason": "STOP",
+            "usage": {
+              "promptTokens": 12,
+              "outputTokens": 1290,
+              "thoughtsTokens": 0,
+              "cachedTokens": 0,
+              "toolUsePromptTokens": 0,
+              "totalTokens": 1302
+            }
+          },
+          {
+            "model": "imagen-4.0-generate-001",
+            "images": [
+              {
+                "mimeType": "image/png",
+                "uri": "gs://my-bucket/images/1733470000/sample_0.png"
+              },
+              {
+                "mimeType": "image/png",
+                "uri": "gs://my-bucket/images/1733470000/sample_1.png"
+              }
+            ]
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "editImage",
+      "title": "Edit image",
+      "description": "Edit an image with Imagen: insert or remove things in a mask (given or automatic), extend the canvas, or swap the background.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "What the edit should make",
+            "minLength": 1,
+            "examples": [
+              "Put a red kite in the sky"
+            ]
+          },
+          "image": {
+            "type": "object",
+            "description": "The image to edit: give uri or data",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "A gs:// URI the API reads itself",
+                "examples": [
+                  "gs://my-bucket/photo.png"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL)",
+                "contentEncoding": "base64"
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type; default: from a data: URL, the bytes or the URI",
+                "examples": [
+                  "image/png"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "model": {
+            "type": "string",
+            "description": "Imagen editing model; default imagen-3.0-capability-001",
+            "minLength": 1,
+            "examples": [
+              "imagen-3.0-capability-001"
+            ]
+          },
+          "editMode": {
+            "type": "string",
+            "description": "How to edit: inpaint_insertion adds in the mask, inpaint_removal removes it, outpaint extends the canvas, background_swap replaces the background",
+            "enum": [
+              "inpaint_insertion",
+              "inpaint_removal",
+              "outpaint",
+              "background_swap",
+              "product_image",
+              "default"
+            ]
+          },
+          "mask": {
+            "type": "object",
+            "description": "A mask image: white where to edit: give uri or data",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "A gs:// URI the API reads itself",
+                "examples": [
+                  "gs://my-bucket/photo.png"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL)",
+                "contentEncoding": "base64"
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type; default: from a data: URL, the bytes or the URI",
+                "examples": [
+                  "image/png"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "maskMode": {
+            "type": "string",
+            "description": "Without a mask image, which part to edit: the background, the foreground, or semantic classes (maskClasses)",
+            "enum": [
+              "background",
+              "foreground",
+              "semantic"
+            ]
+          },
+          "maskClasses": {
+            "type": "array",
+            "description": "With maskMode semantic: the class ids to edit",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "examples": [
+              [
+                175,
+                176
+              ]
+            ]
+          },
+          "maskDilation": {
+            "type": "number",
+            "description": "Grow the mask by this fraction of the image",
+            "minimum": 0,
+            "maximum": 1,
+            "examples": [
+              0.01
+            ]
+          },
+          "referenceImages": {
+            "type": "array",
+            "description": "More referenceImages, as the API takes them (after the image and the mask)",
+            "items": {
+              "type": "object"
+            }
+          },
+          "baseSteps": {
+            "type": "integer",
+            "description": "Sampling steps (editConfig.baseSteps)",
+            "minimum": 1,
+            "examples": [
+              35
+            ]
+          },
+          "numberOfImages": {
+            "type": "integer",
+            "description": "How many images (sampleCount)",
+            "minimum": 1,
+            "maximum": 4,
+            "examples": [
+              2
+            ]
+          },
+          "negativePrompt": {
+            "type": "string",
+            "description": "what to leave out",
+            "examples": [
+              "text, watermark"
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "description": "seed for repeatable images (with addWatermark false)"
+          },
+          "storageUri": {
+            "type": "string",
+            "description": "a gs:// prefix to store the images in; the answer then links them instead of carrying bytes",
+            "examples": [
+              "gs://my-bucket/images/"
+            ]
+          },
+          "outputMimeType": {
+            "type": "string",
+            "description": "image/png or image/jpeg",
+            "examples": [
+              "image/jpeg"
+            ]
+          },
+          "personGeneration": {
+            "type": "string",
+            "description": "dont_allow, allow_adult or allow_all, as the API spells it",
+            "examples": [
+              "allow_adult"
+            ]
+          },
+          "safetySetting": {
+            "type": "string",
+            "description": "block_low_and_above, block_medium_and_above, block_only_high or block_none, as the API spells it",
+            "examples": [
+              "block_medium_and_above"
+            ]
+          },
+          "parameters": {
+            "type": "object",
+            "description": "More Imagen parameters, as the API names them",
+            "examples": [
+              {
+                "includeRaiReason": true
+              }
+            ]
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "required": [
+          "prompt",
+          "image"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "prompt": "Put a red kite in the sky",
+            "image": {
+              "uri": "gs://my-bucket/beach.png"
+            },
+            "editMode": "inpaint_insertion",
+            "maskMode": "background"
+          },
+          {
+            "prompt": "",
+            "image": {
+              "uri": "gs://my-bucket/room.png"
+            },
+            "mask": {
+              "uri": "gs://my-bucket/room-mask.png"
+            },
+            "editMode": "inpaint_removal"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mimeType": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer",
+                  "description": "Size; the bytes follow as an image block"
+                },
+                "uri": {
+                  "type": "string",
+                  "description": "With storageUri: where the image was stored (a gs:// link block follows)"
+                }
+              },
+              "required": [
+                "mimeType"
+              ]
+            },
+            "description": "The images made; their bytes follow as image blocks, or their gs:// links as resource links"
+          },
+          "filtered": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Why images were filtered out, if any were"
+          },
+          "enhancedPrompt": {
+            "type": "string",
+            "description": "The prompt Imagen rewrote, with enhancePrompt"
+          }
+        },
+        "required": [
+          "model",
+          "images"
+        ],
+        "examples": [
+          {
+            "model": "imagen-3.0-capability-001",
+            "images": [
+              {
+                "mimeType": "image/png",
+                "bytes": 1823004
+              }
+            ]
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "upscaleImage",
+      "title": "Upscale image",
+      "description": "Make an image two, three or four times bigger with Imagen.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "image": {
+            "type": "object",
+            "description": "The image to upscale: give uri or data",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "A gs:// URI the API reads itself",
+                "examples": [
+                  "gs://my-bucket/photo.png"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL)",
+                "contentEncoding": "base64"
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type; default: from a data: URL, the bytes or the URI",
+                "examples": [
+                  "image/png"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "factor": {
+            "type": "string",
+            "description": "How much bigger",
+            "enum": [
+              "x2",
+              "x3",
+              "x4"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "Imagen upscaling model; default imagen-4.0-upscale-preview",
+            "minLength": 1,
+            "examples": [
+              "imagen-4.0-upscale-preview"
+            ]
+          },
+          "enhanceInputImage": {
+            "type": "boolean",
+            "description": "Clean the image up before upscaling"
+          },
+          "imagePreservationFactor": {
+            "type": "number",
+            "description": "With enhanceInputImage: how close to stay to the original, 0 to 1",
+            "minimum": 0,
+            "maximum": 1,
+            "examples": [
+              0.6
+            ]
+          },
+          "storageUri": {
+            "type": "string",
+            "description": "A gs:// prefix to store the image in; the answer then links it",
+            "examples": [
+              "gs://my-bucket/upscaled/"
+            ]
+          },
+          "outputMimeType": {
+            "type": "string",
+            "description": "image/png or image/jpeg",
+            "examples": [
+              "image/png"
+            ]
+          },
+          "parameters": {
+            "type": "object",
+            "description": "More parameters, as the API names them"
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "required": [
+          "image",
+          "factor"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "image": {
+              "uri": "gs://my-bucket/logo.png"
+            },
+            "factor": "x4"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mimeType": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer",
+                  "description": "Size; the bytes follow as an image block"
+                },
+                "uri": {
+                  "type": "string",
+                  "description": "With storageUri: where the image was stored (a gs:// link block follows)"
+                }
+              },
+              "required": [
+                "mimeType"
+              ]
+            },
+            "description": "The images made; their bytes follow as image blocks, or their gs:// links as resource links"
+          },
+          "filtered": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Why images were filtered out, if any were"
+          },
+          "enhancedPrompt": {
+            "type": "string",
+            "description": "The prompt Imagen rewrote, with enhancePrompt"
+          }
+        },
+        "required": [
+          "model",
+          "images"
+        ],
+        "examples": [
+          {
+            "model": "imagen-4.0-upscale-preview",
+            "images": [
+              {
+                "mimeType": "image/png",
+                "bytes": 9123456
+              }
+            ]
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "speak",
+      "title": "Speak",
+      "description": "Read text aloud with a Gemini TTS model, in one voice or as a two-speaker dialogue; the audio comes back as a WAV audio block.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "What to say; style directions may lead it (\"Say cheerfully: ...\") and a dialogue names its speakers (\"Joe: ...\")",
+            "minLength": 1,
+            "examples": [
+              "Say cheerfully: Have a wonderful day!"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "Speech model; default gemini-3.8-flash-tts",
+            "minLength": 1,
+            "examples": [
+              "gemini-3.8-flash-tts"
+            ]
+          },
+          "voice": {
+            "type": "string",
+            "description": "A prebuilt voice, such as Kore, Puck, Charon or Aoede",
+            "examples": [
+              "Kore"
+            ]
+          },
+          "speakers": {
+            "type": "array",
+            "description": "A dialogue: each speaker named in the text, with a voice (two speakers)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "speaker": {
+                  "type": "string"
+                },
+                "voice": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "speaker",
+                "voice"
+              ],
+              "additionalProperties": false
+            },
+            "examples": [
+              [
+                {
+                  "speaker": "Joe",
+                  "voice": "Kore"
+                },
+                {
+                  "speaker": "Jane",
+                  "voice": "Puck"
+                }
+              ]
+            ]
+          },
+          "languageCode": {
+            "type": "string",
+            "description": "BCP-47 language code",
+            "examples": [
+              "en-US"
+            ]
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "text": "Say cheerfully: Have a wonderful day!",
+            "voice": "Kore"
+          },
+          {
+            "text": "Joe: How was the trip?\nJane: Long, but worth it.",
+            "speakers": [
+              {
+                "speaker": "Joe",
+                "voice": "Kore"
+              },
+              {
+                "speaker": "Jane",
+                "voice": "Puck"
+              }
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string",
+            "description": "audio/wav"
+          },
+          "bytes": {
+            "type": "integer",
+            "description": "Size; the audio follows as an audio block"
+          },
+          "seconds": {
+            "type": "number",
+            "description": "The length, when the model sent raw PCM the tool wrapped"
+          }
+        },
+        "required": [
+          "model",
+          "mimeType",
+          "bytes"
+        ],
+        "examples": [
+          {
+            "model": "gemini-3.8-flash-tts",
+            "mimeType": "audio/wav",
+            "bytes": 115244,
+            "seconds": 2.4
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "generateVideo",
+      "title": "Generate video",
+      "description": "Start making a video with Veo from a prompt, a first (and last) frame, reference images or a video to extend; read it with getVideo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "What happens in the video",
+            "minLength": 1,
+            "examples": [
+              "A drone shot over a misty pine forest at dawn"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "Veo model; default veo-3.1-generate-001",
+            "minLength": 1,
+            "examples": [
+              "veo-3.1-generate-001",
+              "veo-3.1-lite-generate-001"
+            ]
+          },
+          "image": {
+            "type": "object",
+            "description": "The first frame: give uri or data",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "A gs:// URI the API reads itself",
+                "examples": [
+                  "gs://my-bucket/first-frame.png"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL)",
+                "contentEncoding": "base64"
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type; default: from a data: URL, the bytes or the URI",
+                "examples": [
+                  "image/png"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "lastFrame": {
+            "type": "object",
+            "description": "The last frame (with image): give uri or data",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "A gs:// URI the API reads itself",
+                "examples": [
+                  "gs://my-bucket/first-frame.png"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL)",
+                "contentEncoding": "base64"
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type; default: from a data: URL, the bytes or the URI",
+                "examples": [
+                  "image/png"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "video": {
+            "type": "object",
+            "description": "A video to extend: give uri or data",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "A gs:// URI the API reads itself",
+                "examples": [
+                  "gs://my-bucket/clip.mp4"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL)",
+                "contentEncoding": "base64"
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type; default: from a data: URL, the bytes or the URI",
+                "examples": [
+                  "image/png"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "referenceImages": {
+            "type": "array",
+            "description": "Images the video should follow: an asset (a subject) or a style",
+            "items": {
+              "type": "object",
+              "properties": {
+                "image": {
+                  "type": "object",
+                  "description": "A reference image: give uri or data",
+                  "properties": {
+                    "uri": {
+                      "type": "string",
+                      "description": "A gs:// URI the API reads itself",
+                      "examples": [
+                        "gs://my-bucket/photo.png"
+                      ]
+                    },
+                    "data": {
+                      "type": "string",
+                      "description": "The bytes, base64 (or a data: URL)"
+                    },
+                    "mimeType": {
+                      "type": "string",
+                      "description": "Media type; default: from a data: URL, the bytes or the URI",
+                      "examples": [
+                        "image/png"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "referenceType": {
+                  "type": "string",
+                  "description": "Default asset",
+                  "enum": [
+                    "asset",
+                    "style"
+                  ]
+                }
+              },
+              "required": [
+                "image"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "aspectRatio": {
+            "type": "string",
+            "description": "16:9 or 9:16",
+            "examples": [
+              "16:9"
+            ]
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "description": "Length in seconds",
+            "minimum": 1,
+            "examples": [
+              8
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "description": "720p or 1080p",
+            "examples": [
+              "1080p"
+            ]
+          },
+          "negativePrompt": {
+            "type": "string",
+            "description": "What to leave out",
+            "examples": [
+              "text overlays"
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "description": "Seed for repeatable videos"
+          },
+          "numberOfVideos": {
+            "type": "integer",
+            "description": "How many videos (sampleCount)",
+            "minimum": 1,
+            "maximum": 4,
+            "examples": [
+              1
+            ]
+          },
+          "generateAudio": {
+            "type": "boolean",
+            "description": "Make sound with the video"
+          },
+          "personGeneration": {
+            "type": "string",
+            "description": "allow_adult or dont_allow, as the API spells it",
+            "examples": [
+              "allow_adult"
+            ]
+          },
+          "enhancePrompt": {
+            "type": "boolean",
+            "description": "Let the model rewrite the prompt"
+          },
+          "storageUri": {
+            "type": "string",
+            "description": "A gs:// prefix to store the videos in; getVideo then links them instead of carrying bytes",
+            "examples": [
+              "gs://my-bucket/videos/"
+            ]
+          },
+          "parameters": {
+            "type": "object",
+            "description": "More parameters, as the API names them"
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "examples": [
+          {
+            "prompt": "A drone shot over a misty pine forest at dawn",
+            "durationSeconds": 8,
+            "generateAudio": true,
+            "storageUri": "gs://my-bucket/videos/"
+          },
+          {
+            "prompt": "The cat jumps onto the table",
+            "image": {
+              "uri": "gs://my-bucket/cat.png"
+            }
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "description": "Pass it to getVideo"
+          },
+          "model": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "Always false: poll getVideo"
+          }
+        },
+        "required": [
+          "operation",
+          "model",
+          "done"
+        ],
+        "examples": [
+          {
+            "operation": "projects/my-project/locations/global/publishers/google/models/veo-3.1-generate-001/operations/2a5c3f9e-1b2d-4e5f-8a9b-0c1d2e3f4a5b",
+            "model": "veo-3.1-generate-001",
+            "done": false
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "getVideo",
+      "title": "Get video",
+      "description": "Read a Veo operation: still running, or done with its videos.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "description": "The operation generateVideo answered",
+            "minLength": 1,
+            "examples": [
+              "projects/my-project/locations/global/publishers/google/models/veo-3.1-generate-001/operations/2a5c3f9e-1b2d-4e5f-8a9b-0c1d2e3f4a5b"
+            ]
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "operation": "projects/my-project/locations/global/publishers/google/models/veo-3.1-generate-001/operations/2a5c3f9e-1b2d-4e5f-8a9b-0c1d2e3f4a5b"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "False while Veo is still working: call again in a while"
+          },
+          "videos": {
+            "type": "array",
+            "description": "When done: the videos; their bytes follow as resource blocks, or their gs:// links as resource links",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mimeType": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "uri": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "mimeType"
+              ]
+            }
+          },
+          "filteredCount": {
+            "type": "integer",
+            "description": "Videos the safety filters removed"
+          },
+          "filteredReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "operation",
+          "done"
+        ],
+        "examples": [
+          {
+            "operation": "projects/my-project/locations/global/publishers/google/models/veo-3.1-generate-001/operations/2a5c3f9e-1b2d-4e5f-8a9b-0c1d2e3f4a5b",
+            "done": true,
+            "videos": [
+              {
+                "mimeType": "video/mp4",
+                "uri": "gs://my-bucket/videos/9876/sample_0.mp4"
+              }
+            ]
+          },
+          {
+            "operation": "projects/my-project/locations/global/publishers/google/models/veo-3.1-generate-001/operations/2a5c3f9e-1b2d-4e5f-8a9b-0c1d2e3f4a5b",
+            "done": false
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "chatCompletions",
+      "title": "Chat completions",
+      "description": "Ask Gemini or a partner or open model (Llama, DeepSeek, gpt-oss, Mistral, Grok) through the OpenAI-compatible Chat Completions endpoint.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "The user's message. Give prompt or messages.",
+            "minLength": 1,
+            "examples": [
+              "Write a haiku about the sea."
+            ]
+          },
+          "messages": {
+            "type": "array",
+            "description": "The conversation in the OpenAI shape: {role: system|user|assistant|tool, content}",
+            "items": {
+              "type": "object"
+            },
+            "minItems": 1,
+            "examples": [
+              [
+                {
+                  "role": "user",
+                  "content": "Hi"
+                }
+              ]
+            ]
+          },
+          "system": {
+            "type": "string",
+            "description": "A system message put first",
+            "examples": [
+              "Answer in one sentence."
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "<publisher>/<model>, such as meta/llama-4-maverick-17b-128e-instruct-maas or deepseek-ai/deepseek-v3.2-maas; a bare id is Google's; default: google/ + the default_model input, else google/gemini-3.8-flash",
+            "minLength": 1,
+            "examples": [
+              "google/gemini-3.8-flash",
+              "openai/gpt-oss-120b-maas"
+            ]
+          },
+          "maxTokens": {
+            "type": "integer",
+            "description": "Most tokens the answer may use",
+            "minimum": 1,
+            "examples": [
+              1024
+            ]
+          },
+          "temperature": {
+            "type": "number",
+            "description": "Sampling temperature",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "topP": {
+            "type": "number",
+            "description": "Nucleus sampling",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "jsonSchema": {
+            "type": "object",
+            "description": "Answer with JSON matching this JSON Schema (response_format); it comes back parsed in `json`",
+            "examples": [
+              {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ]
+              }
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "description": "Function tools in the OpenAI shape",
+            "items": {
+              "type": "object"
+            }
+          },
+          "toolChoice": {
+            "description": "tool_choice: \"auto\", \"none\", \"required\" or a function",
+            "examples": [
+              "auto"
+            ]
+          },
+          "stop": {
+            "type": "array",
+            "description": "Stop sequences",
+            "items": {
+              "type": "string"
+            }
+          },
+          "seed": {
+            "type": "integer",
+            "description": "Seed for more repeatable answers"
+          },
+          "extra": {
+            "type": "object",
+            "description": "More body fields, as the endpoint names them",
+            "examples": [
+              {
+                "reasoning_effort": "low"
+              }
+            ]
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "examples": [
+          {
+            "prompt": "Write a haiku about the sea.",
+            "model": "meta/llama-4-maverick-17b-128e-instruct-maas"
+          },
+          {
+            "messages": [
+              {
+                "role": "user",
+                "content": "Which city is the capital of France?"
+              }
+            ],
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ]
+            }
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "finishReason": {
+            "type": "string",
+            "description": "stop, length, tool_calls, content_filter"
+          },
+          "text": {
+            "type": "string"
+          },
+          "json": {
+            "type": [
+              "object",
+              "array"
+            ],
+            "description": "The text parsed, when jsonSchema was given"
+          },
+          "reasoning": {
+            "type": "string",
+            "description": "reasoning_content, from models that send it"
+          },
+          "toolCalls": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "tool_calls in the OpenAI shape, for you to run"
+          },
+          "usage": {
+            "type": "object",
+            "description": "usage as the endpoint gives it"
+          }
+        },
+        "required": [
+          "model",
+          "finishReason",
+          "text",
+          "usage"
+        ],
+        "examples": [
+          {
+            "model": "meta/llama-4-maverick-17b-128e-instruct-maas",
+            "id": "chatcmpl-1",
+            "finishReason": "stop",
+            "text": "Grey waves fold and break\nsalt wind carries gull voices\nthe tide keeps its time",
+            "usage": {
+              "prompt_tokens": 14,
+              "completion_tokens": 21,
+              "total_tokens": 35
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "createClaudeMessage",
+      "title": "Create Claude message",
+      "description": "Ask a Claude model on Vertex AI through the Messages API (rawPredict), with JSON output, effort, thinking and tools.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "The user's message. Give prompt or messages.",
+            "minLength": 1,
+            "examples": [
+              "Explain a Rust lifetime in two sentences."
+            ]
+          },
+          "messages": {
+            "type": "array",
+            "description": "The conversation in the Messages API shape: {role: user|assistant, content}",
+            "items": {
+              "type": "object"
+            },
+            "minItems": 1,
+            "examples": [
+              [
+                {
+                  "role": "user",
+                  "content": "Hi"
+                }
+              ]
+            ]
+          },
+          "system": {
+            "description": "The system prompt: a string or text blocks",
+            "type": [
+              "string",
+              "array"
+            ],
+            "examples": [
+              "You are a concise tutor."
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "A Claude id (bare, such as claude-opus-5-5) or publishers/anthropic/models/<id>; default: the claude_model input, else claude-opus-5-5",
+            "minLength": 1,
+            "examples": [
+              "claude-opus-5-5",
+              "claude-sonnet-5-5",
+              "claude-haiku-5-5"
+            ]
+          },
+          "maxTokens": {
+            "type": "integer",
+            "description": "Most tokens the answer may use; default 16000",
+            "minimum": 1,
+            "examples": [
+              4096
+            ]
+          },
+          "effort": {
+            "type": "string",
+            "description": "How hard Claude works (output_config.effort)",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ]
+          },
+          "jsonSchema": {
+            "type": "object",
+            "description": "Answer with JSON matching this JSON Schema (output_config.format); it comes back parsed in `json`",
+            "examples": [
+              {
+                "type": "object",
+                "properties": {
+                  "summary": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "summary"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "description": "Tool definitions as the Messages API takes them; calls come back in toolUses",
+            "items": {
+              "type": "object"
+            }
+          },
+          "toolChoice": {
+            "type": "object",
+            "description": "tool_choice as the Messages API takes it",
+            "examples": [
+              {
+                "type": "auto"
+              }
+            ]
+          },
+          "stopSequences": {
+            "type": "array",
+            "description": "Stop when Claude writes one of these",
+            "items": {
+              "type": "string"
+            }
+          },
+          "thinking": {
+            "type": "object",
+            "description": "thinking as the Messages API takes it",
+            "examples": [
+              {
+                "type": "adaptive"
+              }
+            ]
+          },
+          "extra": {
+            "type": "object",
+            "description": "More body fields, as the Messages API names them",
+            "examples": [
+              {
+                "metadata": {
+                  "user_id": "u-1"
+                }
+              }
+            ]
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "examples": [
+          {
+            "prompt": "Explain a Rust lifetime in two sentences.",
+            "effort": "low"
+          },
+          {
+            "prompt": "Summarise: the meeting moved to Friday.",
+            "jsonSchema": {
+              "type": "object",
+              "properties": {
+                "summary": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "summary"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "stopReason": {
+            "type": "string",
+            "description": "end_turn, max_tokens, tool_use, refusal..."
+          },
+          "stopDetails": {
+            "type": "object",
+            "description": "With a refusal: its category and explanation"
+          },
+          "text": {
+            "type": "string",
+            "description": "The text blocks, joined"
+          },
+          "json": {
+            "description": "The text parsed, when jsonSchema was given"
+          },
+          "toolUses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "input": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "input"
+              ]
+            },
+            "description": "Tool calls for you to run; answer with tool_result blocks"
+          },
+          "usage": {
+            "type": "object",
+            "description": "usage as the API gives it"
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "The content blocks as the API gives them, when they hold more than text: send them back as the assistant turn"
+          }
+        },
+        "required": [
+          "model",
+          "stopReason",
+          "text",
+          "usage"
+        ],
+        "examples": [
+          {
+            "model": "claude-opus-5-5",
+            "id": "msg_vrtx_01ABC",
+            "stopReason": "end_turn",
+            "text": "A lifetime names how long a reference stays valid. The compiler checks that no reference outlives the value it points to.",
+            "usage": {
+              "input_tokens": 19,
+              "output_tokens": 31
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "models",
+      "title": "Models",
+      "description": "List or read models: Model Garden's by publisher, or the project's tuned models.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "list or get",
+            "enum": [
+              "list",
+              "get"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "description": "publisher (Model Garden, default) or tuned (the project's tuned models)",
+            "enum": [
+              "publisher",
+              "tuned"
+            ]
+          },
+          "publisher": {
+            "type": "string",
+            "description": "With source publisher: google (default), anthropic, meta, mistral-ai, deepseek-ai...",
+            "examples": [
+              "anthropic"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "get: a model id, publishers/<publisher>/models/<id>, or a tuned model's id or name",
+            "examples": [
+              "gemini-3.8-flash"
+            ]
+          },
+          "filter": {
+            "type": "string",
+            "description": "list: a filter, as the API takes it"
+          },
+          "listAllVersions": {
+            "type": "boolean",
+            "description": "list, publisher: every version, not only the default"
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Items per page",
+            "minimum": 1,
+            "examples": [
+              50
+            ]
+          },
+          "pageToken": {
+            "type": "string",
+            "description": "nextPageToken of the page before"
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "list",
+            "publisher": "google",
+            "pageSize": 20
+          },
+          {
+            "action": "list",
+            "source": "tuned"
+          },
+          {
+            "action": "get",
+            "name": "claude-opus-5-5",
+            "publisher": "anthropic"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "list: name, versionId, launchStage (publisher) or name, displayName, versionId, createTime, labels (tuned)"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "description": "list: pass as pageToken for the next page"
+          },
+          "model": {
+            "type": "object",
+            "description": "get: the model as the API gives it"
+          }
+        },
+        "examples": [
+          {
+            "models": [
+              {
+                "name": "publishers/google/models/gemini-3.8-flash",
+                "versionId": "001",
+                "launchStage": "GA"
+              }
+            ],
+            "nextPageToken": "CiAK"
+          },
+          {
+            "model": {
+              "name": "publishers/anthropic/models/claude-opus-5-5",
+              "versionId": "001",
+              "launchStage": "GA"
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "batches",
+      "title": "Batches",
+      "description": "Run a batch prediction job over a JSONL file in Cloud Storage or a BigQuery table, or list, read, cancel or delete batch jobs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "What to do",
+            "enum": [
+              "list",
+              "get",
+              "create",
+              "cancel",
+              "delete"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "get/cancel/delete: the job id or projects/…/batchPredictionJobs/<id>",
+            "examples": [
+              "1234567890"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "create: the model id or publishers/<publisher>/models/<id>",
+            "examples": [
+              "gemini-3.8-flash"
+            ]
+          },
+          "input": {
+            "type": "string",
+            "description": "create: a gs:// JSONL file of requests or a bq:// table",
+            "examples": [
+              "gs://my-bucket/batch/requests.jsonl"
+            ]
+          },
+          "output": {
+            "type": "string",
+            "description": "create: a gs:// prefix or a bq:// dataset or table for the results",
+            "examples": [
+              "gs://my-bucket/batch/out/"
+            ]
+          },
+          "displayName": {
+            "type": "string",
+            "description": "create: a name; default batch-<model>"
+          },
+          "filter": {
+            "type": "string",
+            "description": "list: a filter, as the API takes it",
+            "examples": [
+              "state=JOB_STATE_SUCCEEDED"
+            ]
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Items per page",
+            "minimum": 1,
+            "examples": [
+              50
+            ]
+          },
+          "pageToken": {
+            "type": "string",
+            "description": "nextPageToken of the page before"
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "create",
+            "model": "gemini-3.8-flash",
+            "input": "gs://my-bucket/batch/requests.jsonl",
+            "output": "gs://my-bucket/batch/out/"
+          },
+          {
+            "action": "get",
+            "name": "1234567890"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "batches": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "list: the jobs: name, displayName, model, state, createTime, endTime, outputInfo, compacted"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "description": "list: pass as pageToken for the next page"
+          },
+          "batch": {
+            "type": "object",
+            "description": "get/create: the resource as the API gives it"
+          },
+          "name": {
+            "type": "string",
+            "description": "cancel/delete: the resource"
+          },
+          "action": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "examples": [
+          {
+            "batch": {
+              "name": "projects/123/locations/us-central1/batchPredictionJobs/1234567890",
+              "displayName": "batch-gemini-3.8-flash",
+              "state": "JOB_STATE_PENDING"
+            }
+          },
+          {
+            "name": "projects/123/locations/us-central1/batchPredictionJobs/1234567890",
+            "action": "cancel",
+            "done": true
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "caches",
+      "title": "Caches",
+      "description": "Cache a long context (files, a conversation, a system instruction) for later generateContent calls, or list, read, extend or delete caches.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "What to do",
+            "enum": [
+              "list",
+              "get",
+              "create",
+              "update",
+              "delete"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "get/update/delete: the cache id or projects/…/cachedContents/<id>",
+            "examples": [
+              "4321"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "create: the Gemini model the cache is for; default: the default_model input, else gemini-3.8-flash",
+            "examples": [
+              "gemini-3.8-flash"
+            ]
+          },
+          "prompt": {
+            "type": "string",
+            "description": "create: text to cache as one user turn"
+          },
+          "contents": {
+            "type": "array",
+            "minItems": 1,
+            "description": "The conversation, oldest first, as the API takes it: turns of {role: user|model, parts}, parts such as {text}, {fileData}, {inlineData}, {functionCall}, {functionResponse}. Send an earlier answer's `content` back as a model turn. Give prompt or contents.",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              [
+                {
+                  "role": "user",
+                  "parts": [
+                    {
+                      "text": "What is a lifetime in Rust?"
+                    }
+                  ]
+                },
+                {
+                  "role": "model",
+                  "parts": [
+                    {
+                      "text": "How long a reference stays valid."
+                    }
+                  ]
+                },
+                {
+                  "role": "user",
+                  "parts": [
+                    {
+                      "text": "Show one."
+                    }
+                  ]
+                }
+              ]
+            ]
+          },
+          "systemInstruction": {
+            "type": "string",
+            "description": "create: a system instruction to cache"
+          },
+          "file": {
+            "type": "object",
+            "description": "create: a file to cache: give uri or data",
+            "properties": {
+              "uri": {
+                "type": "string",
+                "description": "A file the API reads itself: a gs:// URI, a public http(s) URL, or one YouTube video URL",
+                "examples": [
+                  "gs://cloud-samples-data/generative-ai/pdf/2403.05530.pdf"
+                ]
+              },
+              "data": {
+                "type": "string",
+                "description": "The bytes, base64 (or a data: URL)",
+                "contentEncoding": "base64"
+              },
+              "mimeType": {
+                "type": "string",
+                "description": "Media type; default: from a data: URL, the bytes or the URI",
+                "examples": [
+                  "application/pdf"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A file for the model: give uri or data",
+              "properties": {
+                "uri": {
+                  "type": "string",
+                  "description": "A file the API reads itself: a gs:// URI, a public http(s) URL, or one YouTube video URL",
+                  "examples": [
+                    "gs://cloud-samples-data/generative-ai/pdf/2403.05530.pdf"
+                  ]
+                },
+                "data": {
+                  "type": "string",
+                  "description": "The bytes, base64 (or a data: URL)"
+                },
+                "mimeType": {
+                  "type": "string",
+                  "description": "Media type; default: from a data: URL, the bytes or the URI",
+                  "examples": [
+                    "application/pdf"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "description": "More files, in order, after file"
+          },
+          "ttl": {
+            "type": "string",
+            "description": "create/update: how long the cache lives, such as 3600s",
+            "examples": [
+              "3600s"
+            ]
+          },
+          "expireTime": {
+            "type": "string",
+            "description": "create/update: when the cache expires (RFC 3339), instead of ttl",
+            "examples": [
+              "2026-12-07T00:00:00Z"
+            ]
+          },
+          "displayName": {
+            "type": "string",
+            "description": "create: a name"
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Items per page",
+            "minimum": 1,
+            "examples": [
+              50
+            ]
+          },
+          "pageToken": {
+            "type": "string",
+            "description": "nextPageToken of the page before"
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "create",
+            "file": {
+              "uri": "gs://my-bucket/handbook.pdf"
+            },
+            "systemInstruction": "Answer from the handbook.",
+            "ttl": "3600s"
+          },
+          {
+            "action": "update",
+            "name": "4321",
+            "ttl": "7200s"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "caches": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "list: the caches: name, displayName, model, createTime, expireTime, usageMetadata, compacted"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "description": "list: pass as pageToken for the next page"
+          },
+          "cache": {
+            "type": "object",
+            "description": "get/create/update: the resource as the API gives it"
+          },
+          "name": {
+            "type": "string",
+            "description": "cancel/delete: the resource"
+          },
+          "action": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "examples": [
+          {
+            "cache": {
+              "name": "projects/123/locations/us-central1/cachedContents/4321",
+              "model": "projects/my-project/locations/us-central1/publishers/google/models/gemini-3.8-flash",
+              "expireTime": "2026-12-06T10:00:00Z",
+              "usageMetadata": {
+                "totalTokenCount": 48210
+              }
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "tunings",
+      "title": "Tunings",
+      "description": "Start a supervised tuning job on a JSONL dataset in Cloud Storage, or list, read or cancel tuning jobs (a region, not global).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "What to do",
+            "enum": [
+              "list",
+              "get",
+              "create",
+              "cancel"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "get/cancel: the job id or projects/…/tuningJobs/<id>",
+            "examples": [
+              "987654321"
+            ]
+          },
+          "baseModel": {
+            "type": "string",
+            "description": "create: the model to tune",
+            "examples": [
+              "gemini-2.5-flash"
+            ]
+          },
+          "trainingDataset": {
+            "type": "string",
+            "description": "create: a gs:// JSONL file of examples",
+            "examples": [
+              "gs://my-bucket/tune/train.jsonl"
+            ]
+          },
+          "validationDataset": {
+            "type": "string",
+            "description": "create: a gs:// JSONL file to validate on",
+            "examples": [
+              "gs://my-bucket/tune/val.jsonl"
+            ]
+          },
+          "epochs": {
+            "type": "integer",
+            "description": "create: passes over the dataset",
+            "minimum": 1,
+            "examples": [
+              3
+            ]
+          },
+          "learningRateMultiplier": {
+            "type": "number",
+            "description": "create: scales the default learning rate",
+            "exclusiveMinimum": 0,
+            "examples": [
+              1.0
+            ]
+          },
+          "adapterSize": {
+            "type": "string",
+            "description": "create: ADAPTER_SIZE_ONE, _FOUR, _EIGHT or _SIXTEEN",
+            "examples": [
+              "ADAPTER_SIZE_FOUR"
+            ]
+          },
+          "tunedModelDisplayName": {
+            "type": "string",
+            "description": "create: a name for the tuned model"
+          },
+          "filter": {
+            "type": "string",
+            "description": "list: a filter, as the API takes it"
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Items per page",
+            "minimum": 1,
+            "examples": [
+              50
+            ]
+          },
+          "pageToken": {
+            "type": "string",
+            "description": "nextPageToken of the page before"
+          },
+          "location": {
+            "type": "string",
+            "description": "Location for this call: global, us, eu or a region such as us-central1; default: the location input, else global",
+            "examples": [
+              "us-central1",
+              "global"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "create",
+            "location": "us-central1",
+            "baseModel": "gemini-2.5-flash",
+            "trainingDataset": "gs://my-bucket/tune/train.jsonl",
+            "epochs": 3
+          },
+          {
+            "action": "list",
+            "location": "us-central1"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "tunings": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "list: the jobs: name, baseModel, state, createTime, endTime, tunedModel, tunedModelDisplayName, compacted"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "description": "list: pass as pageToken for the next page"
+          },
+          "tuning": {
+            "type": "object",
+            "description": "get/create: the resource as the API gives it"
+          },
+          "name": {
+            "type": "string",
+            "description": "cancel/delete: the resource"
+          },
+          "action": {
+            "type": "string"
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "examples": [
+          {
+            "tuning": {
+              "name": "projects/123/locations/us-central1/tuningJobs/987654321",
+              "baseModel": "gemini-2.5-flash",
+              "state": "JOB_STATE_PENDING"
+            }
+          },
+          {
+            "tunings": [
+              {
+                "name": "projects/123/locations/us-central1/tuningJobs/987654321",
+                "state": "JOB_STATE_SUCCEEDED",
+                "tunedModel": {
+                  "model": "projects/123/locations/us-central1/models/555"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    }
+  ],
+  "auth": {
+    "required": true,
+    "schemes": [
+      {
+        "type": "oauth2",
+        "grants": [
+          "authorization_code"
+        ],
+        "authorizationUrl": "https://accounts.google.com/o/oauth2/v2/auth",
+        "tokenUrl": "https://oauth2.googleapis.com/token",
+        "scopes": [
+          {
+            "name": "https://www.googleapis.com/auth/cloud-platform",
+            "description": "Use Vertex AI in your Google Cloud projects: models, batch jobs, context caches and tuning (no narrower scope covers batches, caches and token lists)"
+          }
+        ],
+        "pkce": true,
+        "clientSecretRequired": true,
+        "extraAuthParams": {
+          "access_type": "offline",
+          "prompt": "consent"
+        }
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "project",
+      "title": "Google Cloud project id",
+      "description": "The project every call runs in, such as my-project",
+      "type": "string",
+      "required": true
+    },
+    {
+      "name": "location",
+      "title": "Location",
+      "description": "Where calls go unless a call says: global, us, eu or a region (us-west1, us-west4, us-central1, us-east1, us-east4, us-east5, us-south1, northamerica-northeast1, southamerica-east1, europe-west1, europe-west2, europe-west3, europe-west4, europe-west6, europe-west8, europe-west9, europe-north1, europe-central2, europe-southwest1, asia-east1, asia-east2, asia-northeast1, asia-northeast3, asia-south1, asia-southeast1, australia-southeast1, me-west1, me-central1, me-central2)",
+      "type": "string",
+      "default": "global"
+    },
+    {
+      "name": "default_model",
+      "title": "Default model",
+      "description": "Model the Gemini text tools use when a call names none; empty: gemini-3.8-flash",
+      "type": "string"
+    },
+    {
+      "name": "image_model",
+      "title": "Image model",
+      "description": "Model generateImage uses when a call names none; empty: gemini-3.1-flash-image",
+      "type": "string"
+    },
+    {
+      "name": "claude_model",
+      "title": "Claude model",
+      "description": "Model createClaudeMessage uses when a call names none; empty: claude-opus-5-5",
+      "type": "string"
+    },
+    {
+      "name": "base_url",
+      "title": "API base URL",
+      "description": "Where the API is; left at the default, location picks the host; anything else serves every location (Private Service Connect, a proxy); it must be allowed below",
+      "type": "string",
+      "default": "https://aiplatform.googleapis.com"
+    }
+  ],
+  "permissions": {
+    "http": {
+      "allow": [
+        "https://aiplatform.googleapis.com",
+        "https://aiplatform.us.rep.googleapis.com",
+        "https://aiplatform.eu.rep.googleapis.com",
+        "https://us-west1-aiplatform.googleapis.com",
+        "https://us-west4-aiplatform.googleapis.com",
+        "https://us-central1-aiplatform.googleapis.com",
+        "https://us-east1-aiplatform.googleapis.com",
+        "https://us-east4-aiplatform.googleapis.com",
+        "https://us-east5-aiplatform.googleapis.com",
+        "https://us-south1-aiplatform.googleapis.com",
+        "https://northamerica-northeast1-aiplatform.googleapis.com",
+        "https://southamerica-east1-aiplatform.googleapis.com",
+        "https://europe-west1-aiplatform.googleapis.com",
+        "https://europe-west2-aiplatform.googleapis.com",
+        "https://europe-west3-aiplatform.googleapis.com",
+        "https://europe-west4-aiplatform.googleapis.com",
+        "https://europe-west6-aiplatform.googleapis.com",
+        "https://europe-west8-aiplatform.googleapis.com",
+        "https://europe-west9-aiplatform.googleapis.com",
+        "https://europe-north1-aiplatform.googleapis.com",
+        "https://europe-central2-aiplatform.googleapis.com",
+        "https://europe-southwest1-aiplatform.googleapis.com",
+        "https://asia-east1-aiplatform.googleapis.com",
+        "https://asia-east2-aiplatform.googleapis.com",
+        "https://asia-northeast1-aiplatform.googleapis.com",
+        "https://asia-northeast3-aiplatform.googleapis.com",
+        "https://asia-south1-aiplatform.googleapis.com",
+        "https://asia-southeast1-aiplatform.googleapis.com",
+        "https://australia-southeast1-aiplatform.googleapis.com",
+        "https://me-west1-aiplatform.googleapis.com",
+        "https://me-central1-aiplatform.googleapis.com",
+        "https://me-central2-aiplatform.googleapis.com"
+      ]
+    }
+  },
+  "limits": {
+    "timeoutMs": 300000,
+    "cli": {
+      "timeoutMs": 300000
+    }
+  }
+}
