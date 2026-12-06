@@ -3,6 +3,8 @@
   "manifestVersion": 1,
   "mcpVersion": "2026-07-28",
   "name": "google-vertex-key",
+  "group": "ai",
+  "category": "ai",
   "title": "Google Vertex AI (API key)",
   "version": "0.1.0",
   "description": "Google's Gemini models on Vertex AI (the Gemini Enterprise Agent Platform) through an API key: text or JSON with files, Google Search grounding, code execution, URL context, function calling and thinking; token counts; images from the Gemini image models.",

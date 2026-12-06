@@ -6,13 +6,14 @@
  * Tests for the readers of a connector repository's documents.
  *
  * Every rule here exists to match one in `crates/domain/src/catalog/` of
- * `agentrq/mesher`, except the listing bar — `icons` and `instructions`
- * are required to be listed, and an index must order its connectors and its
- * remotes alphanumerically — which is this catalog's own rule, stricter than
- * the server on purpose. The error/warning split is the module's point and is
- * asserted directly: a check being a warning and not an error is the thing that
- * keeps a nightly job from declaring a connector broken on behalf of an install
- * it has never seen.
+ * `agentrq/mesher` or in the SDK's `mesher-manifest` crate, except the
+ * listing bar — `icons` and `instructions` are required to be listed, and an
+ * index must order its connectors and its remotes alphanumerically — which
+ * is this catalog's own rule, stricter than the server on purpose. The
+ * error/warning split is the module's point and is asserted directly: a
+ * check being a warning and not an error is the thing that keeps a nightly
+ * job from declaring a connector broken on behalf of an install it has never
+ * seen.
  */
 
 import { test } from 'node:test'
@@ -20,17 +21,24 @@ import assert from 'node:assert/strict'
 
 import {
   ACCEPTED_LICENSES,
+  BUNDLE_NAME_RE,
   CONNECTOR_ID_RE,
+  GROUPS,
   INDEX_FILE,
-  INDEX_MAX_BUNDLES,
   INDEX_KEYS,
+  INDEX_MAX_BUNDLE_CONNECTORS,
+  INDEX_MAX_BUNDLES,
   INDEX_MAX_CONNECTORS,
   INDEX_MAX_REMOTES,
   MANIFEST_FILE,
   MANIFEST_KEYS,
   REMOTE_FILE,
+  REMOTE_KEYS,
+  checkTogether,
   isAcceptedLicense,
   licenseReason,
+  parseCategoryIndex,
+  parseClassification,
   parseFilePath,
   parseIndex,
   parseManifest,
@@ -43,6 +51,8 @@ function manifest(overrides = {}) {
     manifestVersion: 1,
     mcpVersion: '2026-07-28',
     name: 'gmail',
+    group: 'productivity',
+    category: 'email',
     version: '0.1.0',
     description: 'Reads Gmail threads.',
     instructions: 'Search threads with listThreads, then read one with getThread.',
@@ -54,8 +64,15 @@ function manifest(overrides = {}) {
 
 const parse = (overrides) => parseManifest(manifest(overrides))
 
+/** A root index of one category, productivity/email. */
 const index = (overrides = {}) =>
-  JSON.stringify({ manifestVersion: 1, connectors: [{ manifest: 'gmail/manifest.json' }], ...overrides })
+  JSON.stringify({ manifestVersion: 1, group: 'productivity', category: 'email', connectors: [{ manifest: 'gmail/manifest.json' }], ...overrides })
+
+/** A root index of category indexes. */
+const linking = (categories, overrides = {}) => JSON.stringify({ manifestVersion: 1, categories, ...overrides })
+const link = (group, category, path) => ({ group, category, index: path })
+
+const listed = (source) => parseIndex(source).index.sections[0]
 
 test('the accepted licences are MIT and Apache-2.0', () => {
   assert.deepEqual([...ACCEPTED_LICENSES].sort(), ['Apache-2.0', 'MIT'])
@@ -78,6 +95,32 @@ test('licenseReason tells the author what would be accepted', () => {
   assert.match(licenseReason('GPL-3.0'), /under Apache-2\.0, MIT\.$/)
 })
 
+test('the groups and categories are the SDK taxonomy, in its order', () => {
+  assert.deepEqual([...GROUPS.keys()], ['productivity', 'sales-marketing', 'finance', 'commerce', 'ai', 'software', 'data', 'travel', 'utilities', 'social-media'])
+  assert.deepEqual(GROUPS.get('productivity'), ['documents', 'cloud-storage', 'email', 'communication', 'calendar', 'project-management', 'customer-support', 'hr', 'automation'])
+  assert.deepEqual(GROUPS.get('sales-marketing'), ['crm', 'marketing'])
+  assert.deepEqual(GROUPS.get('finance'), ['payments', 'finance', 'crypto'])
+  assert.deepEqual(GROUPS.get('commerce'), ['ecommerce', 'local-business', 'real-estate'])
+  assert.deepEqual(GROUPS.get('ai'), ['ai', 'video-audio', 'design', 'machine-learning'])
+  assert.deepEqual(GROUPS.get('software'), ['developer-tools', 'cloud-platforms', 'databases', 'security', 'search', 'iot'])
+  assert.deepEqual(GROUPS.get('data'), ['government-legal', 'health', 'education', 'news'])
+  assert.deepEqual(GROUPS.get('travel'), ['travel', 'entertainment'])
+  assert.deepEqual(GROUPS.get('utilities'), ['utilities'])
+  assert.deepEqual(GROUPS.get('social-media'), ['social-media'])
+})
+
+test('a classification is a group and one of its own categories, said as taxonomy.rs says it', () => {
+  assert.deepEqual(parseClassification('ai', 'ai'), { ok: true, group: 'ai', category: 'ai', filed: 'ai/ai' })
+  assert.equal(
+    parseClassification('games', 'ai').reason,
+    '"games" is not a group: use one of productivity, sales-marketing, finance, commerce, ai, software, data, travel, utilities, social-media.',
+  )
+  assert.equal(parseClassification('finance', 'email').reason, '"email" is not a category of finance: use one of payments, finance, crypto.')
+  assert.match(parseClassification(7, 'ai').reason, /^7 is not a group/)
+  assert.match(parseClassification(undefined, 'ai').reason, /^null is not a group/)
+  assert.match(parseClassification('ai', null).reason, /^null is not a category of ai/)
+})
+
 test('a file path stays inside the repository', () => {
   assert.equal(parseFilePath('gmail/manifest.json').path, 'gmail/manifest.json')
   assert.equal(parseFilePath('manifest.json').path, 'manifest.json')
@@ -93,16 +136,29 @@ test('a file path is a path, and ends in .json', () => {
   assert.match(parseFilePath(`${'a'.repeat(260)}.json`).reason, /1 to 256 characters/)
 })
 
-test('a repository with one connector needs no index', () => {
-  const parsed = parseIndex(null)
-  assert.equal(parsed.ok, true)
-  assert.equal(parsed.index, null)
+test('a repository without an index is not listed', () => {
+  for (const source of [null, undefined]) {
+    const parsed = parseIndex(source)
+    assert.equal(parsed.ok, false)
+    assert.equal(parsed.reason, 'No mesher-manifest.json in this repository: the catalog lists a repository by its index.')
+  }
 })
 
-test('an index lists the manifests, in the order it gives them', () => {
+test('a root of one category lists the manifests, in the order it gives them', () => {
   const parsed = parseIndex(index({ connectors: [{ manifest: 'drive/manifest.json' }, { manifest: 'gmail/manifest.json' }] }))
-  assert.deepEqual(parsed.index.manifests, ['drive/manifest.json', 'gmail/manifest.json'])
   assert.deepEqual(parsed.warnings, [])
+  assert.deepEqual(parsed.index.sections, [
+    { group: 'productivity', category: 'email', manifests: ['drive/manifest.json', 'gmail/manifest.json'], remotes: [] },
+  ])
+  assert.deepEqual(parsed.index.bundles, [])
+})
+
+test('a root names its group and category, from the table', () => {
+  const unfiled = JSON.stringify({ manifestVersion: 1, connectors: [{ manifest: 'a.json' }] })
+  assert.equal(parseIndex(unfiled).reason, 'mesher-manifest.json: name a "group" and a "category", or link to category indexes under "categories".')
+  assert.match(parseIndex(index({ category: undefined })).reason, /name a "group" and a "category"/)
+  assert.match(parseIndex(index({ group: 'games' })).reason, /^mesher-manifest\.json: "games" is not a group: use one of/)
+  assert.match(parseIndex(index({ category: 'ai' })).reason, /^mesher-manifest\.json: "ai" is not a category of productivity/)
 })
 
 test('an index must list its connectors in alphanumeric order', () => {
@@ -121,59 +177,182 @@ test('an index must list its connectors in alphanumeric order', () => {
   assert.match(unprefixed.reason, /alphanumeric order/)
 })
 
-test('an index must be version 1, and list at least one connector', () => {
+test('an index must be version 1, and list at least one connector or remote server', () => {
   assert.match(parseIndex('{').reason, /not valid JSON/)
   assert.match(parseIndex('[]').reason, /must be a JSON object/)
   assert.match(parseIndex(index({ manifestVersion: 2 })).reason, /"manifestVersion" must be 1, not 2/)
   assert.match(parseIndex(JSON.stringify({ connectors: [] })).reason, /"manifestVersion" must be 1, not null/)
-  assert.match(parseIndex(index({ connectors: [] })).reason, /at least one connector/)
-  assert.match(parseIndex(index({ connectors: 'gmail' })).reason, /at least one connector/)
+  assert.equal(parseIndex(index({ connectors: [] })).reason, 'mesher-manifest.json: productivity/email lists no connector and no remote server.')
+  assert.match(parseIndex(index({ connectors: null, remotes: [] })).reason, /lists no connector and no remote server/)
+  assert.match(parseIndex(index({ connectors: 'gmail' })).reason, /"connectors" must be an array/)
+  assert.equal(parseIndex(index({ connectors: [], remotes: [{ file: 'r.json' }] })).ok, true, 'remote servers alone are enough')
 })
 
-test('an index is capped at a hundred connectors', () => {
-  const connectors = Array.from({ length: INDEX_MAX_CONNECTORS + 1 }, (_, i) => ({ manifest: `c${i}/manifest.json` }))
-  assert.match(parseIndex(index({ connectors })).reason, /at most 100 connectors, not 101/)
+test('a category lists at most a thousand connectors', () => {
+  const connectors = Array.from({ length: INDEX_MAX_CONNECTORS + 1 }, (_, i) => ({ manifest: `c${String(i).padStart(4, '0')}/manifest.json` }))
+  assert.equal(parseIndex(index({ connectors })).reason, 'mesher-manifest.json: lists 1001 connectors, at most 1000 are allowed.')
+  assert.equal(parseIndex(index({ connectors: connectors.slice(0, INDEX_MAX_CONNECTORS) })).ok, true, 'a thousand is fine')
 })
 
 test('an index refuses a bad entry, a bad path, or the same path twice', () => {
-  assert.match(parseIndex(index({ connectors: ['gmail/manifest.json'] })).reason, /not an object/)
+  assert.match(parseIndex(index({ connectors: ['gmail/manifest.json'] })).reason, /"connectors" holds an entry that is not an object/)
   assert.match(parseIndex(index({ connectors: [{ manifest: '../x.json' }] })).reason, /no empty, "\." or "\.\." segment/)
-  assert.match(
+  assert.equal(
     parseIndex(index({ connectors: [{ manifest: 'a/manifest.json' }, { manifest: 'a/manifest.json' }] })).reason,
-    /lists "a\/manifest.json" twice/,
+    'mesher-manifest.json: "a/manifest.json" is listed twice.',
+  )
+  assert.match(
+    parseIndex(index({ connectors: [{ manifest: 'a.json', wasm: 'x' }] })).reason,
+    /a "connectors" entry holds only "manifest", not "wasm"/,
   )
 })
 
-test('bundles are named like connectors and list the connectors in them', () => {
-  const parsed = parseIndex(index({ bundles: [{ name: 'google', title: 'Google', connectors: ['gmail', 'drive'] }] }))
-  assert.deepEqual(parsed.index.bundles, [{ name: 'google', title: 'Google', description: '', connectors: ['gmail', 'drive'] }])
+test('a root of category indexes links to each, and lists nothing itself', () => {
+  const parsed = parseIndex(
+    linking(
+      [link('ai', 'ai', 'connectors/ai/ai/mesher-manifest.json'), link('productivity', 'cloud-storage', 'remote-connectors/storage.json')],
+      { $schema: 'https://mesher.sh/schemas/mesher-manifest/v1.json', bundles: [{ name: 'models', connectors: ['openai'] }] },
+    ),
+  )
+  assert.deepEqual(parsed.warnings, [])
+  assert.deepEqual(parsed.index.sections, [
+    { group: 'ai', category: 'ai', index: 'connectors/ai/ai/mesher-manifest.json' },
+    { group: 'productivity', category: 'cloud-storage', index: 'remote-connectors/storage.json' },
+  ])
+  assert.equal(parsed.index.bundles[0].name, 'models')
+})
+
+test('a root of category indexes is refused, with index.rs reasons, when it breaks the rules', () => {
+  const reason = (source) => parseIndex(source).reason
+  const atRoot = 'mesher-manifest.json: an index with "categories" lists its connectors and remote servers in their category indexes, not at the root.'
+  const ai = [link('ai', 'ai', 'ai.json')]
+  assert.equal(reason(linking([])), 'mesher-manifest.json: "categories" is empty.')
+  assert.equal(reason(linking('ai.json')), 'mesher-manifest.json: "categories" must be an array.')
+  assert.equal(reason(linking(ai, { group: 'ai', category: 'ai' })), atRoot)
+  assert.equal(reason(linking(ai, { category: 'ai' })), atRoot)
+  assert.equal(reason(linking(ai, { connectors: [{ manifest: 'a.json' }] })), atRoot)
+  assert.equal(reason(linking(ai, { remotes: [{ file: 'a.json' }] })), atRoot)
+  assert.equal(parseIndex(linking(ai, { connectors: [], remotes: [] })).ok, true, 'empty lists list nothing')
+  assert.match(reason(linking(['ai.json'])), /"categories" holds an entry that is not an object/)
+  assert.match(reason(linking([{ ...link('ai', 'ai', 'ai.json'), title: 'AI' }])), /a "categories" entry holds only "group", "category" and "index", not "title"/)
+  assert.equal(reason(linking([link('ai', 'crm', 'ai.json')])), 'mesher-manifest.json: categories: "crm" is not a category of ai: use one of ai, video-audio, design, machine-learning.')
+  assert.equal(reason(linking([link('ai', 'ai', 'a.json'), link('ai', 'ai', 'b.json')])), 'mesher-manifest.json: ai/ai is listed twice.')
+  assert.equal(reason(linking([link('ai', 'ai', 'a.json'), link('ai', 'design', 'a.json')])), 'mesher-manifest.json: "a.json" cannot be a category index here.')
+  assert.equal(reason(linking([link('ai', 'ai', 'mesher-manifest.json')])), 'mesher-manifest.json: "mesher-manifest.json" cannot be a category index here.')
+  assert.match(reason(linking([link('ai', 'ai', '../a.json')])), /^mesher-manifest\.json: "\.\.\/a\.json" is not a file path/)
+  assert.match(reason(linking([{ group: 'ai', category: 'ai' }])), /"\(empty\)" is not a file path/)
+})
+
+const categoryIndex = (overrides = {}) =>
+  JSON.stringify({ manifestVersion: 1, group: 'ai', category: 'ai', connectors: [{ manifest: 'connectors/ai/ai/openai/manifest.json' }], ...overrides })
+const AI = { path: 'connectors/ai/ai/mesher-manifest.json', group: 'ai', category: 'ai' }
+
+test('a category index lists what is filed in its category', () => {
+  const parsed = parseCategoryIndex(categoryIndex({ remotes: [{ file: 'remote-connectors/ai/ai/docs/remote-connector.json' }] }), AI)
+  assert.equal(parsed.ok, true)
+  assert.deepEqual(parsed.warnings, [])
+  assert.deepEqual(parsed.category, {
+    group: 'ai',
+    category: 'ai',
+    manifests: ['connectors/ai/ai/openai/manifest.json'],
+    remotes: ['remote-connectors/ai/ai/docs/remote-connector.json'],
+  })
+  assert.deepEqual(parseCategoryIndex(categoryIndex({ bundles: [] }), AI).ok, true, 'an empty bundles list declares none')
+})
+
+test('a category index is filed as its link says, links to nothing and declares no bundles', () => {
+  const reason = (source, at = AI) => parseCategoryIndex(source, at).reason
+  assert.equal(reason(null), 'mesher-manifest.json: the category index connectors/ai/ai/mesher-manifest.json of ai/ai does not exist.')
+  assert.equal(
+    reason(categoryIndex(), { ...AI, category: 'design' }),
+    'connectors/ai/ai/mesher-manifest.json: the category index of ai/design is filed under ai/ai.',
+  )
+  assert.match(reason(categoryIndex({ group: 'software', category: 'search' })), /is filed under software\/search\.$/)
+  const linksOut = 'connectors/ai/ai/mesher-manifest.json: the category index of ai/ai links to no categories and declares no bundles.'
+  assert.equal(reason(categoryIndex({ categories: [] })), linksOut)
+  assert.equal(reason(categoryIndex({ bundles: [{ name: 'b', connectors: ['a'] }] })), linksOut)
+  assert.match(reason('"x"'), /^connectors\/ai\/ai\/mesher-manifest\.json must be a JSON object/)
+  assert.match(reason('{'), /^connectors\/ai\/ai\/mesher-manifest\.json is not valid JSON/)
+  assert.match(reason(categoryIndex({ manifestVersion: 2 })), /"manifestVersion" must be 1, not 2/)
+  assert.match(reason(categoryIndex({ connectors: [] })), /^connectors\/ai\/ai\/mesher-manifest\.json: ai\/ai lists no connector and no remote server/)
+  assert.match(reason(categoryIndex({ group: undefined })), /name a "group" and a "category"/)
+  assert.match(parseCategoryIndex(categoryIndex({ extra: 1 }), AI).warnings[0], /^connectors\/ai\/ai\/mesher-manifest\.json has a key the server does not know: "extra"/)
+})
+
+test('the categories of a repository are checked together', () => {
+  const category = (prefix, connectors, remotes) => ({
+    group: 'ai',
+    category: prefix,
+    manifests: Array.from({ length: connectors }, (_, i) => `${prefix}/c${i}.json`),
+    remotes: Array.from({ length: remotes }, (_, i) => `${prefix}/r${i}.json`),
+  })
+  const half = INDEX_MAX_CONNECTORS / 2
+  assert.deepEqual(checkTogether([category('ai', half, 1), category('design', half, 1)]), { ok: true })
+  assert.equal(
+    checkTogether([category('ai', half + 1, 0), category('design', half, 0)]).reason,
+    'mesher-manifest.json: its categories list 1001 connectors, at most 1000 are allowed.',
+  )
+  assert.equal(
+    checkTogether([category('ai', 0, INDEX_MAX_REMOTES / 2 + 1), category('design', 0, INDEX_MAX_REMOTES / 2)]).reason,
+    'mesher-manifest.json: its categories list 1001 remote servers, at most 1000 are allowed.',
+  )
+  const twice = [category('ai', 2, 0), { ...category('design', 0, 0), remotes: ['ai/c1.json'] }]
+  assert.equal(checkTogether(twice).reason, 'mesher-manifest.json: "ai/c1.json" is listed in two categories.')
+})
+
+test('bundles are named as a user\'s bundle is, and list the connectors in them', () => {
+  const parsed = parseIndex(index({ bundles: [{ name: 'google', title: ' Google ', description: 'Mail', icons: [{ src: 'https://x.test/i.svg' }], connectors: ['gmail', 'drive'] }] }))
+  assert.deepEqual(parsed.index.bundles, [{ name: 'google', title: 'Google', description: 'Mail', connectors: ['gmail', 'drive'] }])
 
   const untitled = parseIndex(index({ bundles: [{ name: 'google', connectors: ['gmail'] }] }))
   assert.equal(untitled.index.bundles[0].title, 'google', 'the name stands in when there is no title')
+  assert.equal(untitled.index.bundles[0].description, '')
+  assert.equal(BUNDLE_NAME_RE.test('aimodels2'), true)
+  assert.equal(BUNDLE_NAME_RE.test('ai-models'), false)
 })
 
 test('a bundle is refused with a reason rather than dropped', () => {
   const bad = (bundles) => parseIndex(index({ bundles })).reason
+  const crowd = Array.from({ length: INDEX_MAX_BUNDLE_CONNECTORS + 1 }, (_, i) => `c${i}`)
   assert.match(bad('google'), /"bundles" must be an array/)
   assert.match(bad(['google']), /not a bundle/)
-  assert.match(bad([{ name: 'Google', connectors: ['gmail'] }]), /not a bundle name/)
-  assert.match(bad([{ connectors: ['gmail'] }]), /"\(none\)" is not a bundle name/)
-  assert.match(bad([{ name: 'g', connectors: ['gmail'] }, { name: 'g', connectors: ['drive'] }]), /declares the bundle "g" twice/)
-  assert.match(bad([{ name: 'g', connectors: [] }]), /must list the connectors in it/)
-  assert.match(bad([{ name: 'g', connectors: ['Gmail'] }]), /lists "Gmail", which is not a connector name/)
-  assert.match(bad([{ name: 'g', connectors: ['gmail'], description: 'x'.repeat(4097) }]), /longer than 4096/)
-  assert.match(bad(Array.from({ length: INDEX_MAX_BUNDLES + 1 }, (_, i) => ({ name: `b${i}`, connectors: ['gmail'] }))), /at most 20 bundles/)
+  assert.equal(bad([{ name: 'Google', connectors: ['gmail'] }]), 'mesher-manifest.json: bundles: "Google" is not a bundle name: use 1 to 32 lowercase letters and digits.')
+  assert.match(bad([{ name: 'ai-models', connectors: ['gmail'] }]), /"ai-models" is not a bundle name/)
+  assert.match(bad([{ connectors: ['gmail'] }]), /bundles: "" is not a bundle name/)
+  assert.match(bad([{ name: 'g', connectors: ['gmail'], extra: 1 }]), /a bundle holds only "name", "title", "description", "icons" and "connectors", not "extra"/)
+  assert.equal(bad([{ name: 'g', connectors: ['gmail'] }, { name: 'g', connectors: ['drive'] }]), 'mesher-manifest.json: bundle "g" is declared twice.')
+  assert.match(bad([{ name: 'g', title: ' ', connectors: ['gmail'] }]), /bundle "g": " " is not a bundle title: use 1 to 32 characters/)
+  assert.match(bad([{ name: 'g', title: 'x'.repeat(33), connectors: ['gmail'] }]), /is not a bundle title/)
+  assert.match(bad([{ name: 'g', title: 'a\nb', connectors: ['gmail'] }]), /is not a bundle title/)
+  assert.match(bad([{ name: 'g', title: 7, connectors: ['gmail'] }]), /bundle "g": 7 is not a bundle title/)
+  assert.match(bad([{ name: 'g', connectors: ['gmail'], description: 7 }]), /bundle "g": its description must be text/)
+  assert.match(bad([{ name: 'g', connectors: ['gmail'], description: 'x'.repeat(4097) }]), /bundle "g": its description is too long/)
+  assert.match(bad([{ name: 'g', connectors: ['gmail'], icons: [{ src: 'http://x.test/i.png' }] }]), /bundle "g": an icon src must be an https: URL or a data: URI/)
+  assert.match(bad([{ name: 'g', connectors: ['gmail'], icons: [{}] }]), /an icon src must be/)
+  assert.match(bad([{ name: 'g', connectors: ['gmail'], icons: 'x' }]), /an icon src must be/)
+  assert.match(bad([{ name: 'g', connectors: [] }]), /bundle "g": list 1 to 100 connectors/)
+  assert.match(bad([{ name: 'g' }]), /bundle "g": list 1 to 100 connectors/)
+  assert.match(bad([{ name: 'g', connectors: crowd }]), /bundle "g": list 1 to 100 connectors/)
+  assert.match(bad([{ name: 'g', connectors: ['Gmail'] }]), /bundle "g": "Gmail" is not a connector name/)
+  assert.match(bad([{ name: 'g', connectors: [7] }]), /bundle "g": 7 is not a connector name/)
+  assert.match(bad([{ name: 'g', connectors: ['gmail', 'gmail'] }]), /bundle "g": gmail is listed twice/)
+  assert.equal(
+    bad(Array.from({ length: INDEX_MAX_BUNDLES + 1 }, (_, i) => ({ name: `b${i}`, connectors: ['gmail'] }))),
+    'mesher-manifest.json: declares 21 bundles, at most 20 are allowed.',
+  )
+  assert.equal(parseIndex(index({ bundles: [{ name: 'g', icons: [], connectors: ['gmail'], description: null, title: null }] })).ok, true)
 })
 
 test('a key the server does not know in an index is a warning', () => {
   const parsed = parseIndex(index({ extra: 1 }))
   assert.equal(parsed.ok, true)
   assert.match(parsed.warnings[0], /a key the server does not know: "extra"/)
+  assert.match(parseIndex(index({ extra: 1, other: 2 })).warnings[0], /keys the server does not know: "extra", "other"/)
   assert.equal(parseIndex(index({ $schema: 'https://x' })).warnings.length, 0, 'the schema link is a known key')
 })
 
-test('the known index keys are the ones index.rs declares, remotes included', () => {
-  assert.deepEqual([...INDEX_KEYS].sort(), ['$schema', 'bundles', 'connectors', 'manifestVersion', 'remotes'])
+test('the known index keys are the ones index.rs declares', () => {
+  assert.deepEqual([...INDEX_KEYS].sort(), ['$schema', 'bundles', 'categories', 'category', 'connectors', 'group', 'manifestVersion', 'remotes'])
   assert.deepEqual(parseIndex(index({ remotes: [] })).warnings, [], 'remotes is no unknown key')
 })
 
@@ -183,12 +362,12 @@ test('an index lists remote server files, in the order it gives them', () => {
   const parsed = parseIndex(index({ remotes: [remote('remote-connectors/a/remote-connector.json'), remote('remote-connectors/b/remote-connector.json')] }))
   assert.equal(parsed.ok, true)
   assert.deepEqual(parsed.warnings, [])
-  assert.deepEqual(parsed.index.remotes, ['remote-connectors/a/remote-connector.json', 'remote-connectors/b/remote-connector.json'])
-  assert.deepEqual(parsed.index.manifests, ['gmail/manifest.json'])
+  assert.deepEqual(listed(index({ remotes: [remote('remote-connectors/a/remote-connector.json')] })).remotes, ['remote-connectors/a/remote-connector.json'])
+  assert.deepEqual(parsed.index.sections[0].manifests, ['gmail/manifest.json'])
 })
 
 test('an index without remotes lists none', () => {
-  assert.deepEqual(parseIndex(index()).index.remotes, [])
+  assert.deepEqual(listed(index()).remotes, [])
 })
 
 test('an index must list its remotes in alphanumeric order', () => {
@@ -199,10 +378,10 @@ test('an index must list its remotes in alphanumeric order', () => {
   assert.equal(parseIndex(index({ remotes: [remote('a/remote.json')] })).ok, true)
 })
 
-test('an index is capped at a hundred remote servers', () => {
-  const remotes = Array.from({ length: INDEX_MAX_REMOTES + 1 }, (_, i) => remote(`r${String(i).padStart(3, '0')}/remote.json`))
-  assert.match(parseIndex(index({ remotes })).reason, /at most 100 remote servers, not 101/)
-  assert.equal(parseIndex(index({ remotes: remotes.slice(0, INDEX_MAX_REMOTES) })).ok, true, 'a hundred is fine')
+test('a category lists at most a thousand remote servers', () => {
+  const remotes = Array.from({ length: INDEX_MAX_REMOTES + 1 }, (_, i) => remote(`r${String(i).padStart(4, '0')}/remote.json`))
+  assert.equal(parseIndex(index({ remotes })).reason, 'mesher-manifest.json: lists 1001 remote servers, at most 1000 are allowed.')
+  assert.equal(parseIndex(index({ remotes: remotes.slice(0, INDEX_MAX_REMOTES) })).ok, true, 'a thousand is fine')
 })
 
 test('an index refuses a bad remotes list, a bad entry or a bad path', () => {
@@ -223,8 +402,8 @@ test('a remotes entry holds only "file"', () => {
 })
 
 test('an index lists no path twice, across connectors and remotes together', () => {
-  assert.match(parseIndex(index({ remotes: [remote('r.json'), remote('r.json')] })).reason, /lists "r\.json" twice/)
-  assert.match(parseIndex(index({ remotes: [remote('gmail/manifest.json')] })).reason, /lists "gmail\/manifest\.json" twice/)
+  assert.match(parseIndex(index({ remotes: [remote('r.json'), remote('r.json')] })).reason, /"r\.json" is listed twice/)
+  assert.match(parseIndex(index({ remotes: [remote('gmail/manifest.json')] })).reason, /"gmail\/manifest\.json" is listed twice/)
 })
 
 test('a minimal manifest parses, and is reduced to what the catalog shows', () => {
@@ -232,6 +411,8 @@ test('a minimal manifest parses, and is reduced to what the catalog shows', () =
   assert.equal(parsed.ok, true)
   assert.deepEqual(parsed.warnings, [])
   assert.equal(parsed.manifest.name, 'gmail')
+  assert.equal(parsed.manifest.group, 'productivity')
+  assert.equal(parsed.manifest.category, 'email')
   assert.equal(parsed.manifest.title, 'gmail', 'the name stands in when there is no title')
   assert.deepEqual(parsed.manifest.tools, ['listThreads'])
   assert.equal(parsed.manifest.icons, 1)
@@ -263,7 +444,7 @@ test('a missing manifest is reported by the path it was looked for at', () => {
   assert.match(parseManifest(undefined, { path: 'gmail/manifest.json' }).reason, /No gmail\/manifest.json/)
 })
 
-test('the four fields the server requires are errors when missing', () => {
+test('the fields the server requires are errors when missing', () => {
   assert.match(parseManifest('{').reason, /not valid JSON/)
   assert.match(parseManifest('7').reason, /must be a JSON object/)
   assert.match(parse({ manifestVersion: 2 }).reason, /"manifestVersion" must be 1, not 2/)
@@ -271,6 +452,14 @@ test('the four fields the server requires are errors when missing', () => {
   assert.match(parse({ name: undefined }).reason, /"\(none\)" is not a connector name/)
   assert.match(parse({ version: '' }).reason, /"version" is required/)
   assert.match(parse({ mcpVersion: undefined }).reason, /"mcpVersion" is required/)
+})
+
+test('a manifest is filed under a group and one of its categories (the classification rule)', () => {
+  assert.match(parse({ group: undefined }).reason, /^manifest\.json: "group" and "category" are required/)
+  assert.match(parse({ category: null }).reason, /"group" and "category" are required/)
+  assert.match(parse({ group: 'games' }).reason, /^manifest\.json: "games" is not a group: use one of productivity/)
+  assert.match(parse({ category: 'ai' }).reason, /^manifest\.json: "ai" is not a category of productivity/)
+  assert.deepEqual(parse({ group: 'ai', category: 'video-audio' }).manifest.category, 'video-audio')
 })
 
 test('a connector name is an address, as connector_id.rs defines it', () => {
@@ -287,13 +476,14 @@ test('an unknown manifest key is a warning, although the server refuses it today
   assert.equal(parsed.ok, true, 'a nightly job is the wrong thing to be making that call for an install it has never seen')
   assert.match(parsed.warnings[0], /a key the server does not know: "surfaces"/)
   assert.match(parsed.warnings[0], /Today's server refuses/)
+  assert.match(parse({ a: 1, b: 2 }).warnings[0], /keys the server does not know: "a", "b"/)
 })
 
 test('the known manifest keys are the ones manifest.rs declares', () => {
-  for (const key of ['$schema', 'manifestVersion', 'mcpVersion', 'name', 'title', 'version', 'description', 'instructions', 'websiteUrl', 'icons', 'tools', 'resources', 'resourceTemplates', 'prompts', 'skills', 'auth', 'inputs', 'permissions', 'limits', 'remote', 'workflow']) {
+  for (const key of ['$schema', 'manifestVersion', 'mcpVersion', 'name', 'group', 'category', 'title', 'version', 'description', 'instructions', 'websiteUrl', 'icons', 'tools', 'resources', 'resourceTemplates', 'prompts', 'skills', 'auth', 'inputs', 'permissions', 'limits', 'remote', 'workflow']) {
     assert.equal(MANIFEST_KEYS.has(key), true, key)
   }
-  assert.equal(MANIFEST_KEYS.size, 21)
+  assert.equal(MANIFEST_KEYS.size, 23)
 })
 
 test('a connector with no icon is not listed', () => {
@@ -313,6 +503,8 @@ test('a thin listing is warned about, not refused', () => {
       manifestVersion: 1,
       mcpVersion: '2026-07-28',
       name: 'gmail',
+      group: 'productivity',
+      category: 'email',
       version: '0.1.0',
       icons: [{ src: 'data:image/svg+xml;base64,AAA', mimeType: 'image/svg+xml', sizes: ['any'] }],
       instructions: 'Do gmail things.',
@@ -333,22 +525,38 @@ test('a connector with no tools is fine when it is a remote or a workflow', () =
   assert.equal(parse({ workflow: { steps: [] } }).manifest.workflow, true)
 })
 
-test('a remote file needs an https url and nothing else', () => {
-  const parsed = parseRemoteFile(JSON.stringify({ url: 'https://mcp.example.com/mcp', name: 'example', title: 'Example', description: 'Does things.' }))
+/** A remote file, filed under productivity/cloud-storage. */
+const remoteDoc = (overrides = {}) => JSON.stringify({ url: 'https://x.test', group: 'productivity', category: 'cloud-storage', ...overrides })
+
+test('a remote file needs an https url and its filing, and nothing else', () => {
+  const parsed = parseRemoteFile(remoteDoc({ url: 'https://mcp.example.com/mcp', name: 'example', title: 'Example', description: 'Does things.' }))
   assert.equal(parsed.ok, true)
   assert.deepEqual(parsed.warnings, [])
-  assert.equal(parsed.remote.url, 'https://mcp.example.com/mcp')
-  assert.equal(parsed.remote.name, 'example')
+  assert.deepEqual(parsed.remote, {
+    url: 'https://mcp.example.com/mcp',
+    group: 'productivity',
+    category: 'cloud-storage',
+    name: 'example',
+    title: 'Example',
+    description: 'Does things.',
+  })
 
-  const bare = parseRemoteFile(JSON.stringify({ url: 'https://mcp.example.com/mcp' }))
+  const bare = parseRemoteFile(remoteDoc({ url: 'https://mcp.example.com/mcp' }))
   assert.equal(bare.ok, true)
   assert.match(bare.warnings.join('\n'), /no "description"/)
+  assert.deepEqual([...REMOTE_KEYS], ['url', 'group', 'category', 'name', 'title', 'description'])
+})
+
+test('a remote file is filed under a group and one of its categories', () => {
+  assert.match(parseRemoteFile(JSON.stringify({ url: 'https://x.test' })).reason, /^remote-connector\.json: "group" and "category" are required/)
+  assert.match(parseRemoteFile(remoteDoc({ group: 'games' })).reason, /"games" is not a group/)
+  assert.match(parseRemoteFile(remoteDoc({ category: 'crm' })).reason, /"crm" is not a category of productivity/)
 })
 
 test('a remote file over plaintext is refused', () => {
   // Listing it would be publishing a row that sends a user's credentials in the
   // clear.
-  assert.match(parseRemoteFile(JSON.stringify({ url: 'http://mcp.example.com/mcp' })).reason, /must be https, not "http"/)
+  assert.match(parseRemoteFile(remoteDoc({ url: 'http://mcp.example.com/mcp' })).reason, /must be https, not "http"/)
 })
 
 test('a remote file is refused with a reason rather than dropped', () => {
@@ -356,44 +564,45 @@ test('a remote file is refused with a reason rather than dropped', () => {
   assert.match(parseRemoteFile('{').reason, /not valid JSON/)
   assert.match(parseRemoteFile('[]').reason, /must be a JSON object/)
   assert.match(parseRemoteFile('{}').reason, /"url" is required/)
-  assert.match(parseRemoteFile(JSON.stringify({ url: 'not a url' })).reason, /"url" is required/)
-  assert.match(parseRemoteFile(JSON.stringify({ url: 'https://x.test', name: 'Example' })).reason, /not a connector name/)
-  assert.match(parseRemoteFile(JSON.stringify({ url: 'https://x.test', title: 'x'.repeat(129) })).reason, /"title" must be 1 to 128 characters/)
-  assert.match(parseRemoteFile(JSON.stringify({ url: 'https://x.test', description: 'x'.repeat(4097) })).reason, /"description" must be 1 to 4096 characters/)
+  assert.match(parseRemoteFile(remoteDoc({ url: 'not a url' })).reason, /"url" is required/)
+  assert.match(parseRemoteFile(remoteDoc({ name: 'Example' })).reason, /not a connector name/)
+  assert.match(parseRemoteFile(remoteDoc({ title: 'x'.repeat(129) })).reason, /"title" must be 1 to 128 characters/)
+  assert.match(parseRemoteFile(remoteDoc({ description: 'x'.repeat(4097) })).reason, /"description" must be 1 to 4096 characters/)
 })
 
 test('a remote file holds remote_file.rs rules: no fragment, no empty name or text', () => {
-  const bad = (doc) => parseRemoteFile(JSON.stringify(doc)).reason
+  const bad = (overrides) => parseRemoteFile(remoteDoc(overrides)).reason
   assert.match(bad({ url: 'https://x.test/mcp#top' }), /"url" must not carry a fragment/)
   assert.match(bad({ url: 'https://x.test/mcp#' }), /must not carry a fragment/)
-  assert.match(bad({ url: 'https://x.test', name: '' }), /"\(empty\)" is not a connector name/)
-  assert.match(bad({ url: 'https://x.test', title: '  ' }), /"title" must be 1 to 128 characters/)
-  assert.match(bad({ url: 'https://x.test', title: 7 }), /"title" must be 1 to 128 characters/)
-  assert.match(bad({ url: 'https://x.test', description: '' }), /"description" must be 1 to 4096 characters/)
+  assert.match(bad({ name: '' }), /"\(empty\)" is not a connector name/)
+  assert.match(bad({ title: '  ' }), /"title" must be 1 to 128 characters/)
+  assert.match(bad({ title: 7 }), /"title" must be 1 to 128 characters/)
+  assert.match(bad({ description: '' }), /"description" must be 1 to 4096 characters/)
 
   // Absent and null are the same: the field is optional.
-  const nulls = parseRemoteFile(JSON.stringify({ url: 'https://x.test', name: null, title: null, description: null }))
+  const nulls = parseRemoteFile(remoteDoc({ name: null, title: null, description: null }))
   assert.equal(nulls.ok, true)
-  assert.deepEqual(nulls.remote, { url: 'https://x.test', name: '', title: '', description: '' })
+  assert.deepEqual(nulls.remote, { url: 'https://x.test', group: 'productivity', category: 'cloud-storage', name: '', title: '', description: '' })
 
   // The limits count characters, as the server does, not UTF-16 units.
-  assert.equal(parseRemoteFile(JSON.stringify({ url: 'https://x.test', title: '😀'.repeat(128) })).ok, true)
-  assert.equal(parseRemoteFile(JSON.stringify({ url: 'https://x.test', title: ' Example ' })).remote.title, 'Example')
+  assert.equal(parseRemoteFile(remoteDoc({ title: '😀'.repeat(128) })).ok, true)
+  assert.equal(parseRemoteFile(remoteDoc({ title: ' Example ' })).remote.title, 'Example')
 })
 
 test('a remote file an index lists is reported by its path', () => {
   const path = 'remote-connectors/x/remote-connector.json'
   assert.match(parseRemoteFile(null, { path }).reason, /^No remote-connectors\/x\/remote-connector\.json in this repository\.$/)
   assert.match(parseRemoteFile('{', { path }).reason, /^remote-connectors\/x\/remote-connector\.json is not valid JSON/)
-  assert.match(parseRemoteFile(JSON.stringify({ url: 'http://x.test' }), { path }).reason, /^remote-connectors\/x\/remote-connector\.json: "url" must be https/)
-  const parsed = parseRemoteFile(JSON.stringify({ url: 'https://x.test', extra: 1 }), { path })
+  assert.match(parseRemoteFile(remoteDoc({ url: 'http://x.test' }), { path }).reason, /^remote-connectors\/x\/remote-connector\.json: "url" must be https/)
+  const parsed = parseRemoteFile(remoteDoc({ extra: 1 }), { path })
   assert.match(parsed.warnings.join('\n'), /^remote-connectors\/x\/remote-connector\.json has a key the server refuses/m)
 })
 
 test('an unknown key in a remote file is a warning', () => {
-  const parsed = parseRemoteFile(JSON.stringify({ url: 'https://x.test/mcp', description: 'x', extra: 1 }))
+  const parsed = parseRemoteFile(remoteDoc({ description: 'x', extra: 1 }))
   assert.equal(parsed.ok, true)
   assert.match(parsed.warnings[0], /a key the server refuses: "extra"/)
+  assert.match(parseRemoteFile(remoteDoc({ description: 'x', a: 1, b: 2 })).warnings[0], /keys the server refuses: "a", "b"/)
 })
 
 test('the index file and the manifest file are named as the server names them', () => {

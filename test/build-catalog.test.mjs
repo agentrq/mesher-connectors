@@ -19,6 +19,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,6 +34,7 @@ import {
   LEGACY_TOPICS,
   MANIFEST_FILE,
   REMOTE_FILE,
+  RELEASE_CHECKS_AT_ONCE,
   REMOTE_TOPIC,
   SCHEMA_VERSION,
   SEARCHED_TOPICS,
@@ -49,11 +51,16 @@ import {
   freshness,
   isUnchanged,
   latestReleaseUrl,
+  listedBundles,
   main,
+  matchingTagsUrl,
+  newestOwnTag,
+  parseSemver,
   popularity,
   rank,
   rawUrl,
   readConnectors,
+  releaseByTagUrl,
   repoWarnings,
   scoreEntry,
   searchRepos,
@@ -62,7 +69,7 @@ import {
   toEntry,
   toRepo,
   toRow,
-  verifyRelease,
+  verifyReleases,
   withAliases,
 } from '../scripts/build-catalog.mjs'
 
@@ -95,6 +102,8 @@ function manifestFor(name = 'gmail', overrides = {}) {
     manifestVersion: 1,
     mcpVersion: '2026-07-28',
     name,
+    group: 'productivity',
+    category: 'email',
     title: name,
     version: '0.1.0',
     description: `Does ${name} things.`,
@@ -115,6 +124,9 @@ function releaseFor(names = ['gmail'], overrides = {}) {
   }
 }
 
+/** A connector's own release: tag `<name>-v<version>`, asset `<name>.wasm`. */
+const ownRelease = (name, version = '0.1.0', overrides = {}) => releaseFor([name], { tag_name: `${name}-v${version}`, ...overrides })
+
 /** An entry as `toEntry` returns one, for the scoring functions. */
 function entry(overrides = {}) {
   return {
@@ -133,19 +145,32 @@ function entry(overrides = {}) {
 }
 
 /**
- * A GitHub whose searches, files and releases are described per URL.
+ * A GitHub whose searches, files, tags and releases are described per URL.
  *
  * `totals` says how many results a query claims, which is the only way to
  * express the case that never shows up in a fixture taken from a live response:
- * a total above the 1000-result cap.
+ * a total above the 1000-result cap. `releases` holds each repository's
+ * latest release, `tags` its tag names and `tagged` the release of a tag.
  */
-function fakeGitHub({ totals = {}, itemsFor = () => [], files = {}, releases = {} } = {}) {
+function fakeGitHub({ totals = {}, itemsFor = () => [], files = {}, releases = {}, tags = {}, tagged = {} } = {}) {
   const calls = []
+  const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key)
   async function fetchJson(url) {
-    if (String(url).includes('/releases/latest')) {
+    const text = String(url)
+    const fullName = text.split('/repos/')[1]?.split('/').slice(0, 2).join('/')
+    if (text.includes('/releases/latest')) {
       calls.push({ url })
-      const fullName = String(url).split('/repos/')[1].split('/releases')[0]
-      return Object.prototype.hasOwnProperty.call(releases, fullName) ? releases[fullName] : null
+      return has(releases, fullName) ? releases[fullName] : null
+    }
+    if (text.includes('/git/matching-refs/tags/')) {
+      calls.push({ url })
+      const prefix = text.split('/git/matching-refs/tags/')[1]
+      return (tags[fullName] ?? []).filter((tag) => tag.startsWith(prefix)).map((tag) => ({ ref: `refs/tags/${tag}` }))
+    }
+    if (text.includes('/releases/tags/')) {
+      calls.push({ url })
+      const tag = decodeURIComponent(text.split('/releases/tags/')[1])
+      return tagged[fullName]?.[tag] ?? null
     }
     const parsed = new URL(url)
     const query = parsed.searchParams.get('q')
@@ -155,13 +180,32 @@ function fakeGitHub({ totals = {}, itemsFor = () => [], files = {}, releases = {
   }
   async function fetchText(url) {
     calls.push({ url })
-    return Object.prototype.hasOwnProperty.call(files, url) ? files[url] : null
+    return has(files, url) ? files[url] : null
   }
   return { fetchJson, fetchText, calls }
 }
 
 const fileAt = (fullName, path, branch = 'main') => `https://raw.githubusercontent.com/${fullName}/${branch}/${path}`
 const repoOf = (overrides) => toRepo(item(overrides))
+
+/**
+ * The files of a repository whose root index files `names` under
+ * productivity/email, each at `<name>/manifest.json`, and `extra` besides
+ * (paths to bodies; an index key in `index` is added to the root's).
+ */
+function repoFiles(fullName = 'acme/gmail', names = ['gmail'], { index = {}, extra = {} } = {}) {
+  return {
+    [fileAt(fullName, INDEX_FILE)]: JSON.stringify({
+      manifestVersion: 1,
+      group: 'productivity',
+      category: 'email',
+      connectors: [...names].sort().map((name) => ({ manifest: `${name}/manifest.json` })),
+      ...index,
+    }),
+    ...Object.fromEntries(names.map((name) => [fileAt(fullName, `${name}/manifest.json`), manifestFor(name)])),
+    ...Object.fromEntries(Object.entries(extra).map(([path, body]) => [fileAt(fullName, path), body])),
+  }
+}
 
 test('a published row carries exactly the fields the server deserialises', () => {
   // The contract with PublicList/Repository in github_catalog.rs. Everything
@@ -390,86 +434,150 @@ test('searchRepos treats a response with no body as no results', async () => {
   assert.deepEqual(repos, [])
 })
 
-test('readConnectors reads the root manifest when there is no index', async () => {
+test('readConnectors needs an index: a repository without one is not listed', async () => {
   const github = fakeGitHub({ files: { [fileAt('acme/gmail', MANIFEST_FILE)]: manifestFor('gmail') } })
+  const read = await readConnectors(repoOf(), github.fetchText)
+  assert.equal(read.ok, false)
+  assert.match(read.reason, /^No mesher-manifest\.json in this repository/)
+})
+
+test('readConnectors follows a root of one category', async () => {
+  const github = fakeGitHub({ files: repoFiles('acme/gmail', ['gmail', 'drive'], { index: { bundles: [{ name: 'google', connectors: ['gmail', 'drive'] }] } }) })
+  const read = await readConnectors(repoOf(), github.fetchText)
+
+  assert.equal(read.ok, true)
+  assert.deepEqual(read.connectors.map((c) => [c.name, c.group, c.category, c.path]), [
+    ['drive', 'productivity', 'email', 'drive/manifest.json'],
+    ['gmail', 'productivity', 'email', 'gmail/manifest.json'],
+  ])
+  assert.deepEqual(read.bundles[0].connectors, ['gmail', 'drive'])
+  assert.deepEqual(read.remotes, [])
+  assert.deepEqual(read.warnings, [])
+})
+
+const remoteFile = (overrides = {}) =>
+  JSON.stringify({
+    url: 'https://mcp.acme.test/mcp',
+    group: 'productivity',
+    category: 'email',
+    name: 'docs',
+    title: 'Docs',
+    description: 'Search the docs.',
+    ...overrides,
+  })
+
+/** A root linking an ai/ai category index of one connector and a productivity/cloud-storage one of one remote. */
+function suiteOfCategories(overrides = {}) {
+  const at = (path) => fileAt('acme/suite', path)
+  return {
+    [at(INDEX_FILE)]: JSON.stringify({
+      manifestVersion: 1,
+      categories: [
+        { group: 'ai', category: 'ai', index: 'connectors/ai/ai/mesher-manifest.json' },
+        { group: 'productivity', category: 'cloud-storage', index: 'remote-connectors/productivity/cloud-storage/mesher-manifest.json' },
+      ],
+    }),
+    [at('connectors/ai/ai/mesher-manifest.json')]: JSON.stringify({
+      manifestVersion: 1,
+      group: 'ai',
+      category: 'ai',
+      connectors: [{ manifest: 'connectors/ai/ai/openai/manifest.json' }],
+    }),
+    [at('connectors/ai/ai/openai/manifest.json')]: manifestFor('openai', { group: 'ai', category: 'ai' }),
+    [at('remote-connectors/productivity/cloud-storage/mesher-manifest.json')]: JSON.stringify({
+      manifestVersion: 1,
+      group: 'productivity',
+      category: 'cloud-storage',
+      remotes: [{ file: 'remote-connectors/productivity/cloud-storage/tmphost/remote-connector.json' }],
+    }),
+    [at('remote-connectors/productivity/cloud-storage/tmphost/remote-connector.json')]: remoteFile({ name: 'tmphost', category: 'cloud-storage' }),
+    ...Object.fromEntries(Object.entries(overrides).map(([path, body]) => [at(path), body])),
+  }
+}
+const suite = () => repoOf({ full_name: 'acme/suite', name: 'suite' })
+
+test('readConnectors follows a root of category indexes', async () => {
+  const read = await readConnectors(suite(), fakeGitHub({ files: suiteOfCategories() }).fetchText)
+
+  assert.equal(read.ok, true)
+  assert.deepEqual(read.connectors.map((c) => [c.name, c.group, c.category]), [['openai', 'ai', 'ai']])
+  assert.deepEqual(read.remotes.map((r) => [r.name, r.group, r.category]), [['tmphost', 'productivity', 'cloud-storage']])
+  assert.deepEqual(read.warnings, [])
+})
+
+test('readConnectors keeps a repository out when a category index is missing or broken', async () => {
+  const reason = async (overrides) => (await readConnectors(suite(), fakeGitHub({ files: suiteOfCategories(overrides) }).fetchText)).reason
+  const ai = 'connectors/ai/ai/mesher-manifest.json'
+
+  const files = suiteOfCategories()
+  delete files[fileAt('acme/suite', ai)]
+  assert.match((await readConnectors(suite(), fakeGitHub({ files }).fetchText)).reason, /the category index connectors\/ai\/ai\/mesher-manifest\.json of ai\/ai does not exist/)
+
+  const misfiled = JSON.stringify({ manifestVersion: 1, group: 'ai', category: 'design', connectors: [{ manifest: 'x.json' }] })
+  assert.match(await reason({ [ai]: misfiled }), /the category index of ai\/ai is filed under ai\/design/)
+
+  const twice = JSON.stringify({
+    manifestVersion: 1,
+    group: 'ai',
+    category: 'ai',
+    connectors: [{ manifest: 'remote-connectors/productivity/cloud-storage/tmphost/remote-connector.json' }],
+  })
+  assert.match(await reason({ [ai]: twice }), /"remote-connectors\/productivity\/cloud-storage\/tmphost\/remote-connector\.json" is listed in two categories/)
+  assert.match(await reason({ [INDEX_FILE]: '{' }), /mesher-manifest\.json is not valid JSON/)
+})
+
+test('readConnectors carries the warnings of the root and of each category index', async () => {
+  const ai = JSON.stringify({ manifestVersion: 1, group: 'ai', category: 'ai', connectors: [{ manifest: 'connectors/ai/ai/openai/manifest.json' }], extra: 1 })
+  const read = await readConnectors(suite(), fakeGitHub({ files: suiteOfCategories({ 'connectors/ai/ai/mesher-manifest.json': ai }) }).fetchText)
+  assert.match(read.warnings.join('\n'), /connectors\/ai\/ai\/mesher-manifest\.json has a key the server does not know: "extra"/)
+})
+
+test('readConnectors leaves out a manifest filed elsewhere than its index, and lists the rest', async () => {
+  const github = fakeGitHub({
+    files: repoFiles('acme/gmail', ['gmail', 'drive'], { extra: { 'drive/manifest.json': manifestFor('drive', { group: 'ai', category: 'ai' }) } }),
+  })
   const read = await readConnectors(repoOf(), github.fetchText)
 
   assert.equal(read.ok, true)
   assert.deepEqual(read.connectors.map((c) => c.name), ['gmail'])
-  assert.equal(read.connectors[0].path, MANIFEST_FILE)
+  assert.deepEqual(read.warnings, ['Left out of the catalog: drive/manifest.json: it is filed under ai/ai, its index under productivity/email.'])
 })
 
-test('readConnectors follows the index when a repository publishes several', async () => {
+test('readConnectors leaves out a missing or broken manifest, and lists the rest', async () => {
+  const files = repoFiles('acme/gmail', ['gmail', 'drive', 'docs'], { extra: { 'docs/manifest.json': manifestFor('docs', { icons: [] }) } })
+  delete files[fileAt('acme/gmail', 'drive/manifest.json')]
+  const read = await readConnectors(repoOf(), fakeGitHub({ files }).fetchText)
+
+  assert.deepEqual(read.connectors.map((c) => c.name), ['gmail'])
+  assert.match(read.warnings[0], /^Left out of the catalog: docs\/manifest\.json: "icons" is required/)
+  assert.equal(read.warnings[1], 'Left out of the catalog: No drive/manifest.json in this repository.')
+})
+
+test('readConnectors leaves out the second of two manifests claiming one name', async () => {
   const github = fakeGitHub({
-    files: {
-      [fileAt('acme/gmail', INDEX_FILE)]: JSON.stringify({
-        manifestVersion: 1,
-        connectors: [{ manifest: 'drive/manifest.json' }, { manifest: 'gmail/manifest.json' }],
-        bundles: [{ name: 'google', connectors: ['gmail', 'drive'] }],
-      }),
-      [fileAt('acme/gmail', 'gmail/manifest.json')]: manifestFor('gmail'),
-      [fileAt('acme/gmail', 'drive/manifest.json')]: manifestFor('drive'),
-    },
+    files: repoFiles('acme/gmail', ['a', 'b'], { extra: { 'a/manifest.json': manifestFor('gmail'), 'b/manifest.json': manifestFor('gmail') } }),
   })
   const read = await readConnectors(repoOf(), github.fetchText)
-
-  assert.deepEqual(read.connectors.map((c) => c.name), ['drive', 'gmail'])
-  assert.deepEqual(read.bundles[0].connectors, ['gmail', 'drive'])
-  assert.deepEqual(read.warnings, [])
+  assert.deepEqual(read.connectors.map((c) => c.path), ['a/manifest.json'])
+  assert.deepEqual(read.warnings, ['Left out of the catalog: b/manifest.json: "gmail" is the name of a connector listed before it.'])
 })
 
-test('readConnectors warns about a bundle naming a connector the repository does not publish', async () => {
+test('readConnectors refuses a repository whose every listed document is left out, with every reason', async () => {
   const github = fakeGitHub({
-    files: {
-      [fileAt('acme/gmail', INDEX_FILE)]: JSON.stringify({
-        manifestVersion: 1,
-        connectors: [{ manifest: 'gmail/manifest.json' }],
-        bundles: [{ name: 'google', connectors: ['gmail', 'drive'] }],
-      }),
-      [fileAt('acme/gmail', 'gmail/manifest.json')]: manifestFor('gmail'),
-    },
+    files: repoFiles('acme/gmail', ['a', 'b'], {
+      index: { remotes: [{ file: 'remote/a.json' }] },
+      extra: { 'a/manifest.json': manifestFor('a', { icons: [] }), 'b/manifest.json': manifestFor('b', { instructions: '' }) },
+    }),
   })
   const read = await readConnectors(repoOf(), github.fetchText)
-  assert.match(read.warnings.join('\n'), /the bundle "google" lists drive/)
+  assert.equal(read.ok, false)
+  assert.match(read.reason, /a\/manifest\.json: "icons" is required.* b\/manifest\.json: "instructions" is required.* No remote\/a\.json/)
 })
-
-test('readConnectors passes on the reason a document is broken', async () => {
-  const badIndex = fakeGitHub({ files: { [fileAt('acme/gmail', INDEX_FILE)]: '{' } })
-  assert.match((await readConnectors(repoOf(), badIndex.fetchText)).reason, /not valid JSON/)
-
-  const noManifest = fakeGitHub({ files: {} })
-  assert.match((await readConnectors(repoOf(), noManifest.fetchText)).reason, new RegExp(`No ${MANIFEST_FILE}`))
-})
-
-test('readConnectors refuses two manifests claiming one name', async () => {
-  const github = fakeGitHub({
-    files: {
-      [fileAt('acme/gmail', INDEX_FILE)]: JSON.stringify({
-        manifestVersion: 1,
-        connectors: [{ manifest: 'a/manifest.json' }, { manifest: 'b/manifest.json' }],
-      }),
-      [fileAt('acme/gmail', 'a/manifest.json')]: manifestFor('gmail'),
-      [fileAt('acme/gmail', 'b/manifest.json')]: manifestFor('gmail'),
-    },
-  })
-  assert.match((await readConnectors(repoOf(), github.fetchText)).reason, /both named "gmail"/)
-})
-
-const remoteFile = (overrides = {}) =>
-  JSON.stringify({ url: 'https://mcp.acme.test/mcp', name: 'docs', title: 'Docs', description: 'Search the docs.', ...overrides })
 
 /** A repository whose index lists one connector and the remote files given. */
 function suiteWithRemotes(remotes, files = {}) {
   return fakeGitHub({
-    files: {
-      [fileAt('acme/gmail', INDEX_FILE)]: JSON.stringify({
-        manifestVersion: 1,
-        connectors: [{ manifest: 'gmail/manifest.json' }],
-        remotes: remotes.map((file) => ({ file })),
-      }),
-      [fileAt('acme/gmail', 'gmail/manifest.json')]: manifestFor('gmail'),
-      ...Object.fromEntries(Object.entries(files).map(([path, body]) => [fileAt('acme/gmail', path), body])),
-    },
+    files: repoFiles('acme/gmail', ['gmail'], { index: { remotes: remotes.map((file) => ({ file })) }, extra: files }),
     releases: { 'acme/gmail': releaseFor(['gmail']) },
   })
 }
@@ -484,142 +592,208 @@ test('readConnectors reads every remote server file the index lists', async () =
   assert.equal(read.ok, true)
   assert.deepEqual(read.connectors.map((c) => c.name), ['gmail'])
   assert.deepEqual(read.remotes, [
-    { url: 'https://mcp.acme.test/mcp', name: 'docs', title: 'Docs', description: 'Search the docs.' },
-    { url: 'https://mcp.other.test/mcp', name: '', title: '', description: '' },
+    { url: 'https://mcp.acme.test/mcp', group: 'productivity', category: 'email', name: 'docs', title: 'Docs', description: 'Search the docs.' },
+    { url: 'https://mcp.other.test/mcp', group: 'productivity', category: 'email', name: '', title: '', description: '' },
   ])
   assert.match(read.warnings.join('\n'), /remote\/b\.json has no "description"/, 'a remote file\'s warnings ride along')
 })
 
-test('readConnectors reads no remote server without an index, or with an index listing none', async () => {
-  const root = fakeGitHub({ files: { [fileAt('acme/gmail', MANIFEST_FILE)]: manifestFor('gmail') } })
-  assert.deepEqual((await readConnectors(repoOf(), root.fetchText)).remotes, [])
+test('readConnectors reads no remote server when the index lists none', async () => {
   assert.deepEqual((await readConnectors(repoOf(), suiteWithRemotes([]).fetchText)).remotes, [])
 })
 
-test('readConnectors fails a repository whose listed remote file is missing or invalid', async () => {
-  const missing = await readConnectors(repoOf(), suiteWithRemotes(['remote/a.json']).fetchText)
-  assert.equal(missing.ok, false)
-  assert.match(missing.reason, /No remote\/a\.json in this repository/)
-
-  const invalid = await readConnectors(repoOf(), suiteWithRemotes(['remote/a.json'], { 'remote/a.json': remoteFile({ url: 'http://x.test' }) }).fetchText)
-  assert.equal(invalid.ok, false)
-  assert.match(invalid.reason, /remote\/a\.json: "url" must be https/)
-
-  const notJson = await readConnectors(repoOf(), suiteWithRemotes(['remote/a.json'], { 'remote/a.json': '{' }).fetchText)
-  assert.match(notJson.reason, /remote\/a\.json is not valid JSON/)
+test('readConnectors leaves out a listed remote file that is missing, invalid or filed elsewhere', async () => {
+  const leftOutOf = async (files) => {
+    const read = await readConnectors(repoOf(), suiteWithRemotes(['remote/a.json'], files).fetchText)
+    assert.equal(read.ok, true)
+    assert.deepEqual(read.remotes, [])
+    return read.warnings.join('\n')
+  }
+  assert.match(await leftOutOf({}), /Left out of the catalog: No remote\/a\.json in this repository/)
+  assert.match(await leftOutOf({ 'remote/a.json': remoteFile({ url: 'http://x.test' }) }), /remote\/a\.json: "url" must be https/)
+  assert.match(await leftOutOf({ 'remote/a.json': '{' }), /remote\/a\.json is not valid JSON/)
+  assert.match(
+    await leftOutOf({ 'remote/a.json': remoteFile({ category: 'cloud-storage' }) }),
+    /remote\/a\.json: it is filed under productivity\/cloud-storage, its index under productivity\/email\./,
+  )
 })
 
-test('readConnectors reports a bad manifest and a bad remote file together', async () => {
-  const github = fakeGitHub({
-    files: {
-      [fileAt('acme/gmail', INDEX_FILE)]: JSON.stringify({
-        manifestVersion: 1,
-        connectors: [{ manifest: 'gmail/manifest.json' }],
-        remotes: [{ file: 'remote/a.json' }],
-      }),
-      [fileAt('acme/gmail', 'gmail/manifest.json')]: manifestFor('gmail', { icons: [] }),
-    },
-  })
-  const read = await readConnectors(repoOf(), github.fetchText)
-  assert.match(read.reason, /"icons" is required.* No remote\/a\.json/)
-})
+test('readConnectors leaves out a remote server named like a connector or server listed before it', async () => {
+  const like = await readConnectors(repoOf(), suiteWithRemotes(['remote/a.json'], { 'remote/a.json': remoteFile({ name: 'gmail' }) }).fetchText)
+  assert.deepEqual(like.remotes, [])
+  assert.match(like.warnings.join('\n'), /remote\/a\.json: the remote server is named "gmail", like a connector or server listed before it/)
 
-test('readConnectors refuses a remote server named like a connector it lists', async () => {
-  const github = suiteWithRemotes(['remote/a.json'], { 'remote/a.json': remoteFile({ name: 'gmail' }) })
-  const read = await readConnectors(repoOf(), github.fetchText)
-  assert.equal(read.ok, false)
-  assert.match(read.reason, /the remote server in "remote\/a\.json" is named "gmail", like a connector it lists/)
-})
-
-test('readConnectors refuses two remote servers claiming one name, but not two unnamed ones', async () => {
   const twice = suiteWithRemotes(['remote/a.json', 'remote/b.json'], {
     'remote/a.json': remoteFile(),
     'remote/b.json': remoteFile({ url: 'https://mcp.other.test/mcp' }),
   })
   const read = await readConnectors(repoOf(), twice.fetchText)
-  assert.equal(read.ok, false)
-  assert.match(read.reason, /two of the remote servers it lists are both named "docs"/)
+  assert.deepEqual(read.remotes.map((r) => r.url), ['https://mcp.acme.test/mcp'])
+  assert.match(read.warnings.join('\n'), /remote\/b\.json: the remote server is named "docs"/)
 
   const unnamed = suiteWithRemotes(['remote/a.json', 'remote/b.json'], {
     'remote/a.json': remoteFile({ name: undefined }),
     'remote/b.json': remoteFile({ name: undefined }),
   })
-  assert.equal((await readConnectors(repoOf(), unnamed.fetchText)).ok, true)
+  assert.equal((await readConnectors(repoOf(), unnamed.fetchText)).remotes.length, 2)
 })
 
 test('readConnectors passes on an index whose remotes are refused', async () => {
+  const github = fakeGitHub({ files: repoFiles('acme/gmail', ['gmail'], { index: { remotes: [{ file: 'gmail/manifest.json' }] } }) })
+  assert.match((await readConnectors(repoOf(), github.fetchText)).reason, /"gmail\/manifest\.json" is listed twice/)
+})
+
+test('listedBundles keeps the connectors a repository publishes, and drops a bundle left with none', () => {
+  const bundles = [
+    { name: 'google', title: 'Google', description: '', connectors: ['gmail', 'drive'] },
+    { name: 'docs', title: 'Docs', description: '', connectors: ['docs'] },
+  ]
+  const listed = listedBundles(bundles, [{ name: 'gmail' }])
+  assert.deepEqual(listed.bundles, [{ name: 'google', title: 'Google', description: '', connectors: ['gmail'] }])
+  assert.deepEqual(listed.warnings, [
+    'mesher-manifest.json: the bundle "google" lists drive, which this repository does not publish.',
+    'mesher-manifest.json: the bundle "docs" lists docs, which this repository does not publish.',
+  ])
+})
+
+test('parseSemver reads a semantic version as the semver crate does', () => {
+  assert.deepEqual(parseSemver('1.2.3'), { major: 1n, minor: 2n, patch: 3n, pre: '', build: '' })
+  assert.deepEqual(parseSemver('0.3.0-beta.1+build.5'), { major: 0n, minor: 3n, patch: 0n, pre: 'beta.1', build: 'build.5' })
+  for (const bad of ['1.2', '01.2.3', 'v1.2.3', '1.2.3-', '1.2.3-01', 'ertex-v1.0.0', '']) {
+    assert.equal(parseSemver(bad), null, bad)
+  }
+})
+
+test('newestOwnTag takes the newest <name>-v<semver> tag that is not a pre-release', () => {
+  const refs = [
+    'gmail-v0.1.0',
+    'gmail-v0.10.0',
+    'gmail-v0.9.0',
+    'gmail-v1.0.0-rc.1',
+    'gmail-vertex-v9.0.0',
+    'gmail-vx',
+    'gmail-v0.10.0+b',
+  ].map((tag) => ({ ref: `refs/tags/${tag}` }))
+  assert.equal(newestOwnTag(refs, 'gmail'), 'gmail-v0.10.0+b', 'equal versions are ordered by their build')
+  assert.equal(newestOwnTag(refs.slice(0, 3), 'gmail'), 'gmail-v0.10.0')
+  assert.equal(newestOwnTag([{ ref: 'refs/tags/gmail-v1.0.0' }, { ref: 'refs/tags/gmail-v0.2.0' }], 'gmail'), 'gmail-v1.0.0')
+  assert.equal(newestOwnTag([{ ref: 'refs/tags/gmail-v2.0.0' }, { ref: 'refs/tags/gmail-v2.1.0' }], 'gmail'), 'gmail-v2.1.0')
+  assert.equal(newestOwnTag([{ ref: 'refs/tags/gmail-v1.0.0-rc.1' }, { ref: 'refs/heads/gmail-v1.0.0' }, {}, null], 'gmail'), null)
+  assert.equal(newestOwnTag(null, 'gmail'), null, 'a repository GitHub no longer has')
+})
+
+test('matchingTagsUrl and releaseByTagUrl ask for a connector\'s own release as mesher does', () => {
+  assert.equal(matchingTagsUrl('acme/suite', 'gmail-v'), 'https://api.github.com/repos/acme/suite/git/matching-refs/tags/gmail-v')
+  assert.equal(releaseByTagUrl('acme/suite', 'gmail-v1.0.0+b'), 'https://api.github.com/repos/acme/suite/releases/tags/gmail-v1.0.0%2Bb')
+})
+
+test('verifyReleases takes a connector from the release of its own newest tag', async () => {
   const github = fakeGitHub({
-    files: {
-      [fileAt('acme/gmail', INDEX_FILE)]: JSON.stringify({
-        manifestVersion: 1,
-        connectors: [{ manifest: 'gmail/manifest.json' }],
-        remotes: [{ file: 'gmail/manifest.json' }],
-      }),
-    },
+    tags: { 'acme/gmail': ['gmail-v0.1.0', 'gmail-v0.2.0', 'gmail-v1.0.0-rc.1'] },
+    tagged: { 'acme/gmail': { 'gmail-v0.2.0': ownRelease('gmail', '0.2.0') } },
+    releases: { 'acme/gmail': releaseFor(['other']) },
   })
-  assert.match((await readConnectors(repoOf(), github.fetchText)).reason, /lists "gmail\/manifest\.json" twice/)
-})
+  const result = await verifyReleases(repoOf(), [{ name: 'gmail' }], github.fetchJson)
 
-test('toEntry lists a wasm repository with its remote servers, and a bad remote excludes it', async () => {
-  const good = await toEntry(repoOf(), suiteWithRemotes(['remote/a.json'], { 'remote/a.json': remoteFile() }))
-  assert.equal(good.ok, true)
-  assert.deepEqual(good.remotes.map((r) => r.name), ['docs'])
-  assert.equal(good.release.tag, 'v0.1.0')
-
-  const bad = await toEntry(repoOf(), suiteWithRemotes(['remote/a.json'], { 'remote/a.json': remoteFile({ name: 'Docs' }) }))
-  assert.equal(bad.ok, false)
-  assert.match(bad.reason, /"Docs" is not a connector name/)
-})
-
-test('verifyRelease confirms the component is there to install', async () => {
-  const github = fakeGitHub({ releases: { 'acme/gmail': releaseFor(['gmail']) } })
-  const result = await verifyRelease(repoOf(), [{ name: 'gmail' }], github.fetchJson, { several: false })
-
-  assert.equal(result.ok, true)
+  assert.deepEqual(result.reasons, [])
   assert.deepEqual(result.warnings, [])
-  assert.equal(result.release.tag, 'v0.1.0')
-  assert.equal(result.release.assets[0].name, 'gmail.wasm')
+  assert.deepEqual(result.connectors[0].release, {
+    tag: 'gmail-v0.2.0',
+    publishedAt: daysAgo(2),
+    asset: { name: 'gmail.wasm', size: 2048, digest: `sha256:${'a'.repeat(64)}` },
+  })
+  assert.equal(github.calls.some((call) => String(call.url).endsWith('/releases/latest')), false, 'the latest release is not asked for')
 })
 
-test('verifyRelease refuses a repository with no release, or no component in it', async () => {
-  const none = fakeGitHub({ releases: {} })
-  assert.match((await verifyRelease(repoOf(), [], none.fetchJson, { several: false })).reason, /No published release/)
+test('verifyReleases leaves out a connector whose own release has no component for it', async () => {
+  const github = fakeGitHub({
+    tags: { 'acme/gmail': ['gmail-v0.2.0'] },
+    tagged: { 'acme/gmail': { 'gmail-v0.2.0': ownRelease('gmail', '0.2.0', { assets: [{ name: 'other.wasm' }] }) } },
+  })
+  const result = await verifyReleases(repoOf(), [{ name: 'gmail' }], github.fetchJson)
+  assert.deepEqual(result.connectors, [])
+  assert.deepEqual(result.reasons, ['Release "gmail-v0.2.0" has no "gmail.wasm" asset.'])
+
+  const untagged = fakeGitHub({
+    tags: { 'acme/gmail': ['gmail-v0.2.0'] },
+    tagged: { 'acme/gmail': { 'gmail-v0.2.0': { assets: [] } } },
+  })
+  assert.deepEqual((await verifyReleases(repoOf(), [{ name: 'gmail' }], untagged.fetchJson)).reasons, ['Release "gmail-v0.2.0" has no "gmail.wasm" asset.'])
+})
+
+test('verifyReleases falls back to the latest release without an own tag, or when the tag has no release', async () => {
+  for (const tags of [{}, { 'acme/gmail': ['gmail-v0.2.0'] }]) {
+    const github = fakeGitHub({ tags, releases: { 'acme/gmail': releaseFor(['gmail']) } })
+    const result = await verifyReleases(repoOf(), [{ name: 'gmail' }], github.fetchJson)
+    assert.equal(result.connectors[0].release.tag, 'v0.1.0')
+  }
+})
+
+test('verifyReleases leaves out a connector with no release at all, or no component in the latest', async () => {
+  const none = await verifyReleases(repoOf(), [{ name: 'gmail' }], fakeGitHub().fetchJson)
+  assert.deepEqual(none.reasons, ['"gmail" has no release: no gmail-v<version> tag and no published release, so there is no component to install.'])
 
   const empty = fakeGitHub({ releases: { 'acme/gmail': releaseFor([], { assets: [{ name: 'notes.txt' }] }) } })
-  assert.match((await verifyRelease(repoOf(), [], empty.fetchJson, { several: false })).reason, /has no .wasm asset/)
+  assert.deepEqual((await verifyReleases(repoOf(), [{ name: 'gmail' }], empty.fetchJson)).reasons, ['Release "v0.1.0" has no .wasm asset for "gmail".'])
+
+  const untagged = fakeGitHub({ releases: { 'acme/gmail': { assets: [] } } })
+  assert.match((await verifyReleases(repoOf(), [{ name: 'gmail' }], untagged.fetchJson)).reasons[0], /Release "\(untagged\)"/)
 })
 
-test('verifyRelease requires an asset named after each connector when there are several', async () => {
+test('verifyReleases asks the latest release once, and needs an asset named after each of several connectors', async () => {
   const github = fakeGitHub({ releases: { 'acme/gmail': releaseFor(['gmail']) } })
-  const result = await verifyRelease(repoOf(), [{ name: 'gmail' }, { name: 'drive' }], github.fetchJson, { several: true })
+  const result = await verifyReleases(repoOf(), [{ name: 'gmail' }, { name: 'drive' }], github.fetchJson)
 
-  assert.equal(result.ok, false)
-  assert.match(result.reason, /missing "drive.wasm"/)
+  assert.deepEqual(result.connectors.map((c) => c.name), ['gmail'])
+  assert.match(result.reasons[0], /^Release "v0\.1\.0" has no "drive\.wasm", and "drive" has no drive-v<version> tag\./)
+  assert.equal(github.calls.filter((call) => String(call.url).endsWith('/releases/latest')).length, 1)
 })
 
-test('verifyRelease takes any component name for a single connector', async () => {
-  const github = fakeGitHub({ releases: { 'acme/gmail': releaseFor([], { assets: [{ name: 'anything.wasm', digest: 'sha256:x' }] }) } })
-  assert.equal((await verifyRelease(repoOf(), [{ name: 'gmail' }], github.fetchJson, { several: false })).ok, true)
+test('verifyReleases takes any component name for a single connector, but not from several components', async () => {
+  const one = fakeGitHub({ releases: { 'acme/gmail': releaseFor([], { assets: [{ name: 'anything.wasm', digest: 'sha256:x' }] }) } })
+  assert.equal((await verifyReleases(repoOf(), [{ name: 'gmail' }], one.fetchJson)).connectors[0].release.asset.name, 'anything.wasm')
+
+  const two = fakeGitHub({ releases: { 'acme/gmail': releaseFor(['a', 'b']) } })
+  assert.equal((await verifyReleases(repoOf(), [{ name: 'gmail' }], two.fetchJson)).connectors.length, 0)
 })
 
-test('verifyRelease warns about an asset an install cannot verify', async () => {
-  const github = fakeGitHub({ releases: { 'acme/gmail': releaseFor([], { assets: [{ name: 'gmail.wasm' }], prerelease: true }) } })
-  const result = await verifyRelease(repoOf(), [{ name: 'gmail' }], github.fetchJson, { several: false })
+test('verifyReleases warns about an asset an install cannot verify, and a pre-release', async () => {
+  const github = fakeGitHub({ releases: { 'acme/gmail': releaseFor([], { assets: [{ name: 'gmail.wasm' }], prerelease: true, published_at: undefined }) } })
+  const result = await verifyReleases(repoOf(), [{ name: 'gmail' }], github.fetchJson)
 
-  assert.equal(result.ok, true)
-  assert.match(result.warnings.join('\n'), /no digest for "gmail.wasm"/)
-  assert.match(result.warnings.join('\n'), /pre-release/)
+  assert.equal(result.connectors.length, 1)
+  assert.deepEqual(result.connectors[0].release, { tag: 'v0.1.0', publishedAt: '', asset: { name: 'gmail.wasm', size: 0, digest: '' } })
+  assert.deepEqual(result.warnings, [
+    'GitHub publishes no digest for "gmail.wasm" of release "v0.1.0", so an install cannot verify it.',
+    'Release "v0.1.0", which "gmail" installs from, is marked as a pre-release.',
+  ])
 })
 
-test('verifyRelease downgrades a failed check to a warning', async () => {
+test('verifyReleases downgrades a failed check to a warning', async () => {
   // A timeout says nothing about the release. Dropping a working connector out
   // of the catalog on a bad network day would be the worse answer.
-  const result = await verifyRelease(repoOf(), [], async () => {
+  const result = await verifyReleases(repoOf(), [{ name: 'gmail' }], async () => {
     throw new Error('fetch failed')
-  }, { several: false })
+  })
 
-  assert.equal(result.ok, true)
-  assert.match(result.warnings[0], /Could not check the latest release: fetch failed/)
+  assert.deepEqual(result.connectors, [{ name: 'gmail', release: null }])
+  assert.deepEqual(result.warnings, ['Could not check the release of "gmail": fetch failed'])
+})
+
+test('verifyReleases checks a few connectors at a time', async () => {
+  let inFlight = 0
+  let peak = 0
+  const fetchJson = async (url) => {
+    inFlight += 1
+    peak = Math.max(peak, inFlight)
+    await new Promise((resolve) => setImmediate(resolve))
+    inFlight -= 1
+    return String(url).endsWith('/releases/latest') ? releaseFor(names) : []
+  }
+  const names = Array.from({ length: 10 }, (_, i) => `c${i}`)
+  const result = await verifyReleases(repoOf(), names.map((name) => ({ name })), fetchJson)
+  assert.equal(result.connectors.length, 10)
+  assert.ok(peak <= RELEASE_CHECKS_AT_ONCE, `expected at most ${RELEASE_CHECKS_AT_ONCE} concurrent checks, saw ${peak}`)
 })
 
 test('repoWarnings says when a repository is archived or says nothing about itself', () => {
@@ -629,20 +803,17 @@ test('repoWarnings says when a repository is archived or says nothing about itse
 })
 
 test('toEntry publishes a wasm connector whose documents and release check out', async () => {
-  const github = fakeGitHub({
-    files: { [fileAt('acme/gmail', MANIFEST_FILE)]: manifestFor('gmail') },
-    releases: { 'acme/gmail': releaseFor(['gmail']) },
-  })
+  const github = fakeGitHub({ files: repoFiles(), releases: { 'acme/gmail': releaseFor(['gmail']) } })
   const result = await toEntry(repoOf(), github)
 
   assert.equal(result.ok, true)
   assert.deepEqual(result.warnings, [])
   assert.equal(result.connectors[0].title, 'gmail')
-  assert.equal(result.release.tag, 'v0.1.0')
+  assert.equal(result.connectors[0].release.tag, 'v0.1.0')
 })
 
 test('toEntry excludes a wasm connector the catalog does not accept the licence of', async () => {
-  const github = fakeGitHub({ files: { [fileAt('acme/gmail', MANIFEST_FILE)]: manifestFor('gmail') } })
+  const github = fakeGitHub({ files: repoFiles() })
   for (const license of [{ spdx_id: 'GPL-3.0' }, { spdx_id: 'AGPL-3.0' }, null]) {
     const result = await toEntry(repoOf({ license }), github)
     assert.equal(result.ok, false)
@@ -651,10 +822,7 @@ test('toEntry excludes a wasm connector the catalog does not accept the licence 
 })
 
 test('toEntry accepts every licence the policy names', async () => {
-  const github = fakeGitHub({
-    files: { [fileAt('acme/gmail', MANIFEST_FILE)]: manifestFor('gmail') },
-    releases: { 'acme/gmail': releaseFor(['gmail']) },
-  })
+  const github = fakeGitHub({ files: repoFiles(), releases: { 'acme/gmail': releaseFor(['gmail']) } })
   for (const id of ['MIT', 'Apache-2.0']) {
     const result = await toEntry(repoOf({ license: { spdx_id: id } }), github)
     assert.equal(result.ok, true, id)
@@ -665,36 +833,66 @@ test('the licence policy does not apply to a remote MCP server', async () => {
   // There is no code to be licensed: the repository is a pointer to somebody's
   // hosted server, and refusing it over its own licence would be refusing to
   // list the service.
-  const github = fakeGitHub({
-    files: { [fileAt('acme/gmail', REMOTE_FILE)]: JSON.stringify({ url: 'https://mcp.acme.test/mcp', name: 'acme', description: 'x' }) },
-  })
+  const github = fakeGitHub({ files: { [fileAt('acme/gmail', REMOTE_FILE)]: remoteFile({ name: 'acme', description: 'x' }) } })
   const result = await toEntry(repoOf({ topics: [REMOTE_TOPIC], license: { spdx_id: 'GPL-3.0' } }), github)
 
   assert.equal(result.ok, true)
   assert.equal(result.remote.url, 'https://mcp.acme.test/mcp')
+  assert.equal(result.remote.category, 'email')
   assert.deepEqual(result.connectors, [])
 })
 
-test('toEntry excludes a remote repository with no remote file', async () => {
-  const github = fakeGitHub({ files: {} })
-  const result = await toEntry(repoOf({ topics: [REMOTE_TOPIC] }), github)
+test('toEntry excludes a remote repository with no remote file, or one filed nowhere', async () => {
+  const none = await toEntry(repoOf({ topics: [REMOTE_TOPIC] }), fakeGitHub({ files: {} }))
+  assert.equal(none.ok, false)
+  assert.match(none.reason, new RegExp(`No ${REMOTE_FILE}`))
 
-  assert.equal(result.ok, false)
-  assert.match(result.reason, new RegExp(`No ${REMOTE_FILE}`))
+  const unfiled = fakeGitHub({ files: { [fileAt('acme/gmail', REMOTE_FILE)]: JSON.stringify({ url: 'https://mcp.acme.test/mcp' }) } })
+  assert.match((await toEntry(repoOf({ topics: [REMOTE_TOPIC] }), unfiled)).reason, /"group" and "category" are required/)
 })
 
 test('toEntry keeps what it managed to read when the release is the problem', async () => {
-  const github = fakeGitHub({ files: { [fileAt('acme/gmail', MANIFEST_FILE)]: manifestFor('gmail') }, releases: {} })
+  const github = fakeGitHub({ files: repoFiles(), releases: {} })
   const result = await toEntry(repoOf(), github)
 
   assert.equal(result.ok, false)
-  assert.match(result.reason, /No published release/)
+  assert.match(result.reason, /"gmail" has no release/)
   assert.equal(result.connectors[0].name, 'gmail', 'so the author can see what was read of theirs')
+})
+
+test('toEntry lists the connectors that have a component, leaves out the rest, and trims its bundles', async () => {
+  const github = fakeGitHub({
+    files: repoFiles('acme/gmail', ['gmail', 'drive'], { index: { bundles: [{ name: 'google', connectors: ['gmail', 'drive'] }, { name: 'files', connectors: ['drive'] }] } }),
+    tags: { 'acme/gmail': ['gmail-v0.1.0'] },
+    tagged: { 'acme/gmail': { 'gmail-v0.1.0': ownRelease('gmail') } },
+  })
+  const result = await toEntry(repoOf(), github)
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.connectors.map((c) => [c.name, c.release.tag]), [['gmail', 'gmail-v0.1.0']])
+  assert.deepEqual(result.bundles.map((b) => [b.name, b.connectors]), [['google', ['gmail']]])
+  const text = result.warnings.join('\n')
+  assert.match(text, /Left out of the catalog: "drive" has no release/)
+  assert.match(text, /the bundle "google" lists drive/)
+  assert.match(text, /the bundle "files" lists drive/)
+})
+
+test('toEntry lists a wasm repository with its remote servers, even when no connector has a release', async () => {
+  const good = await toEntry(repoOf(), suiteWithRemotes(['remote/a.json'], { 'remote/a.json': remoteFile() }))
+  assert.equal(good.ok, true)
+  assert.deepEqual(good.remotes.map((r) => r.name), ['docs'])
+  assert.equal(good.connectors[0].release.tag, 'v0.1.0')
+
+  const github = fakeGitHub({ files: repoFiles('acme/gmail', ['gmail'], { index: { remotes: [{ file: 'remote/a.json' }] }, extra: { 'remote/a.json': remoteFile() } }) })
+  const remotesOnly = await toEntry(repoOf(), github)
+  assert.equal(remotesOnly.ok, true)
+  assert.deepEqual(remotesOnly.connectors, [])
+  assert.match(remotesOnly.warnings.join('\n'), /Left out of the catalog: "gmail" has no release/)
 })
 
 test('toEntry excludes a connector with no icon or no instructions, naming the rule', async () => {
   const noIcons = fakeGitHub({
-    files: { [fileAt('acme/gmail', MANIFEST_FILE)]: manifestFor('gmail', { icons: [] }) },
+    files: repoFiles('acme/gmail', ['gmail'], { extra: { 'gmail/manifest.json': manifestFor('gmail', { icons: [] }) } }),
     releases: { 'acme/gmail': releaseFor(['gmail']) },
   })
   const withoutIcons = await toEntry(repoOf(), noIcons)
@@ -702,7 +900,7 @@ test('toEntry excludes a connector with no icon or no instructions, naming the r
   assert.match(withoutIcons.reason, /"icons" is required/)
 
   const noInstructions = fakeGitHub({
-    files: { [fileAt('acme/gmail', MANIFEST_FILE)]: manifestFor('gmail', { instructions: '' }) },
+    files: repoFiles('acme/gmail', ['gmail'], { extra: { 'gmail/manifest.json': manifestFor('gmail', { instructions: '' }) } }),
     releases: { 'acme/gmail': releaseFor(['gmail']) },
   })
   const withoutInstructions = await toEntry(repoOf(), noInstructions)
@@ -712,17 +910,10 @@ test('toEntry excludes a connector with no icon or no instructions, naming the r
 
 test('toEntry reports every connector that fails the listing bar, not just the first', async () => {
   const github = fakeGitHub({
-    files: {
-      [fileAt('acme/suite', INDEX_FILE)]: JSON.stringify({
-        manifestVersion: 1,
-        connectors: [{ manifest: 'a/manifest.json' }, { manifest: 'b/manifest.json' }],
-      }),
-      [fileAt('acme/suite', 'a/manifest.json')]: manifestFor('gmail', { icons: [] }),
-      [fileAt('acme/suite', 'b/manifest.json')]: manifestFor('drive', { instructions: '' }),
-    },
+    files: repoFiles('acme/suite', ['a', 'b'], { extra: { 'a/manifest.json': manifestFor('gmail', { icons: [] }), 'b/manifest.json': manifestFor('drive', { instructions: '' }) } }),
     releases: { 'acme/suite': releaseFor(['gmail', 'drive']) },
   })
-  const result = await toEntry(repoOf({ full_name: 'acme/suite', name: 'suite' }), github)
+  const result = await toEntry(suite(), github)
 
   assert.equal(result.ok, false)
   assert.match(result.reason, /a\/manifest\.json.*"icons" is required/)
@@ -731,7 +922,7 @@ test('toEntry reports every connector that fails the listing bar, not just the f
 
 test('toEntry gathers warnings from the documents and the repository', async () => {
   const github = fakeGitHub({
-    files: { [fileAt('acme/gmail', MANIFEST_FILE)]: manifestFor('gmail', { extra: 1 }) },
+    files: repoFiles('acme/gmail', ['gmail'], { extra: { 'gmail/manifest.json': manifestFor('gmail', { extra: 1 }) } }),
     releases: { 'acme/gmail': releaseFor([], { assets: [{ name: 'gmail.wasm' }] }) },
   })
   const result = await toEntry(repoOf({ archived: true }), github)
@@ -741,6 +932,20 @@ test('toEntry gathers warnings from the documents and the repository', async () 
   assert.match(text, /a key the server does not know/)
   assert.match(text, /no digest/)
   assert.match(text, /archived/)
+})
+
+test('this repository\'s own index and documents pass the rules the catalog reads it by', async () => {
+  const root = new URL('..', import.meta.url).pathname
+  const fetchText = async (url) => {
+    const path = String(url).split('/main/')[1]
+    return existsSync(join(root, path)) ? readFile(join(root, path), 'utf8') : null
+  }
+  const read = await readConnectors(repoOf({ full_name: 'agentrq/mesher-connectors' }), fetchText)
+  assert.equal(read.ok, true, read.reason)
+  assert.deepEqual(read.warnings, [])
+  assert.ok(read.connectors.length > 0)
+  assert.ok(read.remotes.length > 0)
+  assert.deepEqual(listedBundles(read.bundles, read.connectors).warnings, [])
 })
 
 test('popularity is a log curve, flattening past the ceiling', () => {
@@ -836,10 +1041,7 @@ test('buildCatalog publishes what the server reads, and what it ignores', async 
   const repos = [item(), item({ full_name: 'acme/drive', name: 'drive', stargazers_count: 500 })]
   const github = fakeGitHub({
     itemsFor: (query) => (query.startsWith(`topic:${CATALOG_TOPIC}`) ? repos : []),
-    files: {
-      [fileAt('acme/gmail', MANIFEST_FILE)]: manifestFor('gmail'),
-      [fileAt('acme/drive', MANIFEST_FILE)]: manifestFor('drive'),
-    },
+    files: { ...repoFiles('acme/gmail', ['gmail']), ...repoFiles('acme/drive', ['drive']) },
     releases: { 'acme/gmail': releaseFor(['gmail']), 'acme/drive': releaseFor(['drive']) },
   })
 
@@ -862,8 +1064,11 @@ test('buildCatalog publishes the remote servers a wasm repository lists, on its 
   assert.deepEqual(excluded, [])
   const [row] = catalog.repositories
   assert.deepEqual(row.connectors.map((c) => c.name), ['gmail'])
-  assert.deepEqual(row.remotes, [{ url: 'https://mcp.acme.test/mcp', name: 'docs', title: 'Docs', description: 'Search the docs.' }])
-  assert.equal(row.release.tag, 'v0.1.0')
+  assert.deepEqual(row.remotes, [
+    { url: 'https://mcp.acme.test/mcp', group: 'productivity', category: 'email', name: 'docs', title: 'Docs', description: 'Search the docs.' },
+  ])
+  assert.equal(row.connectors[0].release.tag, 'v0.1.0', 'each connector carries its own release')
+  assert.equal('release' in row, false)
 })
 
 test('the catalog and its companion are catalog.json and catalog-excluded.json', () => {
@@ -889,7 +1094,7 @@ test('buildCatalog lists an excluded repository with the reason, outside the cat
 test('buildCatalog counts the rows carrying a warning', async () => {
   const github = fakeGitHub({
     itemsFor: (query) => (query.startsWith(`topic:${CATALOG_TOPIC}`) ? [item({ archived: true })] : []),
-    files: { [fileAt('acme/gmail', MANIFEST_FILE)]: manifestFor('gmail') },
+    files: repoFiles(),
     releases: { 'acme/gmail': releaseFor(['gmail']) },
   })
   const { catalog: index } = await buildCatalog({ ...github, now: () => NOW })
@@ -912,7 +1117,9 @@ test('buildCatalog works through a long list in bounded batches', async () => {
       peak = Math.max(peak, inFlight)
       await new Promise((resolve) => setImmediate(resolve))
       inFlight -= 1
-      return url.endsWith(MANIFEST_FILE) ? manifestFor(url.split('/')[4]) : null
+      const name = url.split('/')[4]
+      if (url.endsWith(INDEX_FILE)) return JSON.stringify({ manifestVersion: 1, group: 'productivity', category: 'email', connectors: [{ manifest: MANIFEST_FILE }] })
+      return url.endsWith(MANIFEST_FILE) ? manifestFor(name) : null
     },
     now: () => NOW,
     concurrency: 4,

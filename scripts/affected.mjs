@@ -12,14 +12,15 @@
  *
  * --base takes the files `git diff --name-only <ref>...HEAD` lists:
  *
- * - a file under connectors/<category>/<name>/ → that connector's package;
+ * - a file under connectors/<group>/<category>/<name>/ → that connector's package;
  * - a file under crates/ or .cargo/, or a workspace file (Cargo.toml,
  *   Cargo.lock, rust-toolchain.toml, clippy.toml, deny.toml, rustfmt.toml)
  *   or a file that decides what CI checks (scripts/ci.sh,
  *   scripts/check-coverage.mjs, this script, .github/workflows/ci.yml) →
  *   the whole workspace;
- * - anything else (docs, test/, the release workflow) → no package: the
- *   repository tests (scripts/ci.sh node) run on every change anyway.
+ * - anything else (docs, test/, an index, the release workflow) → no
+ *   package: the repository tests (scripts/ci.sh node) run on every change
+ *   anyway.
  *
  * --all takes the whole workspace, for main, the nightly run and a dispatch.
  *
@@ -65,8 +66,8 @@ export const MAX_JOBS = 256
 /** A package name cargo accepts, and nothing a shell could read as more. */
 const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
 
-/** A connector's directory, from any path inside it. */
-const CONNECTOR_RE = /^connectors\/([^/]+)\/([^/]+)\//
+/** A connector's directory, connectors/<group>/<category>/<name>, from any path inside it. */
+const CONNECTOR_RE = /^(connectors\/[^/]+\/[^/]+\/[^/]+)\//
 
 const subdirs = (root, path) =>
   existsSync(join(root, path))
@@ -78,7 +79,7 @@ const subdirs = (root, path) =>
 
 /**
  * The workspace's packages, in path order: crates/<crate> in group `crates`,
- * then connectors/<category>/<name> in group <category>.
+ * then connectors/<group>/<category>/<name> in group `<group>/<category>`.
  *
  * @returns {Array<{ name: string, dir: string, group: string }>}
  */
@@ -92,8 +93,11 @@ export function workspacePackages(root) {
     packages.push({ name, dir, group })
   }
   for (const crate of subdirs(root, 'crates')) add(`crates/${crate}`, 'crates')
-  for (const category of subdirs(root, 'connectors')) {
-    for (const name of subdirs(root, `connectors/${category}`)) add(`connectors/${category}/${name}`, category)
+  for (const group of subdirs(root, 'connectors')) {
+    for (const category of subdirs(root, `connectors/${group}`)) {
+      const dir = `connectors/${group}/${category}`
+      for (const name of subdirs(root, dir)) add(`${dir}/${name}`, `${group}/${category}`)
+    }
   }
   return packages
 }
@@ -114,8 +118,8 @@ export function affected(files, packages) {
     if (WORKSPACE_FILES.has(file) || WORKSPACE_DIRS.some((dir) => file.startsWith(dir))) {
       return { workspace: true, packages }
     }
-    const match = CONNECTOR_RE.exec(file)
-    if (match && byDir.has(`connectors/${match[1]}/${match[2]}`)) hit.add(`connectors/${match[1]}/${match[2]}`)
+    const dir = CONNECTOR_RE.exec(file)?.[1]
+    if (byDir.has(dir)) hit.add(dir)
   }
   return { workspace: false, packages: packages.filter((pkg) => hit.has(pkg.dir)) }
 }
@@ -136,8 +140,9 @@ function split(list, n) {
  * - no package: no group;
  * - up to perJob packages: one group, `workspace` (`--workspace`) or
  *   `affected` (`-p …`);
- * - more: one group per category (`crates` for crates/), a category of more
- *   than perJob packages in near-equal chunks `<category>-<i>`. Should that
+ * - more: one group per category (`<group>/<category>`; `crates` for
+ *   crates/), a category of more than perJob packages in near-equal chunks
+ *   `<group>/<category>-<i>`. Should that
  *   make more than maxJobs groups, the packages are cut, in path order, into
  *   maxJobs groups `part-<i>` instead.
  */

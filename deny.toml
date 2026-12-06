@@ -1,5 +1,5 @@
 # cargo deny check licenses, for the whole workspace: crates/kit and every
-# connector under connectors/<category>/. Run locally with scripts/ci.sh licenses;
+# connector under connectors/<group>/<category>/. Run locally with scripts/ci.sh licenses;
 # .github/workflows/license-review.yml runs the same check.
 
 [graph]

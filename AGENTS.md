@@ -70,19 +70,37 @@ and durable: add an entry only when a future session needs to know it.
   `validate`), or test every instantiation.
 
 ## Repository
-- Every connector lives in a category folder: `connectors/<category>/<name>/`
-  (categories are lowercase letters, digits and `-`, such as `ai`). Put a new
-  connector in the category of its kind; add a category only when none fits,
-  and list it in the README. Nothing lives directly under `connectors/`.
-- A remote MCP server lives in `remote-connectors/<category>/<name>/` as a
-  single `remote-connector.json` (`url` https, `name` = the folder, `title`,
-  `description`; no other key), listed in `mesher-manifest.json`'s `remotes`
-  in path order. Its name must not be a connector's. Probe the URL first
-  (it should answer MCP, or 401 with OAuth metadata).
-- `mesher-manifest.json` lists every `connectors/*/*/manifest.json` in path
-  order. A connector's directory, crate name and manifest `name` are the
-  same, and the crate version equals the manifest version.
-  `test/repository.test.mjs` checks these rules and the copyright notice.
+- Every connector is filed under one group and one of its categories, from
+  the SDK's fixed table (`mesher_manifest::taxonomy::GROUPS`, also
+  `GROUPS` in `scripts/catalog-rules.mjs`): its manifest has `"group"` and
+  `"category"` right after `"name"`, and it lives in
+  `connectors/<group>/<category>/<name>/`. Pick the category of its kind;
+  the table is fixed, so never invent one. Nothing else lives under
+  `connectors/` but each category's `mesher-manifest.json`.
+- A remote MCP server lives in `remote-connectors/<group>/<category>/<name>/`
+  as a single `remote-connector.json` (`url` https, `group`, `category`,
+  `name` = the folder, `title`, `description`; no other key). Its name must
+  not be a connector's. Probe the URL first (it should answer MCP, or 401
+  with OAuth metadata).
+- The root `mesher-manifest.json` lists nothing itself: it links one category
+  index per category under `categories` (`{ group, category, index }`, in
+  index path order) and declares the `bundles`. A category's index is
+  `connectors/<group>/<category>/mesher-manifest.json`, or
+  `remote-connectors/<group>/<category>/mesher-manifest.json` when the
+  category has no connector; it names its group and category and lists
+  every connector (`connectors`) and remote server (`remotes`) filed there,
+  in code-point path order (`google-vertex-key/` before `google-vertex/`).
+  Add a new category's index and link together.
+- A connector's directory, crate name and manifest `name` are the same, and
+  the crate version equals the manifest version. `test/repository.test.mjs`
+  checks these rules, the indexes against the folders, and the copyright
+  notice.
+- Each connector is released on its own: tag `<name>-v<version>`, asset
+  `<name>.wasm` (`.github/workflows/release.yml`, `scripts/release-plan.mjs`).
+  A push to main releases the connectors it changed whose tag does not exist
+  yet, so bump the version (manifest and Cargo.toml) to release a change.
+  A shared crate's change releases nothing until the connectors' versions
+  are bumped.
 - Every source file starts with the notice: `Copyright 2026 Contextual, Inc.
   https://mesher.sh`, `This notice may not be modified or removed.` and
   `SPDX-License-Identifier: Apache-2.0`.
@@ -99,13 +117,15 @@ and durable: add an entry only when a future session needs to know it.
   `scripts/build-catalog.mjs` (the daily Update catalog workflow, or
   `npm run build:catalog`). Never edit them by hand. The rules in
   `scripts/catalog-rules.mjs` and the builder mirror mesher's
-  `crates/domain/src/catalog/` (index.rs, manifest.rs, remote_file.rs) and
-  the row shape `PublicList` reads. When those change, change these with them.
+  `crates/domain/src/catalog/` (index.rs, remote_file.rs), the SDK's
+  manifest rules (`classification`), the per-connector release lookup in
+  `crates/infrastructure/src/github_catalog.rs` (`own_release`) and the row
+  shape `PublicList` reads. When those change, change these with them.
 - Connectors build against the real `mesher-sdk` from agentrq/mesher-sdks,
   pinned by Cargo.lock. Never vendor or stub the SDK.
 - Try a build in the real host before opening a PR:
-  `cargo build --release --target wasm32-wasip2 --workspace`, then
-  `scripts/release-assets.sh`, then `MESHER_DATA_DIR=<tmp> mesher install
+  `cargo build --release --target wasm32-wasip2 -p <name>`, then
+  `scripts/release-assets.sh <name>`, then `MESHER_DATA_DIR=<tmp> mesher install
   dist/<name>.wasm`, `mesher <name> tools <tool> help` and a call with a
   dummy key (`echo x | mesher <name> tools auth login`). Delete the data dir
   afterwards.

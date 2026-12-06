@@ -4,32 +4,38 @@
 
 name: Release
 
-# Builds every connector mesher-manifest.json lists and publishes them as one
-# release, each as <manifest name>.wasm: the catalog installs that asset from
-# the latest release, and lists the repository only when the release carries
-# one for every listed connector.
+# Releases each connector on its own: a GitHub release tagged
+# <name>-v<version> (the version in its manifest.json) whose one asset is
+# <name>.wasm. mesher's catalog installs a connector from the release of its
+# newest such tag that is not a pre-release, so one connector releases without
+# the others.
+#
+# Which connectors: scripts/release-plan.mjs. On a push to main, the ones the
+# push changed, as scripts/affected.mjs sees it (a connector's own files; a
+# shared crate or a workspace file makes every connector a candidate). A
+# connector whose tag already exists is skipped, without an error: bump its
+# version to release it. The repository's "latest" release is left alone.
 on:
-  # A change to the code on main releases every connector, under a tag made
-  # from the date and the commit. A tag pushed by hand releases too:
-  # git tag v0.2.0 && git push origin v0.2.0
   push:
     branches: [main]
-    tags: ["v*"]
     paths:
       - "connectors/**"
       - "crates/**"
       - "Cargo.toml"
       - "Cargo.lock"
-      - "mesher-manifest.json"
+      - "scripts/affected.mjs"
+      - "scripts/catalog-rules.mjs"
+      - "scripts/release-plan.mjs"
       - "scripts/release-assets.sh"
       - ".github/workflows/release.yml"
-  # Or release from the Actions tab; the tag is created at the selected
-  # commit. Auto-merge dispatches it without a tag (automerge.yml), which tags
-  # it the way a push to main does.
+  # Or release from the Actions tab: one connector by name, or `all` (each
+  # still only when its tag does not exist yet). Auto-merge dispatches it
+  # without an input (automerge.yml), which releases what the merged commit
+  # changed, as a push to main does.
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Tag to release, e.g. v0.2.0 (empty: v<date>-<commit>)"
+      connector:
+        description: "A connector to release, by name, or all (empty: those the head commit changed)"
         required: false
 
 permissions:
@@ -43,9 +49,54 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # The connectors to release: `releases` ([{ name, version, tag }]) and their
+  # cargo `packages`.
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      any: ${{ steps.plan.outputs.any }}
+      packages: ${{ steps.plan.outputs.packages }}
+      releases: ${{ steps.plan.outputs.releases }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The commit before the push to diff against, and the tags; trees
+          # without file contents.
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+          # From the environment, never interpolated into the script: the
+          # dispatch input is free text. release-plan.mjs takes only a name
+          # the index lists.
+          INPUT_CONNECTOR: ${{ inputs.connector }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_EVENT_NAME:${INPUT_CONNECTOR:-}" in
+            push:*)
+              base="$BEFORE"
+              # A push that created the branch, or rewrote it, has no usable
+              # commit before it.
+              git cat-file -e "$base^{commit}" 2>/dev/null || base="HEAD^"
+              set -- --base "$base"
+              ;;
+            *:) set -- --base "HEAD^" ;;
+            *:all) set -- --all ;;
+            *) set -- --connector "$INPUT_CONNECTOR" ;;
+          esac
+          node scripts/release-plan.mjs "$@" --github
+
   build:
+    needs: plan
+    if: needs.plan.outputs.any == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      CI_PACKAGES: ${{ needs.plan.outputs.packages }}
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install
@@ -55,9 +106,13 @@ jobs:
       - name: Test on the host
         run: scripts/ci.sh test node
       - name: Build the components
+        env:
+          RELEASES: ${{ needs.plan.outputs.releases }}
         run: |
+          set -euo pipefail
           scripts/ci.sh build
-          scripts/release-assets.sh
+          mapfile -t names < <(jq -r '.[].name' <<< "$RELEASES")
+          scripts/release-assets.sh "${names[@]}"
       - uses: actions/upload-artifact@v7
         with:
           name: components
@@ -65,7 +120,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build
+    needs: [plan, build]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -74,28 +129,39 @@ jobs:
         with:
           name: components
           path: dist
-      - name: Publish the release
+      - name: Publish each connector's release
         env:
           GH_TOKEN: ${{ github.token }}
-          # From the environment, never interpolated into the script: the
-          # dispatch input is free text.
-          INPUT_TAG: ${{ inputs.tag }}
+          RELEASES: ${{ needs.plan.outputs.releases }}
         run: |
-          case "$GITHUB_EVENT_NAME:$GITHUB_REF_TYPE" in
-            push:tag) tag="$GITHUB_REF_NAME" ;;
-            push:branch) tag="v$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}" ;;
-            *) tag="${INPUT_TAG:-v$(date -u +%Y.%m.%d)-${GITHUB_SHA::7}}" ;;
-          esac
-          # Drafted first and published once every asset is up: the catalog
-          # reads only the latest release, and one caught half-uploaded would
-          # hide the repository until the next.
-          gh release create "$tag" dist/*.wasm \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --title "$tag" \
-            --generate-notes \
-            --draft
-          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          set -euo pipefail
+          jq -c '.[]' <<< "$RELEASES" | while read -r release; do
+            name=$(jq -r .name <<< "$release")
+            version=$(jq -r .version <<< "$release")
+            tag=$(jq -r .tag <<< "$release")
+            # Released since the plan was made: nothing to do.
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent 2>/dev/null; then
+              echo "::notice::$tag exists already; $name was not released again."
+              continue
+            fi
+            # A draft a failed run left holds the tag's name, not the tag:
+            # start that release over.
+            if [ "$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)" = true ]; then
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
+            fi
+            # Drafted first and published once the asset is up, so an install
+            # never finds the tag without its component. Never the
+            # repository's latest release: each connector has its own.
+            gh release create "$tag" "dist/$name.wasm" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "$name $version" \
+              --notes "$name $version, built from $GITHUB_SHA." \
+              --draft \
+              --latest=false
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
+            echo "released $tag"
+          done
       - name: Check the catalog topic
         env:
           GH_TOKEN: ${{ github.token }}
