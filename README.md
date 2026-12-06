@@ -17,7 +17,8 @@ which adds it to each request after the request leaves the component.
 | [`typesafe-jev`](connectors/ai/ai/typesafe-jev) | `Authorization: Bearer` | `check` (yes/no probability), `classify` (pick one option), `score` (grade on a rubric), `ask` (several typed questions in one call), `listModels` |
 
 The `aimodels` bundle in [mesher-manifest.json](mesher-manifest.json)
-installs all four at once.
+installs the four API-key connectors at once (all but `google-vertex`, which
+signs in with Google).
 
 ### Remote MCP servers (`remote-connectors/productivity/cloud-storage/`)
 
@@ -83,39 +84,42 @@ use it.
 ## Layout
 
 ```
-mesher-manifest.json the repository index: links one category index per
-                     category, and declares the bundles
-connectors/<group>/<category>/<name>/
-                     one connector: Cargo.toml, manifest.json, icon.svg,
-                     skills/, src/. The group and category are its
-                     manifest's, from mesher's fixed table, such as ai/ai/
-connectors/<group>/<category>/mesher-manifest.json
-                     the category index: every connector (and remote
-                     server) filed there, in path order
-remote-connectors/<group>/<category>/<name>/remote-connector.json
-                     one remote MCP server: its url, group, category, name,
-                     title and description, as mesher's catalog reads it.
-                     A category with no connector keeps its index here
-crates/kit/          what every connector shares: the transport and settings
-                     traits (with fakes for tests), error-body reading,
-                     query building
-crates/vertex/       what the Vertex AI connectors share: the conversation
-                     and files, generateContent and countTokens, Gemini
-                     answer reading and Gemini images
-scripts/             ci.sh (every CI job), check-coverage.mjs (the 100% gate),
-                     affected.mjs (the packages a change touches),
-                     release-plan.mjs (the connectors a release run
-                     releases), release-assets.sh, build-catalog.mjs (builds
-                     catalog.json) and catalog-rules.mjs (the listing rules
-                     it checks each repository's documents against)
-test/                repository rules: folders vs groups and categories,
-                     the indexes vs connectors/ and remote-connectors/,
-                     manifests vs Cargo.toml, no connector depending on
-                     another, copyright notices; the scripts' tests
-catalog.json         the public connector catalog (generated daily, see Catalog)
-catalog-excluded.json
-                     the repositories it found and left out, with the reasons
+mesher-manifest.json                  the repository index: links the category indexes, declares the bundles
+connectors/
+  ai/ai/                              group ai, category ai
+    mesher-manifest.json              the category index
+    anthropic/                        one connector: Cargo.toml, manifest.json, icon.svg, skills/, src/
+    google-vertex/
+    google-vertex-key/
+    openai/
+    typesafe-jev/
+remote-connectors/
+  productivity/cloud-storage/         group productivity, category cloud-storage
+    mesher-manifest.json              the category index
+    permahost/remote-connector.json   one remote MCP server
+    tmphost/remote-connector.json
+crates/kit/                           what every connector shares: transport and settings traits (with fakes), error bodies, queries
+crates/vertex/                        what the Vertex AI connectors share
+scripts/                              ci.sh (every CI job), check-coverage.mjs, affected.mjs, release-plan.mjs,
+                                      release-assets.sh, build-catalog.mjs, catalog-rules.mjs
+test/                                 the repository rules below, and the scripts' tests
+catalog.json                          the public connector catalog (generated, see Catalog)
+catalog-excluded.json                 the repositories the catalog left out, and why
 ```
+
+The rules, which `test/repository.test.mjs` checks:
+
+- A connector lives in `connectors/<group>/<category>/<name>/` and a remote
+  MCP server in `remote-connectors/<group>/<category>/<name>/`. The group
+  and category are the ones in its manifest (or `remote-connector.json`),
+  from mesher's fixed table, and `<name>` is its name.
+- Each category has one index, `mesher-manifest.json`, that lists everything
+  filed there, connectors and remote servers alike, in path order. It lives in
+  the category's `connectors/` folder, or in its `remote-connectors/` folder
+  when the category has only remote servers (as `productivity/cloud-storage`
+  does today).
+- The root `mesher-manifest.json` lists nothing itself: it links each
+  category index and declares the bundles.
 
 ## Develop
 
