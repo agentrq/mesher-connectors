@@ -1,0 +1,72 @@
+# Copyright 2026 Contextual, Inc. https://mesher.sh
+# This notice may not be modified or removed.
+# SPDX-License-Identifier: Apache-2.0
+
+name: CI
+
+# Every job runs locally with the same command: scripts/ci.sh <job>.
+# rustup reads rust-toolchain.toml: the toolchain, clippy, rustfmt,
+# llvm-tools and the wasm32-wasip2 target. The connectors build against the
+# real mesher-sdk (agentrq/mesher-sdks, pinned by Cargo.lock).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Auto-merge dispatches it after a merge (automerge.yml).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  fmt:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - run: scripts/ci.sh fmt
+
+  # clippy on the host and wasm32-wasip2, the host tests, and the component
+  # builds (which check every manifest.json and skill).
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: scripts/ci.sh clippy test build
+
+  # 100% lines, functions and regions for the kit and every connector. A
+  # region that cannot be covered carries a `// coverage: exclude — <reason>`
+  # note; the gate rejects notes without a reason and notes gone stale.
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-llvm-cov
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: scripts/ci.sh coverage
+
+  # mesher-manifest.json against connectors/, and the coverage gate's tests.
+  node:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: scripts/ci.sh node
