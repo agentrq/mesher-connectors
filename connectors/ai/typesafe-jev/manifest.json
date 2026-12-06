@@ -7,7 +7,7 @@
   "version": "0.2.0",
   "description": "TypeSafe's Jev decision model through your API key: typed answers about text, JSON or pictures, as yes/no probabilities, a pick among options, a score on a rubric, or a box around something in a picture.",
   "websiteUrl": "https://typesafe.ai",
-  "instructions": "Jev answers typed questions about a state (text, JSON or pictures) with numbers, not prose. check gives the probability that a yes/no question is true; classify picks one of your options with each option's probability; score grades on your rubric of up to 10 levels; locate finds where something is in a picture, as a box; ask sends several questions of any of these types about one state in a single call. Pictures go in images as base64 PNG or JPEG under a reference you write wherever the picture belongs (the API takes no image links). Decide with the numbers (for example, act when probability > 0.8). Jev is weak at counting; use another model for arithmetic. Every tool returns structured JSON matching its outputSchema, so a workflow can branch on it. Worked examples, request and response for every tool, are in the skill skill://typesafe-jev/jev-questions/SKILL.md (MCP skills/get or resources/read; CLI: mesher skills export typesafe-jev); read it before the first call.",
+  "instructions": "Jev answers typed questions about a state (text, JSON or pictures) with numbers, not prose. check gives the probability that a yes/no question is true; classify picks one of your options with each option's probability; score grades on your rubric of up to 10 levels; locate finds where something is in a picture, as a box; ask sends several questions of any of these types about one state in a single call. A picture goes in image as base64 PNG or JPEG, and you write {{image}} wherever it belongs (CLI: -f image=photo.jpg); more pictures go in images under references you choose. The API takes no image links. Decide with the numbers (for example, act when probability > 0.8). Jev is weak at counting; use another model for arithmetic. Every tool returns structured JSON matching its outputSchema, so a workflow can branch on it. Worked examples, request and response for every tool, are in the skill skill://typesafe-jev/jev-questions/SKILL.md (MCP skills/get or resources/read; CLI: mesher skills export typesafe-jev); read it before the first call.",
   "icons": [
     {
       "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMGY3NjZlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHRpdGxlPlR5cGVTYWZlIEpldjwvdGl0bGU+PHBhdGggZD0iTTEyIDN2NiIvPjxwYXRoIGQ9Ik0xMiA5IDYgMTUiLz48cGF0aCBkPSJtMTIgOSA2IDYiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjMiIHI9IjEuNSIgZmlsbD0iIzBmNzY2ZSIvPjxyZWN0IHg9IjMiIHk9IjE1IiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS41Ii8+PHJlY3QgeD0iMTUiIHk9IjE1IiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS41Ii8+PHBhdGggZD0ibTE2LjUgMTggMS4yIDEuMiAyLTIuNCIvPjwvc3ZnPg==",
@@ -64,6 +64,15 @@
             "minLength": 1,
             "description": "What counts as no; give with whenTrue"
           },
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "contentEncoding": "base64",
+            "description": "One picture, base64 PNG or JPEG (or a data: URL), under the reference {{image}}: write {{image}} where it belongs",
+            "examples": [
+              "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
+            ]
+          },
           "images": {
             "type": "object",
             "description": "Pictures by reference: base64 PNG or JPEG (or a data: URL), 280 to 1568 px a side, up to 16 MiB; write each reference where its picture belongs",
@@ -114,11 +123,9 @@
             "question": "Is this message about billing?"
           },
           {
-            "state": "7c1e2a90-door",
+            "state": "{{image}}",
             "question": "Is there a person at the door?",
-            "images": {
-              "7c1e2a90-door": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
-            }
+            "image": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
           }
         ]
       },
@@ -228,6 +235,15 @@
             "description": "What to judge, as a question",
             "examples": [
               "What is the tone of this message?"
+            ]
+          },
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "contentEncoding": "base64",
+            "description": "One picture, base64 PNG or JPEG (or a data: URL), under the reference {{image}}: write {{image}} where it belongs",
+            "examples": [
+              "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
             ]
           },
           "images": {
@@ -390,6 +406,15 @@
               "How urgent is this?"
             ]
           },
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "contentEncoding": "base64",
+            "description": "One picture, base64 PNG or JPEG (or a data: URL), under the reference {{image}}: write {{image}} where it belongs",
+            "examples": [
+              "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
+            ]
+          },
           "images": {
             "type": "object",
             "description": "Pictures by reference: base64 PNG or JPEG (or a data: URL), 280 to 1568 px a side, up to 16 MiB; write each reference where its picture belongs",
@@ -523,6 +548,7 @@
           "image": {
             "type": "string",
             "minLength": 1,
+            "contentEncoding": "base64",
             "description": "The picture to search: base64 PNG or JPEG (or a data: URL), 280 to 1568 px a side, up to 16 MiB",
             "examples": [
               "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
@@ -715,6 +741,15 @@
               }
             }
           },
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "contentEncoding": "base64",
+            "description": "One picture, base64 PNG or JPEG (or a data: URL), under the reference {{image}}: write {{image}} where it belongs",
+            "examples": [
+              "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
+            ]
+          },
           "images": {
             "type": "object",
             "description": "Pictures by reference: base64 PNG or JPEG (or a data: URL), 280 to 1568 px a side, up to 16 MiB; write each reference where its picture belongs",
@@ -780,11 +815,9 @@
           },
           {
             "state": {
-              "photo": "7c1e2a90-kitchen"
+              "photo": "{{image}}"
             },
-            "images": {
-              "7c1e2a90-kitchen": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"
-            },
+            "image": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…",
             "questions": {
               "mug_visible": {
                 "type": "noul",

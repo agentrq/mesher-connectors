@@ -248,6 +248,25 @@ fn one<T: DeserializeOwned + Serialize>(
     })
 }
 
+/// The reference of the one picture given as `image`.
+pub const IMAGE: &str = "{{image}}";
+
+/// `images` with the picture given as `image` under [`IMAGE`].
+fn pictures(
+    mut images: IndexMap<String, String>,
+    image: Option<String>,
+) -> Result<IndexMap<String, String>, Failure> {
+    if let Some(image) = image {
+        if images.contains_key(IMAGE) {
+            return Err(invalid(format!(
+                "images.{IMAGE}: {IMAGE} is image's reference; give the picture once"
+            )));
+        }
+        images.insert(IMAGE.to_owned(), image);
+    }
+    Ok(images)
+}
+
 /// The fields every question tool takes besides its question.
 #[derive(Debug)]
 struct Common {
@@ -280,6 +299,7 @@ pub struct Check {
     when_true: Option<Value>,
     when_false: Option<Value>,
     model: Option<String>,
+    image: Option<String>,
     #[serde(default)]
     images: IndexMap<String, String>,
     #[serde(default)]
@@ -314,7 +334,7 @@ pub fn check(
     let common = Common {
         state: input.state,
         model: input.model,
-        images: input.images,
+        images: pictures(input.images, input.image)?,
         long_context: input.long_context,
     };
     one::<Probability>(api, transport, &common, question)
@@ -330,6 +350,7 @@ pub struct Classify {
     options: Options,
     instructions: Option<Value>,
     model: Option<String>,
+    image: Option<String>,
     #[serde(default)]
     images: IndexMap<String, String>,
     #[serde(default)]
@@ -378,7 +399,7 @@ pub fn classify(
     let common = Common {
         state: input.state,
         model: input.model,
-        images: input.images,
+        images: pictures(input.images, input.image)?,
         long_context: input.long_context,
     };
     one::<Pick>(api, transport, &common, question)
@@ -394,6 +415,7 @@ pub struct Score {
     levels: Vec<Value>,
     instructions: Option<Value>,
     model: Option<String>,
+    image: Option<String>,
     #[serde(default)]
     images: IndexMap<String, String>,
     #[serde(default)]
@@ -422,7 +444,7 @@ pub fn score(
     let common = Common {
         state: input.state,
         model: input.model,
-        images: input.images,
+        images: pictures(input.images, input.image)?,
         long_context: input.long_context,
     };
     one::<Grade>(api, transport, &common, question)
@@ -531,6 +553,7 @@ pub struct Ask {
     state: Value,
     questions: IndexMap<String, Question>,
     model: Option<String>,
+    image: Option<String>,
     #[serde(default)]
     images: IndexMap<String, String>,
     #[serde(default)]
@@ -538,11 +561,8 @@ pub struct Ask {
 }
 
 /// Every question's answer, under the question's name.
-pub fn ask(
-    api: &Api,
-    transport: &mut impl Transport,
-    input: &Ask,
-) -> Result<ToolResponse, Failure> {
+pub fn ask(api: &Api, transport: &mut impl Transport, input: Ask) -> Result<ToolResponse, Failure> {
+    let images = pictures(input.images, input.image)?;
     let answered = system_one(
         api,
         transport,
@@ -550,7 +570,7 @@ pub fn ask(
             state: &input.state,
             questions: &input.questions,
             model: input.model.as_deref(),
-            images: &input.images,
+            images: &images,
             long_context: input.long_context,
         },
     )?;

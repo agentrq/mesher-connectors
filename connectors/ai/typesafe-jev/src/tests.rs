@@ -753,3 +753,89 @@ fn an_unreadable_answer_is_an_upstream_failure() {
         );
     }
 }
+
+#[test]
+fn one_picture_goes_under_the_image_reference_alongside_images() {
+    let api_answer = answered(&json!({ "type": "noul", "noul": 0.8 }));
+    let mut transport = FakeTransport::answering([(200, api_answer.as_str())]);
+    call(
+        "check",
+        &json!({
+            "state": { "dog": "{{image}}" },
+            "question": "Is the dog in `dog` the one in d1-poster?",
+            "image": PNG,
+            "images": { "d1-poster": PNG }
+        }),
+        &mut transport,
+    )
+    .unwrap();
+    assert_eq!(
+        transport.body(0)["assets"],
+        json!({ "d1-poster": png_asset(), "{{image}}": png_asset() })
+    );
+    assert_eq!(
+        transport.header(0, "TypeSafe-Danger-Zone-Images"),
+        Some("true")
+    );
+}
+
+#[test]
+fn every_question_tool_takes_image_and_refuses_it_twice_or_unused() {
+    let bodies = [
+        ("check", json!({ "state": "{{image}}", "question": "Dog?" })),
+        (
+            "classify",
+            json!({ "state": "{{image}}", "options": ["dog", "cat"] }),
+        ),
+        (
+            "score",
+            json!({ "state": "{{image}}", "levels": ["calm", "wild"] }),
+        ),
+        (
+            "ask",
+            json!({ "state": "{{image}}", "questions": { "b": { "type": "box", "instructions": "the dog" } } }),
+        ),
+    ];
+    let answers = [
+        answered(&json!({ "type": "noul", "noul": 0.9 })),
+        answered(
+            &json!({ "type": "choice", "choice": "dog", "confidence": 0.9, "probabilities": { "dog": 0.95, "cat": 0.05 } }),
+        ),
+        answered(
+            &json!({ "type": "score", "score": 0.2, "confidence": 0.8, "probabilities": { "0": 0.8, "1": 0.2 }, "legend": { "0": "calm", "1": "wild" } }),
+        ),
+        answered(
+            &json!({ "type": "box", "box": { "top": 0.1, "bottom": 0.9, "left": 0.1, "right": 0.9 }, "confidence": 0.7 }),
+        ),
+    ];
+    let mut transport = FakeTransport::answering(answers.iter().map(|a| (200, a.as_str())));
+    for (n, (tool, body)) in bodies.iter().enumerate() {
+        let mut with_image = body.clone();
+        with_image["image"] = json!(PNG);
+        call(tool, &with_image, &mut transport).unwrap();
+        assert_eq!(
+            transport.body(n)["assets"],
+            json!({ "{{image}}": png_asset() }),
+            "{tool}"
+        );
+
+        let mut twice = with_image.clone();
+        twice["images"] = json!({ "{{image}}": PNG });
+        assert_eq!(
+            call(tool, &twice, &mut transport),
+            invalid("images.{{image}}: {{image}} is image's reference; give the picture once"),
+            "{tool}"
+        );
+
+        let mut unused = with_image;
+        unused["state"] = json!("no picture here");
+        assert_eq!(
+            call(tool, &unused, &mut transport),
+            invalid(
+                "images.{{image}}: write the reference in the state, a question or its criteria"
+            ),
+            "{tool}"
+        );
+    }
+    assert_eq!(transport.sent.len(), 4, "refusals send nothing");
+}

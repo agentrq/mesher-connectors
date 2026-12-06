@@ -41,15 +41,26 @@ route, filter, triage and gate: decisions a workflow branches on.
 ## Pictures
 
 The API takes pictures as bytes only, never as links: download one first
-(with another tool) if you only have its URL. Put each picture in `images`
-as base64 PNG or JPEG (a `data:` URL works too) under a reference you
-choose, such as a UUID, and write that reference wherever the picture
-belongs: the whole `state`, a field in it, inside a question, or as an
-option's meaning. Every picture must be referenced; each use adds it again
-to what the model reads, so put a picture several questions use in the
-state once. Object keys are not replaced. Limits: 280 to 1568 px a side,
-16 MiB a file, 32 MiB a request (base64 included). Rotate pixels upright
-(EXIF orientation is ignored). Pictures are a preview feature of the API:
+(with another tool) if you only have its URL.
+
+- **One picture:** put it in `image` as base64 PNG or JPEG (a `data:` URL
+  works too) and write `{{image}}` wherever it belongs: the whole `state`,
+  a field in it, inside a question, or as an option's meaning. On the CLI,
+  `-f image=<file>` reads the file for you:
+
+  ```
+  mesher typesafe-jev tools check -b '{"state":"{{image}}","question":"Is there a dog?"}' -f image=dog.jpg
+  ```
+
+- **More pictures:** put them in `images`, each under a reference you
+  choose, such as a UUID, and write each reference where it belongs. `image`
+  and `images` combine; `images` cannot also hold `{{image}}`.
+
+Every picture must be referenced; each use adds it again to what the model
+reads, so put a picture several questions use in the state once. Object
+keys are not replaced. Limits: 280 to 1568 px a side, 16 MiB a file,
+32 MiB a request (base64 included). Rotate pixels upright (EXIF
+orientation is ignored). Pictures are a preview feature of the API:
 answers and limits may change. The connector sends the
 `TypeSafe-Danger-Zone-Images` header for you.
 
@@ -77,9 +88,9 @@ With a definition of yes and no:
 About a picture (base64 shortened here):
 
 ```json
-{"state": {"door": "7c1e2a90-door"},
+{"state": {"door": "{{image}}"},
  "question": "Is there a person at `door`?",
- "images": {"7c1e2a90-door": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"}}
+ "image": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"}
 ```
 
 ```json
@@ -133,6 +144,8 @@ before looking for small things. Needs Jev 1.14 or later (`jev-latest`).
  "target": "the coffee mug"}
 ```
 
+CLI: `mesher typesafe-jev tools locate -b '{"target":"the coffee mug"}' -f image=kitchen.jpg`.
+
 ```json
 {"box": {"top": 0.25, "bottom": 0.82, "left": 0.44, "right": 0.84},
  "confidence": 0.92, "present": 0.97, "model": "jev-1.14.0",
@@ -149,7 +162,8 @@ Each question has a `type` (`noul` for yes/no, `choice`, `score`, `box`),
 optional `instructions` and `criteria`: for `noul` `{"true": …, "false": …}`
 (optional), for `choice` option name → meaning (1-255), for `score` the
 levels, lowest first (1-10), for `box` none (it needs a picture in
-`images`). `images` and `longContext` work as in the other tools.
+`image` or `images`). `image`, `images` and `longContext` work as in the
+other tools.
 
 ```json
 {"state": "I was charged twice this month. Fix it today or I cancel.",
@@ -175,8 +189,8 @@ levels, lowest first (1-10), for `box` none (it needs a picture in
 Pictures and boxes mixed with other questions:
 
 ```json
-{"state": {"photo": "7c1e2a90-kitchen"},
- "images": {"7c1e2a90-kitchen": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…"},
+{"state": {"photo": "{{image}}"},
+ "image": "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQ…",
  "questions": {
    "mug_visible": {"type": "noul", "instructions": "Is there a coffee mug in `photo`?"},
    "mug": {"type": "box", "instructions": "the coffee mug in `photo`"}}}

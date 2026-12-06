@@ -88,7 +88,7 @@ fn run(
         Tool::Classify => tools::classify(&api, transport, request.json()?),
         Tool::Score => tools::score(&api, transport, request.json()?),
         Tool::Locate => tools::locate(&api, transport, request.json()?),
-        Tool::Ask => tools::ask(&api, transport, &request.json()?),
+        Tool::Ask => tools::ask(&api, transport, request.json()?),
         Tool::ListModels => tools::list_models(&api, transport, &request.json()?),
     }
 }
