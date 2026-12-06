@@ -33,7 +33,7 @@ job() {
     test) cargo test --locked --workspace --all-features ;;
     coverage) node scripts/check-coverage.mjs ;;
     build) cargo build --locked --workspace --release --target wasm32-wasip2 ;;
-    node) node --test test/ ;;
+    node) node --test test/*.test.mjs ;;
     licenses) cargo deny --locked check licenses ;;
     *) echo "unknown job $1: use fmt, clippy, test, coverage, build, node or licenses" >&2; exit 2 ;;
   esac
