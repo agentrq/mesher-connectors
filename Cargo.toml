@@ -12,7 +12,7 @@ publish = false
 [workspace.dependencies]
 indexmap = { version = "2", features = ["serde"] }
 mesher-connectors-kit = { path = "crates/kit" }
-mesher-sdk = { git = "https://github.com/agentrq/mesher-sdks" }
+mesher-sdk = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] } # agents order options and keys on purpose
 
