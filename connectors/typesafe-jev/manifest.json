@@ -1,0 +1,665 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "typesafe-jev",
+  "title": "TypeSafe Jev",
+  "version": "0.1.0",
+  "description": "TypeSafe's Jev decision model through your API key: typed answers about text or JSON, as yes/no probabilities, a pick among options, or a score on a rubric.",
+  "websiteUrl": "https://typesafe.ai",
+  "instructions": "Jev answers typed questions about a state (text or JSON) with numbers, not prose. check gives the probability that a yes/no question is true; classify picks one of your options with each option's probability; score grades on your rubric of up to 10 levels; ask sends several questions of any of these types about one state in a single call. Decide with the numbers (for example, act when probability > 0.8). Jev is weak at counting; use another model for arithmetic. Every tool returns structured JSON matching its outputSchema, so a workflow can branch on it. Worked examples, request and response for every tool, are in the skill skill://typesafe-jev/jev-questions/SKILL.md (MCP skills/get or resources/read; CLI: mesher skills export typesafe-jev); read it before the first call.",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMGY3NjZlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHRpdGxlPlR5cGVTYWZlIEpldjwvdGl0bGU+PHBhdGggZD0iTTEyIDN2NiIvPjxwYXRoIGQ9Ik0xMiA5IDYgMTUiLz48cGF0aCBkPSJtMTIgOSA2IDYiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjMiIHI9IjEuNSIgZmlsbD0iIzBmNzY2ZSIvPjxyZWN0IHg9IjMiIHk9IjE1IiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS41Ii8+PHJlY3QgeD0iMTUiIHk9IjE1IiB3aWR0aD0iNiIgaGVpZ2h0PSI2IiByeD0iMS41Ii8+PHBhdGggZD0ibTE2LjUgMTggMS4yIDEuMiAyLTIuNCIvPjwvc3ZnPg==",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
+  "skills": true,
+  "tools": [
+    {
+      "name": "check",
+      "title": "Check a yes/no question",
+      "description": "The probability (0 to 1) that a yes/no question about the state is true.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": [
+              "string",
+              "object",
+              "array"
+            ],
+            "description": "What the question is about: text, or any JSON (a ticket, a record, a conversation)"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What to judge, as a question",
+            "examples": [
+              "Is this message about billing?"
+            ]
+          },
+          "whenTrue": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What counts as yes; give with whenFalse"
+          },
+          "whenFalse": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What counts as no; give with whenTrue"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model id; default: the default_model input, else jev-latest",
+            "examples": [
+              "jev-1.14.0"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "question"
+        ],
+        "additionalProperties": false,
+        "dependentRequired": {
+          "whenTrue": [
+            "whenFalse"
+          ],
+          "whenFalse": [
+            "whenTrue"
+          ]
+        },
+        "examples": [
+          {
+            "state": "I was charged twice this month, please refund one.",
+            "question": "Is this message about billing?"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "probability": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "model": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "probability",
+          "model",
+          "usage"
+        ],
+        "examples": [
+          {
+            "probability": 0.98,
+            "model": "jev-1.14.0",
+            "usage": {
+              "inputTokens": 31,
+              "outputTokens": 1
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "classify",
+      "title": "Classify into one option",
+      "description": "Pick the option that fits the state best, with every option's probability.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": [
+              "string",
+              "object",
+              "array"
+            ],
+            "description": "What the question is about: text, or any JSON (a ticket, a record, a conversation)"
+          },
+          "options": {
+            "description": "The options: names, or names mapped to what each means (up to 255)",
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1,
+                "maxItems": 255,
+                "uniqueItems": true
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "minProperties": 1,
+                "maxProperties": 255
+              }
+            ],
+            "examples": [
+              {
+                "angry": "Upset or hostile",
+                "calm": "Neutral or polite",
+                "excited": "Enthusiastic"
+              }
+            ]
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What to judge, as a question",
+            "examples": [
+              "What is the tone of this message?"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model id; default: the default_model input, else jev-latest",
+            "examples": [
+              "jev-1.14.0"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "options"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "state": "Where is my order?! Third time asking.",
+            "options": [
+              "billing",
+              "shipping",
+              "returns",
+              "other"
+            ],
+            "instructions": "Which team should handle this?"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "choice": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "probabilities": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "model": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "choice",
+          "confidence",
+          "probabilities",
+          "model",
+          "usage"
+        ],
+        "examples": [
+          {
+            "choice": "shipping",
+            "confidence": 0.91,
+            "probabilities": {
+              "billing": 0.02,
+              "shipping": 0.93,
+              "returns": 0.03,
+              "other": 0.02
+            },
+            "model": "jev-1.14.0",
+            "usage": {
+              "inputTokens": 44,
+              "outputTokens": 1
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "score",
+      "title": "Score on a rubric",
+      "description": "Grade the state on an ordered rubric; the score is the probability-weighted level, 0 for the first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": [
+              "string",
+              "object",
+              "array"
+            ],
+            "description": "What the question is about: text, or any JSON (a ticket, a record, a conversation)"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "The rubric, lowest level first (up to 10)",
+            "examples": [
+              [
+                "Can wait",
+                "This week",
+                "Today",
+                "Right now"
+              ]
+            ]
+          },
+          "instructions": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What to judge, as a question",
+            "examples": [
+              "How urgent is this?"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model id; default: the default_model input, else jev-latest",
+            "examples": [
+              "jev-1.14.0"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "levels"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "state": "Production is down for all EU customers.",
+            "levels": [
+              "Can wait",
+              "This week",
+              "Today",
+              "Right now"
+            ],
+            "instructions": "How urgent is this?"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "number",
+            "description": "0 to levels-1, fractional"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "probabilities": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "legend": {
+            "type": "object",
+            "description": "Each level's index mapped to its text"
+          },
+          "model": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "score",
+          "confidence",
+          "probabilities",
+          "legend",
+          "model",
+          "usage"
+        ],
+        "examples": [
+          {
+            "score": 2.9,
+            "confidence": 0.88,
+            "probabilities": {
+              "0": 0.0,
+              "1": 0.01,
+              "2": 0.08,
+              "3": 0.91
+            },
+            "legend": {
+              "0": "Can wait",
+              "1": "This week",
+              "2": "Today",
+              "3": "Right now"
+            },
+            "model": "jev-1.14.0",
+            "usage": {
+              "inputTokens": 40,
+              "outputTokens": 1
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "ask",
+      "title": "Ask several questions",
+      "description": "Several typed questions about one state in one call: noul (yes/no), choice or score. Answers come back under your question names.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": [
+              "string",
+              "object",
+              "array"
+            ],
+            "description": "What the question is about: text, or any JSON (a ticket, a record, a conversation)"
+          },
+          "questions": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "Question name mapped to a question",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "noul",
+                    "choice",
+                    "score"
+                  ]
+                },
+                "instructions": {
+                  "description": "What to judge"
+                },
+                "criteria": {
+                  "description": "noul: {\"true\": …, \"false\": …}; choice: option name mapped to its meaning (1-255); score: levels, lowest first (1-10)"
+                }
+              }
+            }
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model id; default: the default_model input, else jev-latest",
+            "examples": [
+              "jev-1.14.0"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "questions"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "state": "I was charged twice this month. Fix it today or I cancel.",
+            "questions": {
+              "billing": {
+                "type": "noul",
+                "instructions": "Is this about billing?"
+              },
+              "tone": {
+                "type": "choice",
+                "instructions": "Tone?",
+                "criteria": {
+                  "angry": "Upset or hostile",
+                  "calm": "Neutral"
+                }
+              },
+              "urgency": {
+                "type": "score",
+                "instructions": "How urgent?",
+                "criteria": [
+                  "Can wait",
+                  "This week",
+                  "Today"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "object",
+            "description": "Question name mapped to its answer: {type:noul, noul}, {type:choice, choice, confidence, probabilities} or {type:score, score, confidence, legend, probabilities}"
+          },
+          "model": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "answers",
+          "model",
+          "usage"
+        ],
+        "examples": [
+          {
+            "answers": {
+              "billing": {
+                "type": "noul",
+                "noul": 0.99
+              },
+              "tone": {
+                "type": "choice",
+                "choice": "angry",
+                "confidence": 0.86,
+                "probabilities": {
+                  "angry": 0.93,
+                  "calm": 0.07
+                }
+              },
+              "urgency": {
+                "type": "score",
+                "score": 1.9,
+                "confidence": 0.8,
+                "legend": {
+                  "0": "Can wait",
+                  "1": "This week",
+                  "2": "Today"
+                },
+                "probabilities": {
+                  "0": 0.02,
+                  "1": 0.06,
+                  "2": 0.92
+                }
+              }
+            },
+            "model": "jev-1.14.0",
+            "usage": {
+              "inputTokens": 96,
+              "outputTokens": 3
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "listModels",
+      "title": "List models",
+      "description": "The Jev models and aliases your key can use.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false,
+        "examples": [
+          {}
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "releaseDate": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "examples": [
+          {
+            "models": [
+              {
+                "name": "jev-latest",
+                "description": "The newest Jev",
+                "releaseDate": "2026-10-14"
+              }
+            ]
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    }
+  ],
+  "auth": {
+    "required": true,
+    "schemes": [
+      {
+        "type": "bearer"
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "default_model",
+      "title": "Default model",
+      "description": "Model used when a call names none; empty: jev-latest",
+      "type": "string"
+    },
+    {
+      "name": "base_url",
+      "title": "API base URL",
+      "description": "Where the API is; it must be allowed below",
+      "type": "string",
+      "default": "https://api.typesafe.ai"
+    }
+  ],
+  "permissions": {
+    "http": {
+      "allow": [
+        "https://api.typesafe.ai"
+      ]
+    }
+  },
+  "limits": {
+    "timeoutMs": 120000,
+    "cli": {
+      "timeoutMs": 120000
+    }
+  }
+}
