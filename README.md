@@ -11,11 +11,12 @@ which adds it to each request after the request leaves the component.
 | Connector | Key | Tools |
 | --- | --- | --- |
 | [`anthropic`](connectors/ai/anthropic) | `x-api-key` | `createMessage` (text, or JSON matching a schema; effort and adaptive thinking), `countTokens`, `listModels` |
+| [`google-vertex-key`](connectors/ai/google-vertex-key) | `x-goog-api-key` | `generateContent` (Gemini on Vertex AI: text, or JSON matching a schema; files by `gs://` URI or base64, Google Search grounding, code execution, function calling, thinking), `countTokens`, `generateImage` (Gemini image models), `speak` (Gemini TTS) |
 | [`openai`](connectors/ai/openai) | `Authorization: Bearer` | `createResponse` (Responses API: text, or JSON matching a schema; reasoning effort), `createEmbeddings`, `moderate`, `listModels` |
 | [`typesafe-jev`](connectors/ai/typesafe-jev) | `Authorization: Bearer` | `check` (yes/no probability), `classify` (pick one option), `score` (grade on a rubric), `ask` (several typed questions in one call), `listModels` |
 
 The `aimodels` bundle in [mesher-manifest.json](mesher-manifest.json)
-installs all three at once.
+installs all four at once.
 
 ### Remote MCP servers (`remote-connectors/`)
 

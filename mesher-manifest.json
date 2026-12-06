@@ -3,6 +3,7 @@
   "manifestVersion": 1,
   "connectors": [
     { "manifest": "connectors/ai/anthropic/manifest.json" },
+    { "manifest": "connectors/ai/google-vertex-key/manifest.json" },
     { "manifest": "connectors/ai/openai/manifest.json" },
     { "manifest": "connectors/ai/typesafe-jev/manifest.json" }
   ],
@@ -14,8 +15,8 @@
     {
       "name": "aimodels",
       "title": "AI models",
-      "description": "Models from Anthropic, OpenAI and TypeSafe through your own API keys: text and JSON from Claude and GPT, embeddings and moderation, and Jev's typed decisions.",
-      "connectors": ["anthropic", "openai", "typesafe-jev"]
+      "description": "Models from Anthropic, Google, OpenAI and TypeSafe through your own API keys: text and JSON from Claude, Gemini and GPT, images and speech, embeddings and moderation, and Jev's typed decisions.",
+      "connectors": ["anthropic", "google-vertex-key", "openai", "typesafe-jev"]
     }
   ]
 }
