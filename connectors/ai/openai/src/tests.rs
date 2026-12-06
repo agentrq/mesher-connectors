@@ -379,6 +379,18 @@ fn ships_its_skill_and_a_complete_manifest() {
     );
     let instructions = manifest["instructions"].as_str().unwrap();
     assert!(instructions.contains("skill://openai/openai-models/SKILL.md"));
+    assert_eq!(
+        manifest["tools"].as_array().unwrap().len(),
+        20,
+        "one per Tool"
+    );
+    for field in ["image", "file"] {
+        let schema = &manifest["tools"][0]["inputSchema"]["properties"][field];
+        assert_eq!(
+            schema["contentEncoding"], "base64",
+            "{field}: the CLI's -f fills it"
+        );
+    }
     for tool in manifest["tools"].as_array().unwrap() {
         let name = tool["name"].as_str().unwrap();
         assert!(name.parse::<Tool>().is_ok(), "{name}");
@@ -401,3 +413,17 @@ fn ships_its_skill_and_a_complete_manifest() {
     assert!(skill.contains("createResponse"), "{skill}");
     assert!(OpenAi::skills().list().contains("openai-models"));
 }
+
+/// The content blocks of `answer`.
+fn blocks_of(answer: &ToolResponse) -> Vec<Value> {
+    serde_json::from_str(&answer.content).unwrap()
+}
+
+/// The body of the `n`th request `transport` sent, as text.
+fn text_body(transport: &FakeTransport, n: usize) -> String {
+    String::from_utf8_lossy(&transport.sent[n].body).into_owned()
+}
+
+mod actions;
+mod media;
+mod text;

@@ -2,8 +2,10 @@
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: Apache-2.0
 
-//! OpenAI models through the user's API key: the Responses API for text and
-//! JSON, embeddings, moderation and the model list.
+//! OpenAI through the user's API key: the Responses API with its built-in
+//! tools, chat completions, decisions, embeddings, moderation, images,
+//! speech and transcription, and the resources around them (files, vector
+//! stores, batches, fine-tuning, containers, conversations).
 //!
 //! The host adds the key as `Authorization: Bearer …` after a request
 //! leaves the component, so this code never sees it.
@@ -13,10 +15,16 @@ use std::str::FromStr;
 use mesher_connectors_kit::{
     Failure, HostSettings, HostTransport, Settings, Transport, finish, header_value,
 };
-use mesher_sdk::http::Request;
+use mesher_sdk::http::{Method, Request};
 use mesher_sdk::skills::Skills;
 use mesher_sdk::{Connector, ConnectorError, ToolRequest, ToolResponse};
 
+mod actions;
+mod audio;
+mod chat;
+mod common;
+mod images;
+mod responses;
 mod tools;
 
 mesher_sdk::manifest!("manifest.json");
@@ -48,22 +56,54 @@ mesher_sdk::export_connector!(OpenAi);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tool {
     CreateResponse,
+    Responses,
+    Conversations,
+    CreateChatCompletion,
+    ChatCompletions,
+    Decide,
     CreateEmbeddings,
     Moderate,
     ListModels,
+    GenerateImage,
+    EditImage,
+    CheckProvenance,
+    Speak,
+    Transcribe,
+    Translate,
+    Files,
+    VectorStores,
+    Batches,
+    FineTuning,
+    Containers,
 }
 
 impl FromStr for Tool {
     type Err = ConnectorError;
 
     fn from_str(name: &str) -> Result<Self, Self::Err> {
-        match name {
-            "createResponse" => Ok(Self::CreateResponse),
-            "createEmbeddings" => Ok(Self::CreateEmbeddings),
-            "moderate" => Ok(Self::Moderate),
-            "listModels" => Ok(Self::ListModels),
-            other => Err(ConnectorError::NotFound(format!("no tool {other}"))),
-        }
+        Ok(match name {
+            "createResponse" => Self::CreateResponse,
+            "responses" => Self::Responses,
+            "conversations" => Self::Conversations,
+            "createChatCompletion" => Self::CreateChatCompletion,
+            "chatCompletions" => Self::ChatCompletions,
+            "decide" => Self::Decide,
+            "createEmbeddings" => Self::CreateEmbeddings,
+            "moderate" => Self::Moderate,
+            "listModels" => Self::ListModels,
+            "generateImage" => Self::GenerateImage,
+            "editImage" => Self::EditImage,
+            "checkProvenance" => Self::CheckProvenance,
+            "speak" => Self::Speak,
+            "transcribe" => Self::Transcribe,
+            "translate" => Self::Translate,
+            "files" => Self::Files,
+            "vectorStores" => Self::VectorStores,
+            "batches" => Self::Batches,
+            "fineTuning" => Self::FineTuning,
+            "containers" => Self::Containers,
+            other => return Err(ConnectorError::NotFound(format!("no tool {other}"))),
+        })
     }
 }
 
@@ -75,11 +115,28 @@ fn run(
 ) -> Result<ToolResponse, Failure> {
     let tool: Tool = request.tool.parse()?;
     let api = Api::new(settings);
+    let api = &api;
     match tool {
-        Tool::CreateResponse => tools::create_response(&api, transport, request.json()?),
-        Tool::CreateEmbeddings => tools::create_embeddings(&api, transport, &request.json()?),
-        Tool::Moderate => tools::moderate(&api, transport, &request.json()?),
-        Tool::ListModels => tools::list_models(&api, transport, &request.json()?),
+        Tool::CreateResponse => responses::create_response(api, transport, request.json()?),
+        Tool::CreateChatCompletion => chat::create_chat_completion(api, transport, request.json()?),
+        Tool::Decide => chat::decide(api, transport, &request.json()?),
+        Tool::CreateEmbeddings => tools::create_embeddings(api, transport, &request.json()?),
+        Tool::Moderate => tools::moderate(api, transport, request.json()?),
+        Tool::ListModels => tools::list_models(api, transport, &request.json()?),
+        Tool::GenerateImage => images::generate_image(api, transport, request.json()?),
+        Tool::EditImage => images::edit_image(api, transport, request.json()?),
+        Tool::CheckProvenance => images::check_provenance(api, transport, &request.json()?),
+        Tool::Speak => audio::speak(api, transport, request.json()?),
+        Tool::Transcribe => audio::transcribe(api, transport, request.json()?),
+        Tool::Translate => audio::translate(api, transport, request.json()?),
+        Tool::Responses
+        | Tool::Conversations
+        | Tool::ChatCompletions
+        | Tool::Files
+        | Tool::VectorStores
+        | Tool::Batches
+        | Tool::FineTuning
+        | Tool::Containers => actions::run(tool, api, transport, request.json()?),
     }
 }
 
@@ -102,26 +159,24 @@ impl Api {
         }
     }
 
+    /// The full URL of `path` under the base URL.
+    fn url(&self, path: &str) -> String {
+        format!("{}{path}", self.base)
+    }
+
     /// A GET of `path` under the base URL.
     fn get(&self, path: &str) -> Request {
-        self.headers(Request::get(format!("{}{path}", self.base)))
+        self.request(Method::Get, path)
     }
 
-    /// A POST of `body` as JSON to `path` under the base URL.
-    ///
-    /// # Panics
-    ///
-    /// Never: every body is a derived `Serialize` of strings, numbers and
-    /// JSON values, which always encodes.
-    fn post(&self, path: &str, body: &impl serde::Serialize) -> Request {
-        let request = Request::post(format!("{}{path}", self.base))
-            .json(body)
-            .expect("request bodies always encode as JSON");
-        self.headers(request)
+    /// A request of `path` under the base URL, answered with JSON.
+    fn request(&self, method: Method, path: &str) -> Request {
+        self.request_accepting(method, path, "application/json")
     }
 
-    fn headers(&self, request: Request) -> Request {
-        let mut request = request.header("accept", "application/json");
+    /// A request of `path` under the base URL, answered as `accept`.
+    fn request_accepting(&self, method: Method, path: &str, accept: &str) -> Request {
+        let mut request = Request::new(method, self.url(path)).header("accept", accept);
         if let Some(organization) = &self.organization {
             request = request.header("openai-organization", header_value(organization));
         }
@@ -130,6 +185,28 @@ impl Api {
         }
         request
     }
+
+    /// A POST of `body` as JSON to `path` under the base URL.
+    fn post(&self, path: &str, body: &impl serde::Serialize) -> Request {
+        with_json(self.request(Method::Post, path), body)
+    }
+}
+
+/// `request` with `body` as JSON.
+///
+/// # Panics
+///
+/// Never: every body is a derived `Serialize` of strings, numbers and JSON
+/// values, or a JSON value itself, which always encodes.
+fn with_json(request: Request, body: &impl serde::Serialize) -> Request {
+    request
+        .json(body)
+        .expect("request bodies always encode as JSON")
+}
+
+/// The refusal of input the API would refuse, before anything is sent.
+fn invalid(why: impl Into<String>) -> Failure {
+    Failure::Connector(ConnectorError::InvalidInput(why.into()))
 }
 
 #[cfg(test)]

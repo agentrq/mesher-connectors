@@ -4,10 +4,10 @@
   "mcpVersion": "2026-07-28",
   "name": "openai",
   "title": "OpenAI",
-  "version": "0.1.0",
-  "description": "OpenAI models through your API key: generate text or JSON with the Responses API, embed text, moderate content and list models.",
+  "version": "0.2.0",
+  "description": "OpenAI through your API key: the Responses API with web search, file search, code interpreter and image generation; chat completions and decisions; embeddings and moderation; image generation and editing; speech and transcription; and files, vector stores, batches, fine-tuning, containers and conversations.",
   "websiteUrl": "https://platform.openai.com",
-  "instructions": "createResponse answers a prompt with an OpenAI model; give jsonSchema to get JSON that matches it in `json`. Without model it uses the default_model input, else the newest gpt-N model the key can use (listModels shows them). createEmbeddings turns text into vectors, moderate flags harmful text. Every tool returns structured JSON whose fields match its outputSchema, so a workflow can pass them on. Worked examples, request and response for every tool, are in the skill skill://openai/openai-models/SKILL.md (MCP skills/get or resources/read; CLI: mesher skills export openai); read it before the first call.",
+  "instructions": "createResponse answers with an OpenAI model (text, or JSON with jsonSchema), takes images and files as input and runs built-in tools such as web_search, file_search, code_interpreter and image_generation; images the model makes come back as image content blocks. Without model it uses the default_model input, else the newest gpt-N model the key can use. generateImage and editImage make images, speak makes audio (content blocks), transcribe and translate read audio given as base64. decide answers classification questions; moderate flags harmful text and images. The resource tools (responses, conversations, chatCompletions, files, vectorStores, batches, fineTuning, containers) take an action field and answer with OpenAI's own objects. Base64 inputs are plain string fields (on the CLI: -f <field>=<path>; -o <path> saves the media an answer carries). Every tool returns structured JSON matching its outputSchema, with no base64 in it. Worked examples, request and response for every tool, are in the skill skill://openai/openai-models/SKILL.md (MCP skills/get or resources/read; CLI: mesher skills export openai); read it before the first call.",
   "icons": [
     {
       "src": "data:image/svg+xml;base64,PHN2ZyByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+T3BlbkFJPC90aXRsZT48cGF0aCBmaWxsPSIjNDEyOTkxIiBkPSJNMjIuMjgxOSA5LjgyMTFhNS45ODQ3IDUuOTg0NyAwIDAgMC0uNTE1Ny00LjkxMDggNi4wNDYyIDYuMDQ2MiAwIDAgMC02LjUwOTgtMi45QTYuMDY1MSA2LjA2NTEgMCAwIDAgNC45ODA3IDQuMTgxOGE1Ljk4NDcgNS45ODQ3IDAgMCAwLTMuOTk3NyAyLjkgNi4wNDYyIDYuMDQ2MiAwIDAgMCAuNzQyNyA3LjA5NjYgNS45OCA1Ljk4IDAgMCAwIC41MTEgNC45MTA3IDYuMDUxIDYuMDUxIDAgMCAwIDYuNTE0NiAyLjkwMDFBNS45ODQ3IDUuOTg0NyAwIDAgMCAxMy4yNTk5IDI0YTYuMDU1NyA2LjA1NTcgMCAwIDAgNS43NzE4LTQuMjA1OCA1Ljk4OTQgNS45ODk0IDAgMCAwIDMuOTk3Ny0yLjkwMDEgNi4wNTU3IDYuMDU1NyAwIDAgMC0uNzQ3NS03LjA3Mjl6bS05LjAyMiAxMi42MDgxYTQuNDc1NSA0LjQ3NTUgMCAwIDEtMi44NzY0LTEuMDQwOGwuMTQxOS0uMDgwNCA0Ljc3ODMtMi43NTgyYS43OTQ4Ljc5NDggMCAwIDAgLjM5MjctLjY4MTN2LTYuNzM2OWwyLjAyIDEuMTY4NmEuMDcxLjA3MSAwIDAgMSAuMDM4LjA1MnY1LjU4MjZhNC41MDQgNC41MDQgMCAwIDEtNC40OTQ1IDQuNDk0NHptLTkuNjYwNy00LjEyNTRhNC40NzA4IDQuNDcwOCAwIDAgMS0uNTM0Ni0zLjAxMzdsLjE0Mi4wODUyIDQuNzgzIDIuNzU4MmEuNzcxMi43NzEyIDAgMCAwIC43ODA2IDBsNS44NDI4LTMuMzY4NXYyLjMzMjRhLjA4MDQuMDgwNCAwIDAgMS0uMDMzMi4wNjE1TDkuNzQgMTkuOTUwMmE0LjQ5OTIgNC40OTkyIDAgMCAxLTYuMTQwOC0xLjY0NjR6TTIuMzQwOCA3Ljg5NTZhNC40ODUgNC40ODUgMCAwIDEgMi4zNjU1LTEuOTcyOFYxMS42YS43NjY0Ljc2NjQgMCAwIDAgLjM4NzkuNjc2NWw1LjgxNDQgMy4zNTQzLTIuMDIwMSAxLjE2ODVhLjA3NTcuMDc1NyAwIDAgMS0uMDcxIDBsLTQuODMwMy0yLjc4NjVBNC41MDQgNC41MDQgMCAwIDEgMi4zNDA4IDcuODcyem0xNi41OTYzIDMuODU1OEwxMy4xMDM4IDguMzY0IDE1LjExOTIgNy4yYS4wNzU3LjA3NTcgMCAwIDEgLjA3MSAwbDQuODMwMyAyLjc5MTNhNC40OTQ0IDQuNDk0NCAwIDAgMS0uNjc2NSA4LjEwNDJ2LTUuNjc3MmEuNzkuNzkgMCAwIDAtLjQwNy0uNjY3em0yLjAxMDctMy4wMjMxbC0uMTQyLS4wODUyLTQuNzczNS0yLjc4MThhLjc3NTkuNzc1OSAwIDAgMC0uNzg1NCAwTDkuNDA5IDkuMjI5N1Y2Ljg5NzRhLjA2NjIuMDY2MiAwIDAgMSAuMDI4NC0uMDYxNWw0LjgzMDMtMi43ODY2YTQuNDk5MiA0LjQ5OTIgMCAwIDEgNi42ODAyIDQuNjZ6TTguMzA2NSAxMi44NjNsLTIuMDItMS4xNjM4YS4wODA0LjA4MDQgMCAwIDEtLjAzOC0uMDU2N1Y2LjA3NDJhNC40OTkyIDQuNDk5MiAwIDAgMSA3LjM3NTctMy40NTM3bC0uMTQyLjA4MDVMOC43MDQgNS40NTlhLjc5NDguNzk0OCAwIDAgMC0uMzkyNy42ODEzem0xLjA5NzYtMi4zNjU0bDIuNjAyLTEuNDk5OCAyLjYwNjkgMS40OTk4djIuOTk5NGwtMi41OTc0IDEuNDk5Ny0yLjYwNjctMS40OTk3WiIvPjwvc3ZnPg==",
@@ -22,7 +22,7 @@
     {
       "name": "createResponse",
       "title": "Create a response",
-      "description": "Answer a prompt with an OpenAI model (Responses API). Returns the text, or JSON matching jsonSchema, with token usage. Nothing is stored at OpenAI.",
+      "description": "Answer with an OpenAI model (Responses API): text or JSON, with images and files as input, built-in tools (web search, file search, code interpreter, image generation, MCP), background runs and follow-ups by response id.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -40,7 +40,7 @@
             "items": {
               "type": "object"
             },
-            "description": "Responses API input items, for a conversation or images: [{\"role\":\"user\",\"content\":\"...\"}]. Give prompt or input."
+            "description": "Responses API input items, for a conversation or images: [{\"role\":\"user\",\"content\":\"...\"}] or content parts such as {\"type\":\"input_image\",\"image_url\":\"...\"}. Give prompt or input."
           },
           "instructions": {
             "type": "string",
@@ -104,6 +104,133 @@
             ],
             "additionalProperties": false,
             "description": "Answer with JSON matching this schema; it comes back parsed in `json`"
+          },
+          "images": {
+            "type": "array",
+            "description": "Images for the model, each an https URL, a data: URL or an OpenAI file id (file-…); added to the prompt's message, or as a new user message after input",
+            "items": {
+              "type": "string"
+            },
+            "examples": [
+              [
+                "https://upload.wikimedia.org/wikipedia/commons/a/a7/Camponotus_flavomarginatus_ant.jpg"
+              ]
+            ]
+          },
+          "image": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "One image as base64 (CLI: -f image=photo.png)"
+          },
+          "files": {
+            "type": "array",
+            "description": "Files for the model (PDF and other documents), each an https URL, a data: URL or a file id (file-…)",
+            "items": {
+              "type": "string"
+            },
+            "examples": [
+              [
+                "file-6F2ksmvXxt4VdoqmHRw6kL"
+              ]
+            ]
+          },
+          "file": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "One file as base64, such as a PDF (CLI: -f file=report.pdf)"
+          },
+          "filename": {
+            "type": "string",
+            "description": "The file's name, such as report.pdf; default from its type"
+          },
+          "verbosity": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "description": "How long the answer is"
+          },
+          "tools": {
+            "type": "array",
+            "description": "Built-in or own tools the model may use, as the Responses API takes them: {\"type\":\"web_search\"}, {\"type\":\"file_search\",\"vector_store_ids\":[\"vs_…\"]}, {\"type\":\"code_interpreter\",\"container\":{\"type\":\"auto\"}}, {\"type\":\"image_generation\"}, {\"type\":\"mcp\",…}, {\"type\":\"function\",\"name\":…,\"parameters\":…}",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              [
+                {
+                  "type": "web_search"
+                }
+              ]
+            ]
+          },
+          "toolChoice": {
+            "description": "auto, none, required, or {\"type\":\"function\",\"name\":\"…\"}",
+            "examples": [
+              "auto"
+            ]
+          },
+          "maxToolCalls": {
+            "type": "integer",
+            "description": "Most built-in tool calls in this response",
+            "minimum": 1
+          },
+          "include": {
+            "type": "array",
+            "description": "Extra output to include, such as web_search_call.action.sources, code_interpreter_call.outputs, file_search_call.results",
+            "items": {
+              "type": "string"
+            }
+          },
+          "previousResponseId": {
+            "type": "string",
+            "description": "Continue from a stored response (one created with store: true or background: true)",
+            "examples": [
+              "resp_68af…"
+            ]
+          },
+          "conversation": {
+            "type": "string",
+            "description": "A conversation id (conversations tool): its items come first, and this turn is added to it",
+            "examples": [
+              "conv_68af…"
+            ]
+          },
+          "background": {
+            "type": "boolean",
+            "description": "Run in the background: the answer comes back queued; poll with responses get, stop with responses cancel. Stores the response"
+          },
+          "store": {
+            "type": "boolean",
+            "description": "Keep the response at OpenAI for previousResponseId and the responses tool; default false (true with background or conversation)"
+          },
+          "metadata": {
+            "type": "object",
+            "description": "Up to 16 string pairs to tag the response with",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "serviceTier": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "default",
+              "flex",
+              "priority",
+              "fast"
+            ],
+            "description": "Processing tier"
+          },
+          "truncation": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "disabled"
+            ],
+            "description": "auto drops the oldest input when it does not fit"
           }
         },
         "additionalProperties": false,
@@ -144,6 +271,32 @@
                 "additionalProperties": false
               }
             }
+          },
+          {
+            "prompt": "What changed in the EU AI Act this month? Cite sources.",
+            "tools": [
+              {
+                "type": "web_search"
+              }
+            ]
+          },
+          {
+            "prompt": "Describe this chart.",
+            "images": [
+              "https://example.com/chart.png"
+            ]
+          },
+          {
+            "prompt": "Draw a watercolor fox.",
+            "tools": [
+              {
+                "type": "image_generation"
+              }
+            ]
+          },
+          {
+            "prompt": "Write a 2,000-word market report.",
+            "background": true
           }
         ]
       },
@@ -158,7 +311,7 @@
           },
           "status": {
             "type": "string",
-            "description": "completed, or incomplete when cut short"
+            "description": "completed; queued or in_progress in the background; incomplete when cut short; failed; cancelled"
           },
           "text": {
             "type": "string",
@@ -187,6 +340,58 @@
                 "type": "integer"
               }
             }
+          },
+          "refusal": {
+            "type": "string",
+            "description": "What the model said instead of answering"
+          },
+          "error": {
+            "type": "string",
+            "description": "code: message, when status is failed"
+          },
+          "citations": {
+            "type": "array",
+            "description": "Sources the text cites: url_citation (url, title), file_citation and container_file_citation (fileId, filename, containerId)",
+            "items": {
+              "type": "object"
+            }
+          },
+          "images": {
+            "type": "array",
+            "description": "Images the image_generation tool made; their bytes follow as image content blocks",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "mimeType": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "size": {
+                  "type": "string"
+                },
+                "revisedPrompt": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "toolCalls": {
+            "type": "array",
+            "description": "Other output items as the API sent them: function_call (call_id, name, arguments), web_search_call, file_search_call, code_interpreter_call, mcp_call…",
+            "items": {
+              "type": "object"
+            }
           }
         },
         "required": [
@@ -211,6 +416,900 @@
               "outputTokens": 12,
               "reasoningTokens": 0,
               "totalTokens": 53
+            }
+          },
+          {
+            "id": "resp_68b1",
+            "model": "gpt-5.2-2026-05-01",
+            "status": "completed",
+            "text": "Here is your fox.",
+            "images": [
+              {
+                "id": "ig_68b1",
+                "status": "completed",
+                "mimeType": "image/png",
+                "bytes": 1482204,
+                "size": "1024x1024",
+                "revisedPrompt": "A watercolor painting of a red fox"
+              }
+            ],
+            "usage": {
+              "inputTokens": 2310,
+              "outputTokens": 1620,
+              "reasoningTokens": 0,
+              "totalTokens": 3930
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "responses",
+      "title": "Manage responses",
+      "description": "Get, cancel or delete a stored response, list its input items, compact a conversation or count input tokens.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "get",
+              "cancel",
+              "delete",
+              "inputItems",
+              "compact",
+              "inputTokens"
+            ],
+            "description": "What to do"
+          },
+          "responseId": {
+            "type": "string",
+            "description": "The response id (get, cancel, delete, inputItems)",
+            "examples": [
+              "resp_68af…"
+            ]
+          },
+          "include": {
+            "type": "array",
+            "description": "Extra output to include (get, inputItems)",
+            "items": {
+              "type": "string"
+            }
+          },
+          "after": {
+            "type": "string",
+            "description": "List after this id (the last id of the previous page)"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Most items to list",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "description": "Sort by creation time"
+          },
+          "model": {
+            "type": "string",
+            "description": "Model (compact: required; inputTokens)",
+            "examples": [
+              "gpt-5.2"
+            ]
+          },
+          "input": {
+            "description": "Text or input items (compact, inputTokens)"
+          },
+          "instructions": {
+            "type": "string",
+            "description": "System guidance (compact, inputTokens)"
+          },
+          "previousResponseId": {
+            "type": "string",
+            "description": "Start from this stored response (compact, inputTokens)"
+          },
+          "conversation": {
+            "description": "Conversation id (inputTokens)"
+          },
+          "tools": {
+            "type": "array",
+            "description": "Tools, as createResponse takes them (inputTokens)",
+            "items": {
+              "type": "object"
+            }
+          },
+          "toolChoice": {
+            "description": "Tool choice (inputTokens)"
+          },
+          "text": {
+            "type": "object",
+            "description": "Text format options (inputTokens)"
+          },
+          "reasoning": {
+            "type": "object",
+            "description": "Reasoning options, such as {\"effort\":\"low\"} (inputTokens)"
+          },
+          "truncation": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "disabled"
+            ],
+            "description": "inputTokens"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "get",
+            "responseId": "resp_68af"
+          },
+          {
+            "action": "cancel",
+            "responseId": "resp_68af"
+          },
+          {
+            "action": "inputItems",
+            "responseId": "resp_68af",
+            "limit": 20
+          },
+          {
+            "action": "inputTokens",
+            "model": "gpt-5.2",
+            "input": "How long is this prompt?"
+          },
+          {
+            "action": "compact",
+            "model": "gpt-5.2",
+            "previousResponseId": "resp_68af"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "get and cancel answer as createResponse does (text, json, citations, images as image blocks, toolCalls, usage); the other actions answer with OpenAI's own object for the action, unchanged (snake_case), base64 removed: the resource, a list ({data, has_more, first_id, last_id}), or {id, deleted: true}.",
+        "examples": [
+          {
+            "id": "resp_68af",
+            "model": "gpt-5.2-2026-05-01",
+            "status": "completed",
+            "text": "Done.",
+            "usage": {
+              "inputTokens": 12,
+              "outputTokens": 3,
+              "reasoningTokens": 0,
+              "totalTokens": 15
+            }
+          },
+          {
+            "object": "response.input_tokens",
+            "input_tokens": 7
+          },
+          {
+            "id": "resp_68af",
+            "object": "response",
+            "deleted": true
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "conversations",
+      "title": "Manage conversations",
+      "description": "Create, get, update or delete a conversation, and add, list, get or delete its items; pass its id to createResponse to keep state.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "get",
+              "update",
+              "delete",
+              "addItems",
+              "listItems",
+              "getItem",
+              "deleteItem"
+            ],
+            "description": "What to do"
+          },
+          "conversationId": {
+            "type": "string",
+            "description": "The conversation id (all but create)",
+            "examples": [
+              "conv_68af…"
+            ]
+          },
+          "itemId": {
+            "type": "string",
+            "description": "The item id (getItem, deleteItem)"
+          },
+          "items": {
+            "type": "array",
+            "description": "Input items, as createResponse takes them (create, addItems)",
+            "items": {
+              "type": "object"
+            }
+          },
+          "metadata": {
+            "type": "object",
+            "description": "String pairs to tag it with",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "include": {
+            "type": "array",
+            "description": "Extra output to include (addItems, listItems, getItem)",
+            "items": {
+              "type": "string"
+            }
+          },
+          "after": {
+            "type": "string",
+            "description": "List after this id (the last id of the previous page)"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Most items to list",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "description": "Sort by creation time"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "create",
+            "items": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": "Hello!"
+              }
+            ],
+            "metadata": {
+              "topic": "demo"
+            }
+          },
+          {
+            "action": "listItems",
+            "conversationId": "conv_68af",
+            "limit": 10
+          },
+          {
+            "action": "delete",
+            "conversationId": "conv_68af"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "OpenAI's own object for the action, unchanged (snake_case), base64 removed: the resource, a list ({data, has_more, first_id, last_id}), or {id, deleted: true}.",
+        "examples": [
+          {
+            "id": "conv_68af",
+            "object": "conversation",
+            "created_at": 1767225600,
+            "metadata": {
+              "topic": "demo"
+            }
+          },
+          {
+            "id": "conv_68af",
+            "object": "conversation.deleted",
+            "deleted": true
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "createChatCompletion",
+      "title": "Create a chat completion",
+      "description": "Answer messages with the Chat Completions API: text or JSON, function tools, web search and spoken (audio) answers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "The user's message. Give prompt or messages.",
+            "minLength": 1
+          },
+          "messages": {
+            "type": "array",
+            "description": "Chat messages: [{\"role\":\"user\",\"content\":\"...\"}], content parts for images ({\"type\":\"image_url\",\"image_url\":{\"url\":\"...\"}}). Give prompt or messages.",
+            "items": {
+              "type": "object"
+            },
+            "minItems": 1
+          },
+          "instructions": {
+            "type": "string",
+            "description": "A developer message put first"
+          },
+          "model": {
+            "type": "string",
+            "description": "Model id; default: the default_model input, else the newest gpt-N model",
+            "minLength": 1,
+            "examples": [
+              "gpt-5.2"
+            ]
+          },
+          "maxCompletionTokens": {
+            "type": "integer",
+            "description": "Upper bound on output tokens, reasoning included",
+            "minimum": 1
+          },
+          "temperature": {
+            "type": "number",
+            "description": "Sampling temperature; not every model takes it",
+            "minimum": 0,
+            "maximum": 2
+          },
+          "reasoningEffort": {
+            "type": "string",
+            "enum": [
+              "none",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ],
+            "description": "How hard a reasoning model thinks"
+          },
+          "verbosity": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "description": "How long the answer is"
+          },
+          "jsonSchema": {
+            "type": "object",
+            "description": "Answer with JSON matching {name, schema, strict}; it comes back parsed in `json`",
+            "required": [
+              "name",
+              "schema"
+            ]
+          },
+          "tools": {
+            "type": "array",
+            "description": "Function tools: [{\"type\":\"function\",\"function\":{\"name\":…,\"parameters\":…}}]",
+            "items": {
+              "type": "object"
+            }
+          },
+          "toolChoice": {
+            "description": "auto, none, required, or a named function"
+          },
+          "stop": {
+            "description": "Up to 4 sequences where the answer stops"
+          },
+          "seed": {
+            "type": "integer",
+            "description": "Best-effort determinism"
+          },
+          "audio": {
+            "type": "object",
+            "description": "Spoken answer: {\"voice\":\"marin\",\"format\":\"mp3\"}; needs modalities [\"text\",\"audio\"] and an audio model",
+            "examples": [
+              {
+                "voice": "marin",
+                "format": "mp3"
+              }
+            ]
+          },
+          "modalities": {
+            "type": "array",
+            "description": "Output types, such as [\"text\",\"audio\"]",
+            "items": {
+              "type": "string"
+            }
+          },
+          "webSearchOptions": {
+            "type": "object",
+            "description": "Search the web, with a search model: {} or {\"search_context_size\":\"low\"}"
+          },
+          "store": {
+            "type": "boolean",
+            "description": "Keep the completion at OpenAI (chatCompletions tool lists it)"
+          },
+          "metadata": {
+            "type": "object",
+            "description": "String pairs to tag it with",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "serviceTier": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "default",
+              "flex",
+              "priority",
+              "fast"
+            ],
+            "description": "Processing tier"
+          }
+        },
+        "additionalProperties": false,
+        "examples": [
+          {
+            "prompt": "Name three uses of Rust.",
+            "instructions": "Be terse."
+          },
+          {
+            "messages": [
+              {
+                "role": "user",
+                "content": "What is the weather in Paris?"
+              }
+            ],
+            "tools": [
+              {
+                "type": "function",
+                "function": {
+                  "name": "get_weather",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {
+                      "city": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "city"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "prompt": "Say hello.",
+            "model": "gpt-audio",
+            "modalities": [
+              "text",
+              "audio"
+            ],
+            "audio": {
+              "voice": "marin",
+              "format": "mp3"
+            }
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "json": {
+            "description": "The answer parsed as JSON, with jsonSchema"
+          },
+          "refusal": {
+            "type": "string"
+          },
+          "finishReason": {
+            "type": "string",
+            "description": "stop, length, tool_calls, content_filter"
+          },
+          "toolCalls": {
+            "type": "array",
+            "description": "Tools the model called: run them and send the results back as tool messages",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "arguments": {
+                  "type": "string",
+                  "description": "JSON text"
+                }
+              }
+            }
+          },
+          "citations": {
+            "type": "array",
+            "description": "Web sources",
+            "items": {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "audio": {
+            "type": "object",
+            "description": "The spoken answer; its bytes follow as an audio content block",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "transcript": {
+                "type": "string"
+              },
+              "mimeType": {
+                "type": "string"
+              },
+              "bytes": {
+                "type": "integer"
+              },
+              "expiresAt": {
+                "type": "integer"
+              }
+            }
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "reasoningTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "id",
+          "model",
+          "text",
+          "usage"
+        ],
+        "examples": [
+          {
+            "id": "chatcmpl_B9",
+            "model": "gpt-5.2-2026-05-01",
+            "text": "",
+            "finishReason": "tool_calls",
+            "toolCalls": [
+              {
+                "id": "call_1",
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Paris\"}"
+              }
+            ],
+            "usage": {
+              "inputTokens": 61,
+              "outputTokens": 17,
+              "reasoningTokens": 0,
+              "totalTokens": 78
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "chatCompletions",
+      "title": "Manage stored chat completions",
+      "description": "List, get, tag or delete chat completions created with store: true, and list their messages.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "list",
+              "get",
+              "update",
+              "delete",
+              "messages"
+            ],
+            "description": "What to do"
+          },
+          "completionId": {
+            "type": "string",
+            "description": "The completion id (get, update, delete, messages)",
+            "examples": [
+              "chatcmpl_B9…"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "Only completions of this model (list)"
+          },
+          "metadata": {
+            "type": "object",
+            "description": "list: only completions with these pairs; update: the new pairs",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "after": {
+            "type": "string",
+            "description": "List after this id (the last id of the previous page)"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Most items to list",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "description": "Sort by creation time"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "list",
+            "limit": 5
+          },
+          {
+            "action": "messages",
+            "completionId": "chatcmpl_B9"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "OpenAI's own object for the action, unchanged (snake_case), base64 removed: the resource, a list ({data, has_more, first_id, last_id}), or {id, deleted: true}.",
+        "examples": [
+          {
+            "object": "list",
+            "data": [
+              {
+                "id": "chatcmpl_B9",
+                "object": "chat.completion",
+                "model": "gpt-5.2-2026-05-01"
+              }
+            ],
+            "first_id": "chatcmpl_B9",
+            "last_id": "chatcmpl_B9",
+            "has_more": false
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "decide",
+      "title": "Decide",
+      "description": "Answer up to 400 classification or scoring questions about an input in one call (Decisions API): yes/no probabilities, a choice among options, or a score on levels.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "description": "The text to judge, or input items (messages, tool calls and outputs)",
+            "examples": [
+              "I want my money back, this is the third time it broke."
+            ]
+          },
+          "questions": {
+            "type": "array",
+            "description": "1–400 questions, answered in order: {\"type\":\"predicate\",\"name\":…,\"instructions\":…}, {\"type\":\"choice\",\"instructions\":…,\"choices\":[{\"value\":…}]}, {\"type\":\"score\",\"instructions\":…,\"levels\":[{\"label\":…}]}",
+            "items": {
+              "type": "object"
+            },
+            "minItems": 1,
+            "maxItems": 400
+          },
+          "model": {
+            "type": "string",
+            "description": "Model; default gpt-6-luna, the only one the API takes",
+            "default": "gpt-6-luna"
+          }
+        },
+        "required": [
+          "input",
+          "questions"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "input": "I want my money back, this is the third time it broke.",
+            "questions": [
+              {
+                "type": "predicate",
+                "name": "refund",
+                "instructions": "The customer asks for a refund."
+              },
+              {
+                "type": "choice",
+                "name": "team",
+                "instructions": "Which team should handle this?",
+                "choices": [
+                  {
+                    "value": "billing"
+                  },
+                  {
+                    "value": "support"
+                  }
+                ]
+              },
+              {
+                "type": "score",
+                "name": "anger",
+                "instructions": "How angry is the customer?",
+                "levels": [
+                  {
+                    "label": "calm"
+                  },
+                  {
+                    "label": "annoyed"
+                  },
+                  {
+                    "label": "furious"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "array",
+            "description": "Answers in question order: predicate {probability}, choice {choice, confidence, probabilities}, score {score, confidence, probabilities}, or refusal",
+            "items": {
+              "type": "object"
+            }
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "reasoningTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "model",
+          "answers",
+          "usage"
+        ],
+        "examples": [
+          {
+            "model": "gpt-6-luna",
+            "answers": [
+              {
+                "type": "predicate",
+                "name": "refund",
+                "probability": 0.97
+              },
+              {
+                "type": "choice",
+                "name": "team",
+                "choice": "billing",
+                "confidence": 0.88,
+                "probabilities": [
+                  {
+                    "value": "billing",
+                    "probability": 0.88
+                  },
+                  {
+                    "value": "support",
+                    "probability": 0.12
+                  }
+                ]
+              },
+              {
+                "type": "score",
+                "name": "anger",
+                "score": 1.6,
+                "confidence": 0.7,
+                "probabilities": [
+                  {
+                    "label": "calm",
+                    "value": 0,
+                    "probability": 0.05
+                  },
+                  {
+                    "label": "annoyed",
+                    "value": 1,
+                    "probability": 0.3
+                  },
+                  {
+                    "label": "furious",
+                    "value": 2,
+                    "probability": 0.65
+                  }
+                ]
+              }
+            ],
+            "usage": {
+              "inputTokens": 140,
+              "outputTokens": 3,
+              "reasoningTokens": 0,
+              "totalTokens": 143
             }
           }
         ]
@@ -327,8 +1426,8 @@
     },
     {
       "name": "moderate",
-      "title": "Moderate text",
-      "description": "Check text against OpenAI's moderation categories (harassment, hate, self-harm, sexual, violence…). Returns whether each text is flagged and why.",
+      "title": "Moderate text and images",
+      "description": "Check text and images against OpenAI's moderation categories (harassment, hate, self-harm, sexual, violence…). Returns whether each input is flagged and why.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -348,22 +1447,49 @@
                 "maxItems": 32
               }
             ],
-            "description": "The text, or several"
+            "description": "The text, or several; with images, all are judged as one input"
           },
           "model": {
             "type": "string",
             "minLength": 1,
             "default": "omni-moderation-latest",
             "description": "Moderation model"
+          },
+          "images": {
+            "type": "array",
+            "description": "Image URLs (https or data:) judged together with the text, with omni-moderation models",
+            "items": {
+              "type": "string"
+            },
+            "examples": [
+              [
+                "https://example.com/upload.jpg"
+              ]
+            ]
           }
         },
-        "required": [
-          "input"
-        ],
         "additionalProperties": false,
         "examples": [
           {
             "input": "I will find you."
+          },
+          {
+            "input": "Caption: look at this",
+            "images": [
+              "https://example.com/upload.jpg"
+            ]
+          }
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "input"
+            ]
+          },
+          {
+            "required": [
+              "images"
+            ]
           }
         ]
       },
@@ -438,7 +1564,7 @@
     {
       "name": "listModels",
       "title": "List models",
-      "description": "The models your key can use, newest first. Filter with contains, such as gpt or embedding.",
+      "description": "The models your key can use, newest first; filter with contains (gpt, embedding, image), or get one model by id.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -449,6 +1575,13 @@
             "examples": [
               "gpt"
             ]
+          },
+          "id": {
+            "type": "string",
+            "description": "Get only this model",
+            "examples": [
+              "ft:gpt-4.1-mini-2025-04-14:acme::BA2z"
+            ]
           }
         },
         "additionalProperties": false,
@@ -456,6 +1589,9 @@
           {},
           {
             "contains": "embedding"
+          },
+          {
+            "id": "gpt-5.2"
           }
         ]
       },
@@ -500,6 +1636,1570 @@
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "generateImage",
+      "title": "Generate an image",
+      "description": "Generate images from a prompt with a GPT Image model; the images come back as image content blocks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "What to draw, up to 32,000 characters",
+            "minLength": 1,
+            "examples": [
+              "A watercolor fox in a snowy forest"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "GPT Image model, such as gpt-image-2, gpt-image-2.5-sunburst, gpt-image-2.5-flare, gpt-image-1.5, gpt-image-1-mini",
+            "default": "gpt-image-2"
+          },
+          "n": {
+            "type": "integer",
+            "description": "How many images",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "size": {
+            "type": "string",
+            "description": "1024x1024, 1536x1024, 1024x1536, auto, or WIDTHxHEIGHT (multiples of 16) on gpt-image-2 models",
+            "examples": [
+              "1536x1024"
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "auto"
+            ],
+            "description": "Rendering quality; xhigh and max on gpt-image-2.5 models"
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "transparent",
+              "opaque",
+              "auto"
+            ],
+            "description": "transparent needs png or webp"
+          },
+          "outputFormat": {
+            "type": "string",
+            "enum": [
+              "png",
+              "webp",
+              "jpeg",
+              "gif",
+              "svg"
+            ],
+            "description": "Default png; gif and svg need access to their previews"
+          },
+          "outputCompression": {
+            "type": "integer",
+            "description": "0–100, for webp and jpeg",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "moderation": {
+            "type": "string",
+            "enum": [
+              "low",
+              "auto"
+            ],
+            "description": "Content filtering"
+          },
+          "frameCount": {
+            "type": "integer",
+            "description": "GIF frames, 2–16",
+            "minimum": 2,
+            "maximum": 16
+          },
+          "frameDurationMs": {
+            "type": "integer",
+            "description": "Delay per GIF frame",
+            "minimum": 20
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "prompt": "A watercolor fox in a snowy forest",
+            "size": "1536x1024",
+            "quality": "high"
+          },
+          {
+            "prompt": "A flat app icon of a paper plane",
+            "background": "transparent",
+            "outputFormat": "png"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "created": {
+            "type": "integer"
+          },
+          "images": {
+            "type": "array",
+            "description": "Each image; the bytes follow as image content blocks (a resource_link when OpenAI gives a URL)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mimeType": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "revisedPrompt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "size": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "background": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "model",
+          "created",
+          "images"
+        ],
+        "examples": [
+          {
+            "model": "gpt-image-2",
+            "created": 1767225600,
+            "images": [
+              {
+                "mimeType": "image/png",
+                "bytes": 1482204
+              }
+            ],
+            "size": "1024x1024",
+            "quality": "medium",
+            "background": "opaque",
+            "usage": {
+              "inputTokens": 18,
+              "outputTokens": 1056,
+              "totalTokens": 1074
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "editImage",
+      "title": "Edit an image",
+      "description": "Edit or combine up to 16 images following a prompt, with an optional mask; the results come back as image content blocks.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "The edit to make",
+            "minLength": 1,
+            "examples": [
+              "Put a red scarf on the fox"
+            ]
+          },
+          "images": {
+            "type": "array",
+            "description": "Images to edit, each an https URL, a data: URL or an OpenAI file id (file-…)",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "examples": [
+              [
+                "https://example.com/fox.png"
+              ]
+            ]
+          },
+          "image": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "One more image as base64 (CLI: -f image=fox.png)"
+          },
+          "mask": {
+            "type": "string",
+            "description": "A PNG whose transparent areas mark where to edit the first image: URL, data: URL or file id"
+          },
+          "maskData": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "The mask as base64 (CLI: -f maskData=mask.png)"
+          },
+          "model": {
+            "type": "string",
+            "description": "GPT Image model, such as gpt-image-2, gpt-image-2.5-sunburst, gpt-image-2.5-flare, gpt-image-1.5, gpt-image-1-mini",
+            "default": "gpt-image-2"
+          },
+          "n": {
+            "type": "integer",
+            "description": "How many images",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "size": {
+            "type": "string",
+            "description": "1024x1024, 1536x1024, 1024x1536, auto, or WIDTHxHEIGHT (multiples of 16) on gpt-image-2 models",
+            "examples": [
+              "1536x1024"
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "auto"
+            ],
+            "description": "Rendering quality; xhigh and max on gpt-image-2.5 models"
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "transparent",
+              "opaque",
+              "auto"
+            ],
+            "description": "transparent needs png or webp"
+          },
+          "outputFormat": {
+            "type": "string",
+            "enum": [
+              "png",
+              "webp",
+              "jpeg",
+              "gif",
+              "svg"
+            ],
+            "description": "Default png; gif and svg need access to their previews"
+          },
+          "outputCompression": {
+            "type": "integer",
+            "description": "0–100, for webp and jpeg",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "moderation": {
+            "type": "string",
+            "enum": [
+              "low",
+              "auto"
+            ],
+            "description": "Content filtering"
+          },
+          "inputFidelity": {
+            "type": "string",
+            "enum": [
+              "high",
+              "low"
+            ],
+            "description": "How closely to keep faces and style (gpt-image-1.5; omit on gpt-image-2)"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "prompt": "Put a red scarf on the fox",
+            "images": [
+              "https://example.com/fox.png"
+            ]
+          },
+          {
+            "prompt": "Combine these into a gift basket",
+            "images": [
+              "file-abc",
+              "file-def"
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "created": {
+            "type": "integer"
+          },
+          "images": {
+            "type": "array",
+            "description": "Each image; the bytes follow as image content blocks (a resource_link when OpenAI gives a URL)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mimeType": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "revisedPrompt": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "size": {
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "background": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "model",
+          "created",
+          "images"
+        ],
+        "examples": [
+          {
+            "model": "gpt-image-2",
+            "created": 1767225600,
+            "images": [
+              {
+                "mimeType": "image/png",
+                "bytes": 1482204
+              }
+            ],
+            "size": "1024x1024",
+            "quality": "medium",
+            "background": "opaque",
+            "usage": {
+              "inputTokens": 18,
+              "outputTokens": 1056,
+              "totalTokens": 1074
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "checkProvenance",
+      "title": "Check content provenance",
+      "description": "Check an image or audio file for OpenAI's provenance signals (C2PA metadata, SynthID watermark).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "The image (PNG, JPEG, WebP, GIF) or audio file as base64 (CLI: -f data=photo.png)"
+          },
+          "filename": {
+            "type": "string",
+            "description": "Its name, such as photo.png; default from its type"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "data": "iVBORw0KGgoAAAANSUhEUgAA…",
+            "filename": "photo.png"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "detected": {
+            "type": "boolean",
+            "description": "Whether any signal was detected. not_detected does not prove the file was not made by OpenAI: metadata can be stripped"
+          },
+          "results": {
+            "type": "array",
+            "description": "Each signal as OpenAI reports it: type (c2pa, synthid), outcome, model, generated_at, issuer, validation_state",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "detected",
+          "results"
+        ],
+        "examples": [
+          {
+            "detected": true,
+            "results": [
+              {
+                "type": "c2pa",
+                "outcome": "detected",
+                "model": "gpt-image-2",
+                "generated_at": "2026-11-02T10:00:00Z",
+                "issuer": "OpenAI",
+                "validation_state": "trusted"
+              },
+              {
+                "type": "synthid",
+                "outcome": "detected"
+              }
+            ]
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "speak",
+      "title": "Speak text",
+      "description": "Turn text into speech; the audio comes back as an audio content block.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "The text to speak, up to 4096 characters",
+            "minLength": 1,
+            "maxLength": 4096,
+            "examples": [
+              "Your order has shipped."
+            ]
+          },
+          "voice": {
+            "description": "alloy, ash, ballad, coral, echo, fable, onyx, nova, sage, shimmer, verse, marin or cedar; or a custom voice {\"id\":\"voice_…\"}",
+            "default": "marin",
+            "examples": [
+              "cedar"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "gpt-4o-mini-tts, tts-1 or tts-1-hd (OpenAI shuts them down on 2027-01-06)",
+            "default": "gpt-4o-mini-tts"
+          },
+          "instructions": {
+            "type": "string",
+            "description": "How to speak: tone, pace, accent (not tts-1)",
+            "examples": [
+              "Warm and upbeat."
+            ]
+          },
+          "responseFormat": {
+            "type": "string",
+            "enum": [
+              "mp3",
+              "opus",
+              "aac",
+              "flac",
+              "wav",
+              "pcm"
+            ],
+            "default": "mp3",
+            "description": "Audio format"
+          },
+          "speed": {
+            "type": "number",
+            "description": "0.25 to 4",
+            "minimum": 0.25,
+            "maximum": 4
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "input": "Your order has shipped.",
+            "voice": "cedar",
+            "instructions": "Warm and upbeat."
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "voice": {
+            "description": "The voice used"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "voice",
+          "mimeType",
+          "bytes"
+        ],
+        "examples": [
+          {
+            "model": "gpt-4o-mini-tts",
+            "voice": "cedar",
+            "mimeType": "audio/mpeg",
+            "bytes": 48216
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "transcribe",
+      "title": "Transcribe audio",
+      "description": "Turn speech into text in its own language, optionally with timestamps or speakers.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "audio": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "The audio as base64: flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav or webm (CLI: -f audio=call.mp3)"
+          },
+          "filename": {
+            "type": "string",
+            "description": "Its name with extension, such as call.m4a; default from its type"
+          },
+          "model": {
+            "type": "string",
+            "description": "gpt-transcribe, gpt-4o-transcribe, gpt-4o-mini-transcribe, gpt-4o-transcribe-diarize or whisper-1",
+            "default": "gpt-transcribe"
+          },
+          "language": {
+            "type": "string",
+            "description": "ISO-639-1 code of the audio's language",
+            "examples": [
+              "en"
+            ]
+          },
+          "languages": {
+            "type": "array",
+            "description": "Possible languages (gpt-transcribe)",
+            "items": {
+              "type": "string"
+            }
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Spelling hints or the previous segment"
+          },
+          "keywords": {
+            "type": "array",
+            "description": "Words and names to get right (gpt-transcribe)",
+            "items": {
+              "type": "string"
+            }
+          },
+          "responseFormat": {
+            "type": "string",
+            "enum": [
+              "json",
+              "text",
+              "srt",
+              "verbose_json",
+              "vtt",
+              "diarized_json"
+            ],
+            "description": "Default json; which ones a model takes varies"
+          },
+          "temperature": {
+            "type": "number",
+            "description": "0 to 1",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "timestampGranularities": {
+            "type": "array",
+            "description": "word and/or segment, with verbose_json",
+            "items": {
+              "type": "string"
+            }
+          },
+          "include": {
+            "type": "array",
+            "description": "logprobs, with json",
+            "items": {
+              "type": "string"
+            }
+          },
+          "chunkingStrategy": {
+            "description": "\"auto\" or {\"type\":\"server_vad\",…}; needed by gpt-4o-transcribe-diarize past 30 s"
+          },
+          "knownSpeakerNames": {
+            "type": "array",
+            "description": "Up to 4 speaker names, with diarization",
+            "items": {
+              "type": "string"
+            }
+          },
+          "knownSpeakerReferences": {
+            "type": "array",
+            "description": "Their 2–10 s samples as data: URLs, in the same order",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "audio"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "audio": "SUQzBAAAAAAA…",
+            "filename": "call.mp3",
+            "language": "en"
+          },
+          {
+            "audio": "SUQzBAAAAAAA…",
+            "model": "whisper-1",
+            "responseFormat": "srt"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "OpenAI's transcript: text, and with json/verbose_json/diarized_json also usage, language, duration, segments, words, logprobs as the API sends them",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "examples": [
+          {
+            "text": "Hi, this is Ada from support.",
+            "usage": {
+              "type": "tokens",
+              "input_tokens": 64,
+              "output_tokens": 9,
+              "total_tokens": 73
+            }
+          },
+          {
+            "text": "1\n00:00:00,000 --> 00:00:02,100\nHi, this is Ada from support.\n"
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "translate",
+      "title": "Translate audio to English",
+      "description": "Turn speech in any language into English text (whisper-1, which OpenAI shuts down on 2027-02-26).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "audio": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "The audio as base64: flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav or webm (CLI: -f audio=call.mp3)"
+          },
+          "filename": {
+            "type": "string",
+            "description": "Its name with extension, such as call.m4a; default from its type"
+          },
+          "model": {
+            "type": "string",
+            "description": "Only whisper-1",
+            "default": "whisper-1"
+          },
+          "prompt": {
+            "type": "string",
+            "description": "English text to guide the style"
+          },
+          "responseFormat": {
+            "type": "string",
+            "enum": [
+              "json",
+              "text",
+              "srt",
+              "verbose_json",
+              "vtt"
+            ],
+            "description": "Default json"
+          },
+          "temperature": {
+            "type": "number",
+            "description": "0 to 1",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "audio"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "audio": "T2dnUwACAAAA…",
+            "filename": "nachricht.ogg"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "OpenAI's transcript: text, and with json/verbose_json/diarized_json also usage, language, duration, segments, words, logprobs as the API sends them",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "examples": [
+          {
+            "text": "Hello, I will be ten minutes late."
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "files",
+      "title": "Manage files",
+      "description": "Upload a file from base64, list, get or delete files, or read a file's content (batch output, code interpreter output, uploads).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "upload",
+              "list",
+              "get",
+              "delete",
+              "content"
+            ],
+            "description": "What to do"
+          },
+          "fileId": {
+            "type": "string",
+            "description": "The file id (get, delete, content)",
+            "examples": [
+              "file-6F2ksmvXxt4VdoqmHRw6kL"
+            ]
+          },
+          "data": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "upload: the file as base64 (CLI: -f data=rows.jsonl)"
+          },
+          "filename": {
+            "type": "string",
+            "description": "upload: its name with extension, such as rows.jsonl"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "assistants",
+              "batch",
+              "fine-tune",
+              "vision",
+              "user_data",
+              "evals"
+            ],
+            "description": "upload: what it is for; list: only these"
+          },
+          "expiresAfterSeconds": {
+            "type": "integer",
+            "description": "upload: delete it this long after creation (3600 to 2592000)",
+            "minimum": 3600,
+            "maximum": 2592000
+          },
+          "after": {
+            "type": "string",
+            "description": "List after this id (the last id of the previous page)"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Most items to list",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "description": "Sort by creation time"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "upload",
+            "data": "eyJjdXN0b21faWQiOiAiMSJ9Cg==",
+            "filename": "requests.jsonl",
+            "purpose": "batch"
+          },
+          {
+            "action": "list",
+            "purpose": "batch",
+            "limit": 10
+          },
+          {
+            "action": "content",
+            "fileId": "file-6F2ksmvXxt4VdoqmHRw6kL"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "content answers {mimeType, bytes, text} for text files and {mimeType, bytes} plus an image or resource content block with the bytes otherwise (a file larger than the host's response limit, 16 MiB by default, is a tool error); the other actions answer with OpenAI's own object for the action, unchanged (snake_case), base64 removed: the resource, a list ({data, has_more, first_id, last_id}), or {id, deleted: true}.",
+        "examples": [
+          {
+            "id": "file-6F2ksmvXxt4VdoqmHRw6kL",
+            "object": "file",
+            "bytes": 24,
+            "created_at": 1767225600,
+            "filename": "requests.jsonl",
+            "purpose": "batch",
+            "status": "processed"
+          },
+          {
+            "mimeType": "application/jsonl",
+            "bytes": 24,
+            "text": "{\"custom_id\": \"1\"}\n"
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "vectorStores",
+      "title": "Manage vector stores",
+      "description": "Create, list, update, delete and search vector stores (for the file_search tool), and add, list, update or remove their files and file batches.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "list",
+              "get",
+              "update",
+              "delete",
+              "search",
+              "addFile",
+              "listFiles",
+              "getFile",
+              "updateFile",
+              "deleteFile",
+              "fileContent",
+              "addFiles",
+              "getBatch",
+              "cancelBatch",
+              "listBatchFiles"
+            ],
+            "description": "What to do"
+          },
+          "vectorStoreId": {
+            "type": "string",
+            "description": "The vector store id (all but create and list)",
+            "examples": [
+              "vs_68af…"
+            ]
+          },
+          "fileId": {
+            "type": "string",
+            "description": "A file id (addFile, getFile, updateFile, deleteFile, fileContent)"
+          },
+          "batchId": {
+            "type": "string",
+            "description": "A file batch id (getBatch, cancelBatch, listBatchFiles)"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name (create, update)"
+          },
+          "description": {
+            "type": "string",
+            "description": "What it holds (create)"
+          },
+          "fileIds": {
+            "type": "array",
+            "description": "Files to add (create, addFiles)",
+            "items": {
+              "type": "string"
+            }
+          },
+          "files": {
+            "type": "array",
+            "description": "Files with their own attributes or chunking (addFiles): [{\"file_id\":…,\"attributes\":…}]",
+            "items": {
+              "type": "object"
+            }
+          },
+          "expiresAfter": {
+            "type": "object",
+            "description": "{\"anchor\":\"last_active_at\",\"days\":7} (create, update)"
+          },
+          "chunkingStrategy": {
+            "type": "object",
+            "description": "{\"type\":\"auto\"} or {\"type\":\"static\",\"static\":{\"max_chunk_size_tokens\":800,\"chunk_overlap_tokens\":400}}"
+          },
+          "attributes": {
+            "type": "object",
+            "description": "Up to 16 filterable attributes of a file (addFile, updateFile, addFiles)"
+          },
+          "metadata": {
+            "type": "object",
+            "description": "String pairs to tag it with",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "query": {
+            "description": "search: the text, or several",
+            "examples": [
+              "refund policy"
+            ]
+          },
+          "filters": {
+            "type": "object",
+            "description": "search: attribute filter, such as {\"type\":\"eq\",\"key\":\"lang\",\"value\":\"en\"}"
+          },
+          "maxNumResults": {
+            "type": "integer",
+            "description": "search: 1 to 50",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "rankingOptions": {
+            "type": "object",
+            "description": "search: {\"ranker\":\"auto\",\"score_threshold\":0.5}"
+          },
+          "rewriteQuery": {
+            "type": "boolean",
+            "description": "search: let the model rewrite the query"
+          },
+          "before": {
+            "type": "string",
+            "description": "List before this id"
+          },
+          "filter": {
+            "type": "string",
+            "enum": [
+              "in_progress",
+              "completed",
+              "failed",
+              "cancelled"
+            ],
+            "description": "listFiles, listBatchFiles: only files in this state"
+          },
+          "after": {
+            "type": "string",
+            "description": "List after this id (the last id of the previous page)"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Most items to list",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "description": "Sort by creation time"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "create",
+            "name": "Support docs",
+            "fileIds": [
+              "file-6F2ksmvXxt4VdoqmHRw6kL"
+            ]
+          },
+          {
+            "action": "search",
+            "vectorStoreId": "vs_68af",
+            "query": "refund policy",
+            "maxNumResults": 3
+          },
+          {
+            "action": "addFile",
+            "vectorStoreId": "vs_68af",
+            "fileId": "file-6F2ksmvXxt4VdoqmHRw6kL",
+            "attributes": {
+              "lang": "en"
+            }
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "OpenAI's own object for the action, unchanged (snake_case), base64 removed: the resource, a list ({data, has_more, first_id, last_id}), or {id, deleted: true}.",
+        "examples": [
+          {
+            "id": "vs_68af",
+            "object": "vector_store",
+            "name": "Support docs",
+            "status": "in_progress",
+            "file_counts": {
+              "in_progress": 1,
+              "completed": 0,
+              "failed": 0,
+              "cancelled": 0,
+              "total": 1
+            }
+          },
+          {
+            "object": "vector_store.search_results.page",
+            "search_query": [
+              "refund policy"
+            ],
+            "data": [
+              {
+                "file_id": "file-6F2k",
+                "filename": "policy.pdf",
+                "score": 0.91,
+                "attributes": {
+                  "lang": "en"
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Refunds within 30 days…"
+                  }
+                ]
+              }
+            ],
+            "has_more": false,
+            "next_page": null
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "batches",
+      "title": "Manage batches",
+      "description": "Run many requests from an uploaded JSONL file at half price within a completion window, and get, list or cancel batches.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "list",
+              "get",
+              "cancel"
+            ],
+            "description": "What to do"
+          },
+          "batchId": {
+            "type": "string",
+            "description": "The batch id (get, cancel)",
+            "examples": [
+              "batch_68af…"
+            ]
+          },
+          "inputFileId": {
+            "type": "string",
+            "description": "create: a JSONL file uploaded with purpose batch"
+          },
+          "endpoint": {
+            "type": "string",
+            "enum": [
+              "/v1/responses",
+              "/v1/chat/completions",
+              "/v1/embeddings",
+              "/v1/completions",
+              "/v1/moderations",
+              "/v1/images/generations",
+              "/v1/images/edits"
+            ],
+            "description": "create: the endpoint every line calls"
+          },
+          "completionWindow": {
+            "type": "string",
+            "description": "create: how long it may take; default 24h",
+            "default": "24h"
+          },
+          "metadata": {
+            "type": "object",
+            "description": "String pairs to tag it with",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "outputExpiresAfter": {
+            "type": "object",
+            "description": "create: {\"anchor\":\"created_at\",\"seconds\":…} for the output files"
+          },
+          "after": {
+            "type": "string",
+            "description": "List after this id (the last id of the previous page)"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Most items to list",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "create",
+            "inputFileId": "file-6F2ksmvXxt4VdoqmHRw6kL",
+            "endpoint": "/v1/responses"
+          },
+          {
+            "action": "get",
+            "batchId": "batch_68af"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "OpenAI's own object for the action, unchanged (snake_case), base64 removed: the resource, a list ({data, has_more, first_id, last_id}), or {id, deleted: true}. Read results with files content on output_file_id.",
+        "examples": [
+          {
+            "id": "batch_68af",
+            "object": "batch",
+            "endpoint": "/v1/responses",
+            "status": "completed",
+            "input_file_id": "file-6F2k",
+            "output_file_id": "file-9Hq1",
+            "error_file_id": null,
+            "request_counts": {
+              "total": 100,
+              "completed": 100,
+              "failed": 0
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "fineTuning",
+      "title": "Manage fine-tuning",
+      "description": "Create, list, get, pause, resume or cancel fine-tuning jobs, read their events and checkpoints, run or validate graders, and delete a fine-tuned model.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "list",
+              "get",
+              "cancel",
+              "pause",
+              "resume",
+              "events",
+              "checkpoints",
+              "runGrader",
+              "validateGrader",
+              "deleteModel"
+            ],
+            "description": "What to do"
+          },
+          "jobId": {
+            "type": "string",
+            "description": "The job id (get, cancel, pause, resume, events, checkpoints)",
+            "examples": [
+              "ftjob_68af…"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "create: the base model, such as gpt-4.1-mini-2025-04-14; deleteModel: the fine-tuned model"
+          },
+          "trainingFile": {
+            "type": "string",
+            "description": "create: a JSONL file uploaded with purpose fine-tune"
+          },
+          "validationFile": {
+            "type": "string",
+            "description": "create: a validation file"
+          },
+          "method": {
+            "type": "object",
+            "description": "create: {\"type\":\"supervised\"|\"dpo\"|\"reinforcement\", …}"
+          },
+          "suffix": {
+            "type": "string",
+            "description": "create: up to 64 characters added to the model name"
+          },
+          "seed": {
+            "type": "integer",
+            "description": "create: for reproducibility"
+          },
+          "metadata": {
+            "type": "object",
+            "description": "create: string pairs; list: only jobs with these pairs",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "hyperparameters": {
+            "type": "object",
+            "description": "create: deprecated, use method"
+          },
+          "integrations": {
+            "type": "array",
+            "description": "create: such as Weights and Biases",
+            "items": {
+              "type": "object"
+            }
+          },
+          "grader": {
+            "type": "object",
+            "description": "runGrader, validateGrader: the grader, such as {\"type\":\"string_check\",\"name\":…,\"input\":\"{{sample.output_text}}\",\"reference\":\"{{item.answer}}\",\"operation\":\"eq\"}"
+          },
+          "modelSample": {
+            "type": "string",
+            "description": "runGrader: the model output to grade"
+          },
+          "item": {
+            "type": "object",
+            "description": "runGrader: the dataset item the grader templates read"
+          },
+          "after": {
+            "type": "string",
+            "description": "List after this id (the last id of the previous page)"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Most items to list",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "create",
+            "model": "gpt-4.1-mini-2025-04-14",
+            "trainingFile": "file-6F2ksmvXxt4VdoqmHRw6kL",
+            "suffix": "support"
+          },
+          {
+            "action": "events",
+            "jobId": "ftjob_68af",
+            "limit": 20
+          },
+          {
+            "action": "runGrader",
+            "grader": {
+              "type": "string_check",
+              "name": "exact",
+              "input": "{{sample.output_text}}",
+              "reference": "{{item.answer}}",
+              "operation": "eq"
+            },
+            "modelSample": "Paris",
+            "item": {
+              "answer": "Paris"
+            }
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "OpenAI's own object for the action, unchanged (snake_case), base64 removed: the resource, a list ({data, has_more, first_id, last_id}), or {id, deleted: true}.",
+        "examples": [
+          {
+            "id": "ftjob_68af",
+            "object": "fine_tuning.job",
+            "model": "gpt-4.1-mini-2025-04-14",
+            "status": "running",
+            "fine_tuned_model": null,
+            "training_file": "file-6F2k"
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "containers",
+      "title": "Manage containers",
+      "description": "Create, list, get or delete code interpreter containers, and add (by file id or base64), list, get, read or delete their files.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "create",
+              "list",
+              "get",
+              "delete",
+              "addFile",
+              "listFiles",
+              "getFile",
+              "deleteFile",
+              "fileContent"
+            ],
+            "description": "What to do"
+          },
+          "containerId": {
+            "type": "string",
+            "description": "The container id (all but create and list)",
+            "examples": [
+              "cntr_68af…"
+            ]
+          },
+          "fileId": {
+            "type": "string",
+            "description": "addFile: an OpenAI file id to copy in; getFile, deleteFile, fileContent: the container file id"
+          },
+          "data": {
+            "type": "string",
+            "contentEncoding": "base64",
+            "description": "addFile: a file as base64 instead of fileId (CLI: -f data=data.csv)"
+          },
+          "filename": {
+            "type": "string",
+            "description": "addFile: its name, such as data.csv"
+          },
+          "name": {
+            "type": "string",
+            "description": "create: its name; list: only containers with this name"
+          },
+          "expiresAfter": {
+            "type": "object",
+            "description": "create: {\"anchor\":\"last_active_at\",\"minutes\":20}"
+          },
+          "fileIds": {
+            "type": "array",
+            "description": "create: files to copy in",
+            "items": {
+              "type": "string"
+            }
+          },
+          "memoryLimit": {
+            "type": "string",
+            "enum": [
+              "1g",
+              "4g",
+              "16g",
+              "64g"
+            ],
+            "description": "create: memory"
+          },
+          "networkPolicy": {
+            "type": "object",
+            "description": "create: outbound network access"
+          },
+          "skills": {
+            "type": "array",
+            "description": "create: skills to mount",
+            "items": {
+              "type": "object"
+            }
+          },
+          "after": {
+            "type": "string",
+            "description": "List after this id (the last id of the previous page)"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Most items to list",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "order": {
+            "type": "string",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "description": "Sort by creation time"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "action": "create",
+            "name": "analysis",
+            "memoryLimit": "4g"
+          },
+          {
+            "action": "addFile",
+            "containerId": "cntr_68af",
+            "data": "YSxiCjEsMgo=",
+            "filename": "data.csv"
+          },
+          {
+            "action": "fileContent",
+            "containerId": "cntr_68af",
+            "fileId": "cfile_68b0"
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "description": "fileContent answers as files content does (text in text, else the bytes in a content block); the other actions answer with OpenAI's own object for the action, unchanged (snake_case), base64 removed: the resource, a list ({data, has_more, first_id, last_id}), or {id, deleted: true}.",
+        "examples": [
+          {
+            "id": "cntr_68af",
+            "object": "container",
+            "name": "analysis",
+            "status": "running",
+            "memory_limit": "4g"
+          },
+          {
+            "mimeType": "image/png",
+            "bytes": 48213
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
         "openWorldHint": true
       }
     }
