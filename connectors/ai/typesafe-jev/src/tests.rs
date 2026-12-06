@@ -309,12 +309,17 @@ fn bad_input_is_refused_before_anything_is_sent() {
         ),
         (
             "ask",
-            json!({ "state": "x", "questions": { "b": { "type": "box" } } }),
+            json!({ "state": "x", "questions": { "v": { "type": "video" } } }),
         ),
         (
             "ask",
-            json!({ "state": "x", "questions": { "n": { "type": "noul", "criteria": { "true": "y" } } } }),
+            json!({ "state": "x", "questions": { "b": { "type": "box", "criteria": ["a"] } } }),
         ),
+        (
+            "check",
+            json!({ "state": "x", "question": "q?", "images": { "a": 1 } }),
+        ),
+        ("locate", json!({ "target": "a mug" })),
         ("listModels", json!({ "contains": "jev" })),
     ] {
         let answer = call(tool, &body, &mut transport);
@@ -376,6 +381,7 @@ fn every_tool_reports_the_api_refusing() {
             json!({ "state": "x", "questions": { "n": { "type": "noul" } } }),
         ),
         ("listModels", json!({})),
+        ("locate", json!({ "image": PNG, "target": "a mug" })),
     ] {
         let mut transport = FakeTransport::answering([(422, refusal)]);
         let answer = call(tool, &body, &mut transport).unwrap();
@@ -432,7 +438,404 @@ fn ships_its_skill_and_a_complete_manifest() {
     let skill = TypeSafeJev::skills()
         .read("skill://jev-questions/SKILL.md")
         .expect("the skill");
-    for tool in ["check", "classify", "score", "ask", "listModels"] {
+    for tool in ["check", "classify", "score", "locate", "ask", "listModels"] {
         assert!(skill.contains(&format!("## {tool}")), "{tool}");
     }
+}
+
+/// A white 280 × 280 PNG, the smallest size the API takes.
+const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAARgAAAEYCAAAAACi5bZQAAABXElEQVR42u3QAQ0AAAwCIPuX1gJP8EEEUk5RIEaMGDFixIgRI0aMGMSIESNGjBgxYsSIEYMYMWLEiBEjRowYMWIQI0aMGDFixIgRI0YMYsSIESNGjBgxYsSIEYMYMWLEiBEjRowYMWIQI0aMGDFixIgRI0YMYsSIESNGjBgxYsSIQYwYMWLEiBEjRowYMYgRI0aMGDFixIgRI0YMYsSIESNGjBgxYsSIQYwYMWLEiBEjRowYMYgRI0aMGDFixIgRIwYxYsSIESNGjBgxYsSIQYwYMWLEiBEjRowYMYgRI0aMGDFixIgRIwYxYsSIESNGjBgxYsQgRowYMWLEiBEjRowYxIgRI0aMGDFixIgRIwYxYsSIESNGjBgxYsQgRowYMWLEiBEjRowYxIgRI0aMGDFixIgRgxgxYsSIESNGjBgxYsQoECNGjBgxYsSIESNGDGLEiBEjRowYMWK+G5X/H6AJTpTJAAAAAElFTkSuQmCC";
+
+fn png_asset() -> Value {
+    json!({ "type": "image", "format": "png", "data_base64": PNG })
+}
+
+#[test]
+fn pictures_go_as_assets_with_the_images_header() {
+    let api_answer = answered(&json!({ "type": "noul", "noul": 0.9 }));
+    let mut transport = FakeTransport::answering([(200, api_answer.as_str())]);
+    // A data: URL with line breaks, as an agent may paste it.
+    let pasted = format!("data:image/png;base64,{}\n{}", &PNG[..100], &PNG[100..]);
+    let answer = call(
+        "check",
+        &json!({
+            "state": { "door": "7c1e-door" },
+            "question": { "ask": "Is there a person at `door`?", "like": "9a21-badge" },
+            "images": { "7c1e-door": pasted, "9a21-badge": PNG },
+            "longContext": true
+        }),
+        &mut transport,
+    )
+    .unwrap();
+
+    assert_eq!(
+        transport.header(0, "TypeSafe-Danger-Zone-Images"),
+        Some("true")
+    );
+    assert_eq!(
+        transport.header(0, "TypeSafe-Danger-Zone-Long-Context"),
+        Some("true")
+    );
+    assert_eq!(
+        transport.body(0),
+        json!({
+            "model": "jev-latest",
+            "state": { "door": "7c1e-door" },
+            "questions": { "answer": {
+                "type": "noul",
+                "instructions": { "ask": "Is there a person at `door`?", "like": "9a21-badge" }
+            } },
+            "assets": { "7c1e-door": png_asset(), "9a21-badge": png_asset() }
+        })
+    );
+    assert_eq!(structured_of(&answer)["probability"], 0.9);
+}
+
+#[test]
+fn without_pictures_or_long_context_no_danger_zone_header_is_sent() {
+    let api_answer = answered(&json!({ "type": "noul", "noul": 0.9 }));
+    let mut transport = FakeTransport::answering([(200, api_answer.as_str())]);
+    call(
+        "check",
+        &json!({ "state": "x", "question": "q?", "images": {}, "longContext": false }),
+        &mut transport,
+    )
+    .unwrap();
+    assert_eq!(transport.header(0, "TypeSafe-Danger-Zone-Images"), None);
+    assert_eq!(
+        transport.header(0, "TypeSafe-Danger-Zone-Long-Context"),
+        None
+    );
+    assert!(transport.body(0).get("assets").is_none());
+}
+
+#[test]
+fn pictures_may_define_options_and_levels_and_jpeg_is_read_as_jpg() {
+    let jpeg = mesher_connectors_kit::media::encode_base64(&[0xFF, 0xD8, 0xFF, 0xE0, 0, 16]);
+    let choice = answered(&json!({
+        "type": "choice", "choice": "fist", "confidence": 0.8,
+        "probabilities": { "thumbs_up": 0.1, "fist": 0.9 }
+    }));
+    let grade = answered(&json!({
+        "type": "score", "score": 1.0, "confidence": 0.7,
+        "probabilities": { "0": 0.1, "1": 0.9 }, "legend": { "0": "closed", "1": "e1-open" }
+    }));
+    let mut transport = FakeTransport::answering([(200, choice.as_str()), (200, grade.as_str())]);
+    let options = json!({
+        "thumbs_up": "b2-thumb",
+        "fist": { "description": "A closed hand", "examples": ["b3-fist"] },
+        "none": null
+    });
+    call(
+        "classify",
+        &json!({
+            "state": "b1-cam", "options": options,
+            "images": { "b1-cam": jpeg, "b2-thumb": PNG, "b3-fist": PNG }
+        }),
+        &mut transport,
+    )
+    .unwrap();
+    let levels = json!(["closed", { "open": "e1-open" }]);
+    call(
+        "score",
+        &json!({ "state": "b1-cam", "levels": levels, "images": { "b1-cam": PNG, "e1-open": PNG } }),
+        &mut transport,
+    )
+    .unwrap();
+
+    let sent = transport.body(0);
+    assert_eq!(sent["questions"]["answer"]["criteria"], options);
+    assert_eq!(sent["assets"]["b1-cam"]["format"], "jpg");
+    assert_eq!(sent["assets"]["b1-cam"]["data_base64"], jpeg);
+    assert_eq!(transport.body(1)["questions"]["answer"]["criteria"], levels);
+}
+
+#[test]
+fn pictures_the_api_would_refuse_are_refused_before_sending() {
+    let mut transport = FakeTransport::default();
+    let gif = mesher_connectors_kit::media::encode_base64(b"GIF89a....");
+    let mut huge = b"\x89PNG\r\n\x1a\n".to_vec();
+    huge.resize(images::MAX_IMAGE_BYTES + 1, 0);
+    let huge = mesher_connectors_kit::media::encode_base64(&huge);
+    let long = "r".repeat(images::MAX_REFERENCE_BYTES + 1);
+    let many: serde_json::Map<String, Value> = (0..65)
+        .map(|n| (format!("{n:0>1024}"), json!(PNG)))
+        .collect();
+    let check =
+        |state: Value, images: Value| json!({ "state": state, "question": "q?", "images": images });
+    let cases = [
+        (
+            check(json!("x"), json!({ " ": PNG })),
+            "images: a reference cannot be blank",
+        ),
+        (
+            check(json!(long.clone()), json!({ long: PNG })),
+            "images: a reference may have 1024 bytes",
+        ),
+        (
+            check(json!("x"), Value::Object(many)),
+            "images: references may have 65536 bytes together",
+        ),
+        (
+            check(json!({ "ref": "nowhere", "n": 1 }), json!({ "ref": PNG })),
+            "images.ref: write the reference in the state, a question or its criteria",
+        ),
+        (
+            check(json!("p1"), json!({ "p1": "not base64!" })),
+            "images.p1 is not base64: Invalid symbol 33, offset 9.",
+        ),
+        (
+            check(json!(["p1"]), json!({ "p1": gif })),
+            "images.p1: give a PNG or JPEG image",
+        ),
+        (
+            check(json!("p1"), json!({ "p1": huge })),
+            "images.p1: an image may have 16 MiB",
+        ),
+        (
+            json!({ "state": "x", "questions": { "b": { "type": "box", "instructions": "a mug" } } }),
+            "a box question needs a picture: give images",
+        ),
+    ];
+    for (body, message) in cases {
+        let tool = if body.get("questions").is_some() {
+            "ask"
+        } else {
+            "check"
+        };
+        assert_eq!(call(tool, &body, &mut transport), invalid(message));
+    }
+    assert_eq!(transport.sent.len(), 0, "nothing is sent");
+}
+
+#[test]
+fn references_count_in_noul_criteria_and_box_instructions() {
+    let api_answer = json!({
+        "model": "jev-1.14.0",
+        "answers": {
+            "ok": { "type": "noul", "noul": 0.2 },
+            "where": { "type": "box", "box": { "top": 0.1, "bottom": 0.5, "left": 0.2, "right": 0.6 }, "confidence": null }
+        },
+        "usage": { "input_tokens": 300, "output_tokens": 2 }
+    })
+    .to_string();
+    let mut transport = FakeTransport::answering([(200, api_answer.as_str())]);
+    let questions = json!({
+        "ok": { "type": "noul", "instructions": "Assembled right?",
+                "criteria": { "true": { "examples": ["c1-good"] } } },
+        "where": { "type": "box", "instructions": "the part like c2-part" }
+    });
+    let answer = call(
+        "ask",
+        &json!({
+            "state": "c0-photo", "questions": questions,
+            "images": { "c0-photo": PNG, "c1-good": PNG, "c2-part": PNG }
+        }),
+        &mut transport,
+    )
+    .unwrap();
+
+    assert_eq!(transport.body(0)["questions"], questions);
+    assert_eq!(
+        transport.header(0, "TypeSafe-Danger-Zone-Images"),
+        Some("true")
+    );
+    assert_eq!(
+        structured_of(&answer)["answers"]["where"],
+        json!({ "type": "box", "box": { "top": 0.1, "bottom": 0.5, "left": 0.2, "right": 0.6 }, "confidence": null })
+    );
+}
+
+fn located(confidence: &Value) -> String {
+    json!({
+        "model": "jev-1.14.0",
+        "answers": {
+            "box": { "type": "box", "box": { "top": 0.25, "bottom": 0.82, "left": 0.44, "right": 0.84 }, "confidence": confidence },
+            "present": { "type": "noul", "noul": 0.97 }
+        },
+        "usage": { "input_tokens": 290, "output_tokens": 2 }
+    })
+    .to_string()
+}
+
+#[test]
+fn locate_boxes_the_target_and_asks_whether_it_is_there() {
+    let first = located(&json!(0.92));
+    let second = located(&Value::Null);
+    let mut transport = FakeTransport::answering([(200, first.as_str()), (200, second.as_str())]);
+    let answer = call(
+        "locate",
+        &json!({ "image": PNG, "target": "the coffee mug" }),
+        &mut transport,
+    )
+    .unwrap();
+    let with_picture = call(
+        "locate",
+        &json!({
+            "image": PNG, "target": "the person who matches f1-badge",
+            "images": { "f1-badge": PNG }, "model": "jev-1.14.0"
+        }),
+        &mut transport,
+    )
+    .unwrap();
+
+    assert_eq!(
+        transport.header(0, "TypeSafe-Danger-Zone-Images"),
+        Some("true")
+    );
+    let reference = "e0c5a7f2-mesher-locate-image";
+    assert_eq!(
+        transport.body(0),
+        json!({
+            "model": "jev-latest",
+            "state": reference,
+            "questions": {
+                "box": { "type": "box", "instructions": "the coffee mug" },
+                "present": { "type": "noul", "instructions": {
+                    "question": "Is this in the image?", "target": "the coffee mug"
+                } }
+            },
+            "assets": { reference: png_asset() }
+        })
+    );
+    assert_eq!(
+        structured_of(&answer),
+        json!({
+            "box": { "top": 0.25, "bottom": 0.82, "left": 0.44, "right": 0.84 },
+            "confidence": 0.92, "present": 0.97, "model": "jev-1.14.0",
+            "usage": { "inputTokens": 290, "outputTokens": 2 }
+        })
+    );
+    let sent = transport.body(1);
+    assert_eq!(sent["model"], "jev-1.14.0");
+    assert_eq!(
+        sent["assets"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .collect::<Vec<_>>(),
+        ["f1-badge", reference]
+    );
+    assert_eq!(structured_of(&with_picture)["confidence"], Value::Null);
+}
+
+#[test]
+fn an_unreadable_answer_is_an_upstream_failure() {
+    let wrong = answered(&json!({ "type": "noul", "noul": "high" }));
+    let mut transport = FakeTransport::answering([(200, wrong.as_str())]);
+    let answer = call(
+        "check",
+        &json!({ "state": "x", "question": "q?" }),
+        &mut transport,
+    );
+    assert!(
+        matches!(&answer, Err(ConnectorError::Upstream(m)) if m.starts_with("TypeSafe sent an answer that could not be read")),
+        "{answer:?}"
+    );
+    let no_box = json!({ "model": "jev-1.14.0", "answers": {} }).to_string();
+    let mut no_present: Value = serde_json::from_str(&located(&json!(0.5))).unwrap();
+    no_present["answers"]
+        .as_object_mut()
+        .unwrap()
+        .remove("present");
+    for api_answer in [no_box, no_present.to_string()] {
+        let mut transport = FakeTransport::answering([(200, api_answer.as_str())]);
+        assert_eq!(
+            call(
+                "locate",
+                &json!({ "image": PNG, "target": "a mug" }),
+                &mut transport
+            ),
+            Err(ConnectorError::Upstream(
+                "TypeSafe sent no answer to the question".into()
+            )),
+            "{api_answer}"
+        );
+    }
+}
+
+#[test]
+fn one_picture_goes_under_the_image_reference_alongside_images() {
+    let api_answer = answered(&json!({ "type": "noul", "noul": 0.8 }));
+    let mut transport = FakeTransport::answering([(200, api_answer.as_str())]);
+    call(
+        "check",
+        &json!({
+            "state": { "dog": "{{image}}" },
+            "question": "Is the dog in `dog` the one in d1-poster?",
+            "image": PNG,
+            "images": { "d1-poster": PNG }
+        }),
+        &mut transport,
+    )
+    .unwrap();
+    assert_eq!(
+        transport.body(0)["assets"],
+        json!({ "d1-poster": png_asset(), "{{image}}": png_asset() })
+    );
+    assert_eq!(
+        transport.header(0, "TypeSafe-Danger-Zone-Images"),
+        Some("true")
+    );
+}
+
+#[test]
+fn every_question_tool_takes_image_and_refuses_it_twice_or_unused() {
+    let bodies = [
+        ("check", json!({ "state": "{{image}}", "question": "Dog?" })),
+        (
+            "classify",
+            json!({ "state": "{{image}}", "options": ["dog", "cat"] }),
+        ),
+        (
+            "score",
+            json!({ "state": "{{image}}", "levels": ["calm", "wild"] }),
+        ),
+        (
+            "ask",
+            json!({ "state": "{{image}}", "questions": { "b": { "type": "box", "instructions": "the dog" } } }),
+        ),
+    ];
+    let answers = [
+        answered(&json!({ "type": "noul", "noul": 0.9 })),
+        answered(
+            &json!({ "type": "choice", "choice": "dog", "confidence": 0.9, "probabilities": { "dog": 0.95, "cat": 0.05 } }),
+        ),
+        answered(
+            &json!({ "type": "score", "score": 0.2, "confidence": 0.8, "probabilities": { "0": 0.8, "1": 0.2 }, "legend": { "0": "calm", "1": "wild" } }),
+        ),
+        answered(
+            &json!({ "type": "box", "box": { "top": 0.1, "bottom": 0.9, "left": 0.1, "right": 0.9 }, "confidence": 0.7 }),
+        ),
+    ];
+    let mut transport = FakeTransport::answering(answers.iter().map(|a| (200, a.as_str())));
+    for (n, (tool, body)) in bodies.iter().enumerate() {
+        let mut with_image = body.clone();
+        with_image["image"] = json!(PNG);
+        call(tool, &with_image, &mut transport).unwrap();
+        assert_eq!(
+            transport.body(n)["assets"],
+            json!({ "{{image}}": png_asset() }),
+            "{tool}"
+        );
+
+        let mut twice = with_image.clone();
+        twice["images"] = json!({ "{{image}}": PNG });
+        assert_eq!(
+            call(tool, &twice, &mut transport),
+            invalid("images.{{image}}: {{image}} is image's reference; give the picture once"),
+            "{tool}"
+        );
+
+        let mut unused = with_image;
+        unused["state"] = json!("no picture here");
+        assert_eq!(
+            call(tool, &unused, &mut transport),
+            invalid(
+                "images.{{image}}: write the reference in the state, a question or its criteria"
+            ),
+            "{tool}"
+        );
+    }
+    assert_eq!(transport.sent.len(), 4, "refusals send nothing");
 }
