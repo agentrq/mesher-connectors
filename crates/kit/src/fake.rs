@@ -83,6 +83,16 @@ pub fn response(status: u16, body: &str) -> Response {
     }
 }
 
+/// A binary answer with `status`, a `content-type` of `mime` and `body`.
+#[must_use]
+pub fn binary(status: u16, mime: &str, body: &[u8]) -> Response {
+    Response {
+        status,
+        headers: vec![("content-type".to_owned(), mime.to_owned())],
+        body: body.to_vec(),
+    }
+}
+
 /// Inputs set to fixed values.
 #[derive(Debug, Clone, Default)]
 pub struct FakeSettings(Vec<(String, String)>);
