@@ -2,7 +2,7 @@
 
 [mesher.sh](https://mesher.sh) connectors for AI model APIs. Each one is a
 Rust `wasm32-wasip2` component built on
-[mesher-sdk](https://github.com/agentrq/mesher-sdks), and the `mesher` host
+[mesher-sdk](https://crates.io/crates/mesher-sdk), and the `mesher` host
 serves it as an MCP server and as a CLI app. Your API key stays with the host,
 which adds it to each request after the request leaves the component.
 

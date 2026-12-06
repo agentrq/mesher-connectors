@@ -379,7 +379,8 @@ dependencies = [
 [[package]]
 name = "mesher-manifest"
 version = "0.1.0"
-source = "git+https://github.com/agentrq/mesher-sdks#f9c97648ce5ce43446d3007baed40bdd4d400f52"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9874857896135c4973fe19017e7d1ede71d7d899cc7ea4d2f0de783f68d35977"
 dependencies = [
  "semver",
  "serde",
@@ -391,7 +392,8 @@ dependencies = [
 [[package]]
 name = "mesher-sdk"
 version = "0.1.0"
-source = "git+https://github.com/agentrq/mesher-sdks#f9c97648ce5ce43446d3007baed40bdd4d400f52"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "de7a563d077521abe51bb76d0b1fe721253aae9616abd9575bffdc1866eccbb5"
 dependencies = [
  "mesher-sdk-macros",
  "serde",
@@ -403,7 +405,8 @@ dependencies = [
 [[package]]
 name = "mesher-sdk-macros"
 version = "0.1.0"
-source = "git+https://github.com/agentrq/mesher-sdks#f9c97648ce5ce43446d3007baed40bdd4d400f52"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2ab27f89a55d4e6692766d6f02a154859a4d843186a73a2121f0340323450a3"
 dependencies = [
  "mesher-manifest",
  "serde-saphyr",

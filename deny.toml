@@ -27,6 +27,5 @@ confidence-threshold = 0.9
 unused-allowed-license = "allow"
 
 [licenses.private]
-# The crates here are not published to a registry; neither, yet, is
-# mesher-sdk (a git dependency on agentrq/mesher-sdks).
+# The crates here are not published to a registry.
 ignore = true
