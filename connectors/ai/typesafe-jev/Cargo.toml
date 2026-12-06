@@ -1,6 +1,6 @@
 [package]
 name = "typesafe-jev"
-version = "0.1.0"
+version = "0.2.0"
 description = "TypeSafe Jev decision models for mesher.sh"
 edition.workspace = true
 rust-version.workspace = true

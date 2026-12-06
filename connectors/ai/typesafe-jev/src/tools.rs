@@ -10,8 +10,9 @@ use mesher_connectors_kit::{Failure, Transport, fetch, structured};
 use mesher_sdk::{ConnectorError, ToolResponse};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use crate::images::{self, Asset, IMAGES_HEADER, LONG_CONTEXT_HEADER};
 use crate::{Api, PROVIDER};
 
 /// The most options a choice question may have.
@@ -26,28 +27,34 @@ const SYSTEM_ONE: &str = "/v1/systemone";
 /// The name the one-question tools give their question.
 const QUESTION: &str = "answer";
 
-/// A typed question about the state, as the API takes it.
+/// A typed question about the state, as the API takes it. Instructions and
+/// criteria are text or any JSON structure.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Question {
     /// Yes or no; answered with the probability of yes.
     Noul {
-        #[serde(skip_serializing_if = "Option::is_none")]
-        instructions: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        instructions: Option<Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         criteria: Option<NoulCriteria>,
     },
     /// One of named options, each with what it means.
     Choice {
-        #[serde(skip_serializing_if = "Option::is_none")]
-        instructions: Option<String>,
-        criteria: IndexMap<String, String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        instructions: Option<Value>,
+        criteria: IndexMap<String, Value>,
     },
     /// A level on a rubric, lowest first.
     Score {
-        #[serde(skip_serializing_if = "Option::is_none")]
-        instructions: Option<String>,
-        criteria: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        instructions: Option<Value>,
+        criteria: Vec<Value>,
+    },
+    /// Where something is in a picture of the request.
+    Box {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        instructions: Option<Value>,
     },
 }
 
@@ -55,10 +62,10 @@ pub enum Question {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct NoulCriteria {
-    #[serde(rename = "true")]
-    when_true: String,
-    #[serde(rename = "false")]
-    when_false: String,
+    #[serde(rename = "true", default, skip_serializing_if = "Option::is_none")]
+    when_true: Option<Value>,
+    #[serde(rename = "false", default, skip_serializing_if = "Option::is_none")]
+    when_false: Option<Value>,
 }
 
 impl Question {
@@ -74,6 +81,34 @@ impl Question {
             _ => Ok(()),
         }
     }
+
+    /// The values where a picture's reference may occur.
+    fn texts(&self) -> Vec<&Value> {
+        let (instructions, mut texts): (_, Vec<&Value>) = match self {
+            Self::Noul {
+                instructions,
+                criteria,
+            } => (
+                instructions,
+                criteria
+                    .iter()
+                    .flat_map(|c| [&c.when_true, &c.when_false])
+                    .flatten()
+                    .collect(),
+            ),
+            Self::Choice {
+                instructions,
+                criteria,
+            } => (instructions, criteria.values().collect()),
+            Self::Score {
+                instructions,
+                criteria,
+            } => (instructions, criteria.iter().collect()),
+            Self::Box { instructions } => (instructions, Vec::new()),
+        };
+        texts.extend(instructions);
+        texts
+    }
 }
 
 /// The `/v1/systemone` request body.
@@ -82,13 +117,14 @@ struct SystemOne<'a> {
     model: &'a str,
     state: &'a Value,
     questions: &'a IndexMap<String, Question>,
+    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    assets: IndexMap<String, Asset>,
 }
 
-/// A `/v1/systemone` answer, with each question's answer read as `T`; `ask`
-/// returns it as it is.
+/// A `/v1/systemone` answer; `ask` returns it as it is.
 #[derive(Debug, Deserialize, Serialize)]
-struct Answered<T> {
-    answers: IndexMap<String, T>,
+struct Answered {
+    answers: IndexMap<String, Value>,
     model: String,
     #[serde(default)]
     usage: Usage,
@@ -112,41 +148,86 @@ struct Single<T> {
     usage: Usage,
 }
 
-fn invalid(message: impl Into<String>) -> Failure {
+/// What every call sends: the state, its questions, the pictures they
+/// refer to and how.
+#[derive(Debug)]
+struct Call<'a> {
+    state: &'a Value,
+    questions: &'a IndexMap<String, Question>,
+    model: Option<&'a str>,
+    images: &'a IndexMap<String, String>,
+    long_context: bool,
+}
+
+pub(crate) fn invalid(message: impl Into<String>) -> Failure {
     Failure::Connector(ConnectorError::InvalidInput(message.into()))
 }
 
-/// Refuses a state or questions the API would refuse.
-///
-/// Not generic, unlike its caller, so that every check is one function for
-/// coverage, whichever answer type a tool reads.
-fn validate(state: &Value, questions: &IndexMap<String, Question>) -> Result<(), Failure> {
+fn no_answer(detail: &str) -> Failure {
+    Failure::Connector(ConnectorError::Upstream(format!("{PROVIDER} {detail}")))
+}
+
+/// Refuses a state, questions or pictures the API would refuse, and
+/// returns the pictures as assets.
+fn validate(call: &Call<'_>) -> Result<IndexMap<String, Asset>, Failure> {
+    let state = call.state;
     if !(state.is_string() || state.is_object() || state.is_array()) {
         return Err(invalid("state must be text, an object or an array"));
     }
-    if questions.is_empty() {
+    if call.questions.is_empty() {
         return Err(invalid("give at least one question"));
     }
-    questions
+    call.questions
         .iter()
-        .try_for_each(|(name, question)| question.validate(name))
+        .try_for_each(|(name, question)| question.validate(name))?;
+    if call.images.is_empty() && has_box(call.questions) {
+        return Err(invalid("a box question needs a picture: give images"));
+    }
+    let mut texts = vec![state];
+    texts.extend(call.questions.values().flat_map(Question::texts));
+    images::assets(call.images, &texts)
 }
 
-/// Asks `questions` about `state`, after checking what the API would refuse.
-fn system_one<T: DeserializeOwned>(
+fn has_box(questions: &IndexMap<String, Question>) -> bool {
+    questions
+        .values()
+        .any(|q| matches!(q, Question::Box { .. }))
+}
+
+/// Asks the call's questions, after checking what the API would refuse.
+fn system_one(
     api: &Api,
     transport: &mut impl Transport,
-    state: &Value,
-    model: Option<&str>,
-    questions: &IndexMap<String, Question>,
-) -> Result<Answered<T>, Failure> {
-    validate(state, questions)?;
+    call: &Call<'_>,
+) -> Result<Answered, Failure> {
+    let assets = validate(call)?;
+    let images = !assets.is_empty();
     let body = SystemOne {
-        model: model.unwrap_or(&api.default_model),
-        state,
-        questions,
+        model: call.model.unwrap_or(&api.default_model),
+        state: call.state,
+        questions: call.questions,
+        assets,
     };
-    fetch(transport, PROVIDER, api.post(SYSTEM_ONE, &body))
+    let mut request = api.post(SYSTEM_ONE, &body);
+    if images {
+        request = request.header(IMAGES_HEADER, "true");
+    }
+    if call.long_context {
+        request = request.header(LONG_CONTEXT_HEADER, "true");
+    }
+    fetch(transport, PROVIDER, request)
+}
+
+/// The answer named `name`, read as `T`.
+fn take<T: DeserializeOwned>(
+    answers: &mut IndexMap<String, Value>,
+    name: &str,
+) -> Result<T, Failure> {
+    let answer = answers
+        .swap_remove(name)
+        .ok_or_else(|| no_answer("sent no answer to the question"))?;
+    serde_json::from_value(answer)
+        .map_err(|err| no_answer(&format!("sent an answer that could not be read: {err}")))
 }
 
 /// Asks one question and returns its answer, read as `T`, with the model
@@ -154,22 +235,57 @@ fn system_one<T: DeserializeOwned>(
 fn one<T: DeserializeOwned + Serialize>(
     api: &Api,
     transport: &mut impl Transport,
-    state: &Value,
-    model: Option<&str>,
+    input: &Common,
     question: Question,
 ) -> Result<ToolResponse, Failure> {
     let questions = IndexMap::from([(QUESTION.to_owned(), question)]);
-    let mut answered: Answered<T> = system_one(api, transport, state, model, &questions)?;
-    let answer = answered.answers.swap_remove(QUESTION).ok_or_else(|| {
-        Failure::Connector(ConnectorError::Upstream(format!(
-            "{PROVIDER} sent no answer to the question"
-        )))
-    })?;
+    let mut answered = system_one(api, transport, &input.call(&questions))?;
+    let answer: T = take(&mut answered.answers, QUESTION)?;
     structured(&Single {
         answer,
         model: answered.model,
         usage: answered.usage,
     })
+}
+
+/// The reference of the one picture given as `image`.
+pub const IMAGE: &str = "{{image}}";
+
+/// `images` with the picture given as `image` under [`IMAGE`].
+fn pictures(
+    mut images: IndexMap<String, String>,
+    image: Option<String>,
+) -> Result<IndexMap<String, String>, Failure> {
+    if let Some(image) = image {
+        if images.contains_key(IMAGE) {
+            return Err(invalid(format!(
+                "images.{IMAGE}: {IMAGE} is image's reference; give the picture once"
+            )));
+        }
+        images.insert(IMAGE.to_owned(), image);
+    }
+    Ok(images)
+}
+
+/// The fields every question tool takes besides its question.
+#[derive(Debug)]
+struct Common {
+    state: Value,
+    model: Option<String>,
+    images: IndexMap<String, String>,
+    long_context: bool,
+}
+
+impl Common {
+    fn call<'a>(&'a self, questions: &'a IndexMap<String, Question>) -> Call<'a> {
+        Call {
+            state: &self.state,
+            questions,
+            model: self.model.as_deref(),
+            images: &self.images,
+            long_context: self.long_context,
+        }
+    }
 }
 
 // ---- check ----
@@ -179,10 +295,15 @@ fn one<T: DeserializeOwned + Serialize>(
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Check {
     state: Value,
-    question: String,
-    when_true: Option<String>,
-    when_false: Option<String>,
+    question: Value,
+    when_true: Option<Value>,
+    when_false: Option<Value>,
     model: Option<String>,
+    image: Option<String>,
+    #[serde(default)]
+    images: IndexMap<String, String>,
+    #[serde(default)]
+    long_context: bool,
 }
 
 /// A yes/no answer.
@@ -200,8 +321,8 @@ pub fn check(
 ) -> Result<ToolResponse, Failure> {
     let criteria = match (input.when_true, input.when_false) {
         (Some(when_true), Some(when_false)) => Some(NoulCriteria {
-            when_true,
-            when_false,
+            when_true: Some(when_true),
+            when_false: Some(when_false),
         }),
         (None, None) => None,
         _ => return Err(invalid("give whenTrue and whenFalse together")),
@@ -210,25 +331,30 @@ pub fn check(
         instructions: Some(input.question),
         criteria,
     };
-    one::<Probability>(
-        api,
-        transport,
-        &input.state,
-        input.model.as_deref(),
-        question,
-    )
+    let common = Common {
+        state: input.state,
+        model: input.model,
+        images: pictures(input.images, input.image)?,
+        long_context: input.long_context,
+    };
+    one::<Probability>(api, transport, &common, question)
 }
 
 // ---- classify ----
 
 /// `classify`'s input.
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Classify {
     state: Value,
     options: Options,
-    instructions: Option<String>,
+    instructions: Option<Value>,
     model: Option<String>,
+    image: Option<String>,
+    #[serde(default)]
+    images: IndexMap<String, String>,
+    #[serde(default)]
+    long_context: bool,
 }
 
 /// Options as bare names, or names mapped to what each means.
@@ -236,14 +362,17 @@ pub struct Classify {
 #[serde(untagged)]
 enum Options {
     Names(Vec<String>),
-    Described(IndexMap<String, String>),
+    Described(IndexMap<String, Value>),
 }
 
 impl Options {
     /// Each option mapped to what it means; a bare name means itself.
-    fn into_criteria(self) -> IndexMap<String, String> {
+    fn into_criteria(self) -> IndexMap<String, Value> {
         match self {
-            Self::Names(names) => names.into_iter().map(|name| (name.clone(), name)).collect(),
+            Self::Names(names) => names
+                .into_iter()
+                .map(|name| (name.clone(), Value::String(name)))
+                .collect(),
             Self::Described(described) => described,
         }
     }
@@ -267,25 +396,30 @@ pub fn classify(
         instructions: input.instructions,
         criteria: input.options.into_criteria(),
     };
-    one::<Pick>(
-        api,
-        transport,
-        &input.state,
-        input.model.as_deref(),
-        question,
-    )
+    let common = Common {
+        state: input.state,
+        model: input.model,
+        images: pictures(input.images, input.image)?,
+        long_context: input.long_context,
+    };
+    one::<Pick>(api, transport, &common, question)
 }
 
 // ---- score ----
 
 /// `score`'s input.
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Score {
     state: Value,
-    levels: Vec<String>,
-    instructions: Option<String>,
+    levels: Vec<Value>,
+    instructions: Option<Value>,
     model: Option<String>,
+    image: Option<String>,
+    #[serde(default)]
+    images: IndexMap<String, String>,
+    #[serde(default)]
+    long_context: bool,
 }
 
 /// A grade on a rubric.
@@ -307,38 +441,138 @@ pub fn score(
         instructions: input.instructions,
         criteria: input.levels,
     };
-    one::<Grade>(
+    let common = Common {
+        state: input.state,
+        model: input.model,
+        images: pictures(input.images, input.image)?,
+        long_context: input.long_context,
+    };
+    one::<Grade>(api, transport, &common, question)
+}
+
+// ---- locate ----
+
+/// `locate`'s input.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Locate {
+    image: String,
+    target: Value,
+    model: Option<String>,
+    #[serde(default)]
+    images: IndexMap<String, String>,
+}
+
+/// The reference `locate` gives its picture: the whole state.
+const LOCATE_IMAGE: &str = "e0c5a7f2-mesher-locate-image";
+
+/// The box question `locate` asks, and its companion yes/no.
+const LOCATE_BOX: &str = "box";
+const LOCATE_PRESENT: &str = "present";
+
+/// A box answer: its edges and the model's confidence in them.
+#[derive(Debug, Deserialize, Serialize)]
+struct Located {
+    #[serde(rename = "box")]
+    edges: Edges,
+    confidence: Option<f64>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+struct Edges {
+    top: f64,
+    bottom: f64,
+    left: f64,
+    right: f64,
+}
+
+/// `locate`'s answer.
+#[derive(Debug, Serialize)]
+struct Location {
+    #[serde(flatten)]
+    located: Located,
+    present: f64,
+    model: String,
+    usage: Usage,
+}
+
+/// Where the target is in the picture, as a box of fractions of its size,
+/// with the probability that the target is there at all (a box answer
+/// always holds a box).
+pub fn locate(
+    api: &Api,
+    transport: &mut impl Transport,
+    input: Locate,
+) -> Result<ToolResponse, Failure> {
+    let present = json!({ "question": "Is this in the image?", "target": input.target });
+    let questions = IndexMap::from([
+        (
+            LOCATE_BOX.to_owned(),
+            Question::Box {
+                instructions: Some(input.target),
+            },
+        ),
+        (
+            LOCATE_PRESENT.to_owned(),
+            Question::Noul {
+                instructions: Some(present),
+                criteria: None,
+            },
+        ),
+    ]);
+    let mut images = input.images;
+    images.insert(LOCATE_IMAGE.to_owned(), input.image);
+    let state = Value::String(LOCATE_IMAGE.to_owned());
+    let mut answered = system_one(
         api,
         transport,
-        &input.state,
-        input.model.as_deref(),
-        question,
-    )
+        &Call {
+            state: &state,
+            questions: &questions,
+            model: input.model.as_deref(),
+            images: &images,
+            long_context: false,
+        },
+    )?;
+    let located: Located = take(&mut answered.answers, LOCATE_BOX)?;
+    let present: Probability = take(&mut answered.answers, LOCATE_PRESENT)?;
+    structured(&Location {
+        located,
+        present: present.probability,
+        model: answered.model,
+        usage: answered.usage,
+    })
 }
 
 // ---- ask ----
 
 /// `ask`'s input.
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Ask {
     state: Value,
     questions: IndexMap<String, Question>,
     model: Option<String>,
+    image: Option<String>,
+    #[serde(default)]
+    images: IndexMap<String, String>,
+    #[serde(default)]
+    long_context: bool,
 }
 
 /// Every question's answer, under the question's name.
-pub fn ask(
-    api: &Api,
-    transport: &mut impl Transport,
-    input: &Ask,
-) -> Result<ToolResponse, Failure> {
-    let answered: Answered<Value> = system_one(
+pub fn ask(api: &Api, transport: &mut impl Transport, input: Ask) -> Result<ToolResponse, Failure> {
+    let images = pictures(input.images, input.image)?;
+    let answered = system_one(
         api,
         transport,
-        &input.state,
-        input.model.as_deref(),
-        &input.questions,
+        &Call {
+            state: &input.state,
+            questions: &input.questions,
+            model: input.model.as_deref(),
+            images: &images,
+            long_context: input.long_context,
+        },
     )?;
     structured(&answered)
 }
