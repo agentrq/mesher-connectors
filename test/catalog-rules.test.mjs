@@ -63,7 +63,7 @@ function manifest(overrides = {}) {
     version: '0.1.0',
     description: 'Reads Gmail threads.',
     instructions: 'Search threads with listThreads, then read one with getThread.',
-    icons: [{ src: 'data:image/svg+xml;base64,AAA', mimeType: 'image/svg+xml', sizes: ['any'] }],
+    icons: [{ src: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=', mimeType: 'image/svg+xml', sizes: ['any'] }],
     tools: [{ name: 'listThreads' }],
     ...overrides,
   })
@@ -497,6 +497,12 @@ test('a connector with no icon is not listed', () => {
   assert.match(parse({ icons: [] }).reason, /"icons" is required/)
   assert.match(parse({ icons: undefined }).reason, /"icons" is required/)
   assert.match(parse({ icons: [{ mimeType: 'image/svg+xml' }] }).reason, /every "icons" entry needs a "src"/)
+  assert.match(parse({ icons: [{ src: 'https://x.test/i.png' }] }).reason, /"icons" needs a data: icon \(PNG or SVG\) — mesher does not fetch a component's https: icons/)
+  assert.match(
+    parse({ icons: [{ src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" onload="x()"/>' }] }).reason,
+    /"icons": "data:image\/svg\+xml,<svg xmlns=\\"http:\/\/ww" is not a safe icon: an SVG icon may not use the attribute onload \(on <svg>\)\.$/,
+  )
+  assert.match(parse({ icons: [{ src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>', mimeType: 'image/png' }] }).reason, /mimeType "image\/png" is not the data: URI's "image\/svg\+xml"/)
 })
 
 test('a connector with no instructions is not listed', () => {
@@ -513,7 +519,7 @@ test('a thin listing is warned about, not refused', () => {
       group: 'productivity',
       category: 'email',
       version: '0.1.0',
-      icons: [{ src: 'data:image/svg+xml;base64,AAA', mimeType: 'image/svg+xml', sizes: ['any'] }],
+      icons: [{ src: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=', mimeType: 'image/svg+xml', sizes: ['any'] }],
       instructions: 'Do gmail things.',
     }),
   )
@@ -533,7 +539,7 @@ test('a connector with no tools is fine when it is a remote or a workflow', () =
 })
 
 /** A remote file, filed under productivity/cloud-storage. */
-const remoteDoc = (overrides = {}) => JSON.stringify({ url: 'https://x.test', group: 'productivity', category: 'cloud-storage', ...overrides })
+const remoteDoc = (overrides = {}) => JSON.stringify({ url: 'https://x.test', group: 'productivity', category: 'cloud-storage', icons: [{ src: 'https://x.test/icon.png' }], ...overrides })
 
 test('a remote file needs an https url and its filing, and nothing else', () => {
   const parsed = parseRemoteFile(remoteDoc({ url: 'https://mcp.example.com/mcp', name: 'example', title: 'Example', description: 'Does things.' }))
@@ -587,22 +593,24 @@ test('a remote file may say how to sign in, as mesher reads its oauth', () => {
   for (const [value, expected] of cases) assert.match(reason(value), expected, JSON.stringify(value))
 })
 
-test('a remote file may carry icons, as mesher reads them', () => {
+test('a remote file carries icons, as mesher reads them', () => {
   const icons = [
-    { src: 'data:image/png;base64,AA==', mimeType: 'image/png', sizes: ['64x64'] },
+    { src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAGUlEQVR42mM4ISf3nxLMMGrAqAGjBgwXAwAG2gMfkOrhWAAAAABJRU5ErkJggg==', mimeType: 'image/png', sizes: ['16x16'] },
     { src: 'https://example.com/icon.svg', theme: 'dark' },
   ]
   const parsed = parseRemoteFile(remoteDoc({ icons }))
   assert.equal(parsed.ok, true)
   assert.deepEqual(parsed.warnings.filter((w) => /refuses/.test(w)), [])
   assert.equal('icons' in parsed.remote, false, 'the row keeps its shape')
-  assert.equal(parseRemoteFile(remoteDoc({ icons: [] })).ok, true)
-  assert.equal(parseRemoteFile(remoteDoc({ icons: null })).ok, true)
   assert.deepEqual([...REMOTE_ICON_KEYS], ['src', 'mimeType', 'sizes', 'theme'])
 
   const reason = (value) => parseRemoteFile(remoteDoc({ icons: value })).reason
   const icon = { src: 'https://a.test/i.png' }
   const cases = [
+    [null, /"icons" is required — at least one icon/],
+    [[], /"icons" is required/],
+    [[{ src: 'data:image/png;base64,AA==' }], /"icons": "data:image\/png;base64,AA==" is not a safe icon: not a PNG: its signature is wrong\.$/],
+    [[icon, { src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>' }], /is not a safe icon: an SVG icon may not use <script>/],
     [{}, /"icons" must be an array of icons\.$/],
     [['x'], /"icons" must be an array of icons\.$/],
     [Array(REMOTE_ICONS_MAX + 1).fill(icon), /"icons" lists 9 icons, at most 8 are allowed/],

@@ -29,6 +29,7 @@ on:
     paths:
       - "scripts/build-catalog.mjs"
       - "scripts/catalog-rules.mjs"
+      - "scripts/icon-rules.mjs"
       - ".github/workflows/update-catalog.yml"
 
 # A scheduled run and a manual one can collide. The newer one has strictly
@@ -53,7 +54,7 @@ jobs:
           node-version: "22"
 
       - name: Test the builder before trusting its output
-        run: node --test test/build-catalog.test.mjs test/catalog-rules.test.mjs
+        run: node --test test/build-catalog.test.mjs test/catalog-rules.test.mjs test/icon-rules.test.mjs
 
       - name: Build the catalog
         id: build

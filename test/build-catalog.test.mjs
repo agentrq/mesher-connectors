@@ -110,7 +110,7 @@ function manifestFor(name = 'gmail', overrides = {}) {
     version: '0.1.0',
     description: `Does ${name} things.`,
     instructions: `Use the ${name} tools to do ${name} things.`,
-    icons: [{ src: 'data:image/svg+xml;base64,AAA', mimeType: 'image/svg+xml', sizes: ['any'] }],
+    icons: [{ src: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=', mimeType: 'image/svg+xml', sizes: ['any'] }],
     tools: [{ name: 'list' }],
     ...overrides,
   })
@@ -465,6 +465,7 @@ const remoteFile = (overrides = {}) =>
     name: 'docs',
     title: 'Docs',
     description: 'Search the docs.',
+    icons: [{ src: 'https://mcp.acme.test/icon.png' }],
     ...overrides,
   })
 

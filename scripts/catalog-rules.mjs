@@ -34,7 +34,8 @@
  *   id, a group or category not in the table, a path that leaves the
  *   repository — or a manifest with no `icons` or no `instructions`, or an
  *   index that does not list its connectors (or its remotes) in alphanumeric
- *   order. The first group the server would refuse too; the rest is the
+ *   order, or an icon that is not a safe PNG or SVG. The first group the
+ *   server would refuse too; the rest is the
  *   catalog's own bar, and it is deliberate: the server installs whatever it
  *   can, but the catalog lists only a connector that shows an icon, tells the
  *   model how to use it, and sits in an order a reader can scan.
@@ -48,6 +49,8 @@
  * The strings below are addressed to the person who wrote the document, and are
  * worth the same care as anything else a person reads.
  */
+
+import { checkDataIcon, isDataUri } from './icon-rules.mjs'
 
 /** The file at a repository's root that lists what it publishes. */
 export const INDEX_FILE = 'mesher-manifest.json'
@@ -546,6 +549,19 @@ function isAllowedIconSrc(src) {
   return scheme === 'https' || scheme === 'data'
 }
 
+/**
+ * Checks every `data:` icon in `icons` as mesher does (`icon-content`):
+ * `{ ok, count }`, the number of them, or why one is refused.
+ */
+function dataIcons(icons, path) {
+  const embedded = icons.filter((icon) => isDataUri(icon?.src))
+  for (const icon of embedded) {
+    const checked = checkDataIcon(icon.src, typeof icon.mimeType === 'string' ? icon.mimeType : undefined)
+    if (!checked.ok) return fail(`${path}: "icons": ${JSON.stringify(icon.src.slice(0, 40))} is not a safe icon: ${checked.reason}.`)
+  }
+  return { ok: true, count: embedded.length }
+}
+
 /** A document's `group` and `category`: both required, from the table. */
 function filingOf(doc, path, what) {
   if (!present(doc.group) || !present(doc.category)) {
@@ -607,6 +623,11 @@ export function parseManifest(source, { path = MANIFEST_FILE } = {}) {
   }
   if (icons.some((icon) => !isAllowedIconSrc(str(icon?.src)))) {
     return fail(`${path}: every "icons" entry needs a "src" that is an https: URL or a data: URI.`)
+  }
+  const embedded = dataIcons(icons, path)
+  if (!embedded.ok) return embedded
+  if (embedded.count === 0) {
+    return fail(`${path}: "icons" needs a data: icon (PNG or SVG) — mesher does not fetch a component's https: icons.`)
   }
 
   const instructions = str(doc.instructions)
@@ -719,16 +740,19 @@ export function remoteOAuth(raw, path) {
 }
 
 /**
- * A remote file's optional `icons`, as `RemoteFile::checked_icons` and the
- * manifest's `Icon` check them: at most eight, each with an https: URL or a
- * data:image/ URI of at most 64 KiB as `src`. For a server that declares no
- * icons of its own; a broken one makes the server refuse the whole file.
+ * A remote file's `icons`, as `RemoteFile::checked_icons` and the manifest's
+ * `Icon` check them: one to eight, each with an https: URL or a data:image/
+ * URI of at most 64 KiB as `src`, and each data: one a safe PNG or SVG. A
+ * broken one makes the server refuse the whole file. mesher fetches the
+ * https: ones at install, checks them the same way, and refuses the file if
+ * none of its icons (nor the server's own) can be kept.
  */
 export function remoteIcons(raw, path) {
-  if (!present(raw)) return { ok: true }
   const bad = (why) => fail(`${path}: "icons" ${why}`)
   const each = (why) => fail(`${path}: "icons": ${why}`)
+  if (!present(raw)) return bad('is required — at least one icon (an https: URL or a data: URI) for the catalog and the host to show.')
   if (!Array.isArray(raw)) return bad('must be an array of icons.')
+  if (raw.length === 0) return bad('is required — at least one icon (an https: URL or a data: URI) for the catalog and the host to show.')
   if (raw.length > REMOTE_ICONS_MAX) return bad(`lists ${raw.length} icons, at most ${REMOTE_ICONS_MAX} are allowed.`)
   for (const icon of raw) {
     if (!isPlainObject(icon)) return bad('must be an array of icons.')
@@ -744,7 +768,8 @@ export function remoteIcons(raw, path) {
     }
     if (icon.theme !== undefined && icon.theme !== 'light' && icon.theme !== 'dark') return each('an icon\'s "theme" is "light" or "dark".')
   }
-  return { ok: true }
+  const embedded = dataIcons(raw, path)
+  return embedded.ok ? { ok: true } : embedded
 }
 
 /**

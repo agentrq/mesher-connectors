@@ -25,6 +25,7 @@ on:
       - "Cargo.lock"
       - "scripts/affected.mjs"
       - "scripts/catalog-rules.mjs"
+      - "scripts/icon-rules.mjs"
       - "scripts/release-plan.mjs"
       - "scripts/release-assets.sh"
       - ".github/workflows/release.yml"

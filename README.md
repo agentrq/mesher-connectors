@@ -124,7 +124,8 @@ remote-connectors/
 crates/kit/                           what every connector shares: transport and settings traits (with fakes), error bodies, queries
 crates/vertex/                        what the Vertex AI connectors share
 scripts/                              ci.sh (every CI job), check-coverage.mjs, affected.mjs, release-plan.mjs,
-                                      release-assets.sh, build-catalog.mjs, catalog-rules.mjs
+                                      release-assets.sh, build-catalog.mjs, catalog-rules.mjs,
+                                      icon-rules.mjs
 test/                                 the repository rules below, and the scripts' tests
 catalog.json                          the public connector catalog (generated, see Catalog)
 catalog-excluded.json                 the repositories the catalog left out, and why
@@ -236,11 +237,15 @@ A repository is listed when:
   servers over all categories, 20 bundles of 1 to 100 connectors or named
   remote servers;
 - each listed manifest has a `group` and `category` matching its index, plus
-  `icons` and `instructions`; each remote file (`url` over https, `group`,
-  `category`, optional `name`, `title`, `description`, `icons` (up to 8, each
-  an https: URL or a `data:image/` URI of at most 64 KiB) and `oauth` with
-  `scopes`, `extraAuthParams` and `clientSecretRequired`) is filed as its index
-  says. One that is missing, invalid, filed elsewhere or reuses an earlier
+  `icons` (at least one a `data:` icon) and `instructions`; each remote file
+  (`url` over https, `group`, `category`, `icons` (1 to 8, each an https: URL
+  or a `data:image/` URI of at most 64 KiB), optional `name`, `title`,
+  `description` and `oauth` with `scopes`, `extraAuthParams` and
+  `clientSecretRequired`) is filed as its index says. Every `data:` icon must
+  be a safe PNG or SVG, as the SDK checks it (`scripts/icon-rules.mjs`): at
+  most 64 KiB; a PNG of 16 to 1024 pixels a side with correct CRCs and only
+  drawing chunks; an SVG of plain XML shapes, with no scripts, event handlers,
+  styles, images, DTD or links outside the icon. One that is missing, invalid, filed elsewhere or reuses an earlier
   name is left out, with a warning, and the rest are listed;
 - each connector has a component: the asset `<name>.wasm` of its newest
   `<name>-v<semver>` release that is not a pre-release, or else of the
