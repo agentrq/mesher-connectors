@@ -183,9 +183,27 @@ export function hookProblem(doc) {
 
 const text = (value) => (typeof value === 'string' ? value : '')
 const sized = (value, max) => typeof value === 'string' && value.length > 0 && bytes(value) <= max
+// mesher-hooks names the first unknown key in key order (a serde_json Map).
 const firstUnknown = (object, keys) => {
-  const [key] = unknownKeys(object, keys)
+  const [key] = unknownKeys(object, keys).sort()
   return key === undefined ? null : `holds no ${JSON.stringify(key)}`
+}
+
+/**
+ * Each `{{input.<name>}}` in `value`, which a host fills in: null, or why
+ * it may not (not an input the hook declares, or a secret one).
+ */
+function fillsProblem(value, inputs) {
+  const open = '{{input.'
+  for (let at = value.indexOf(open); at !== -1; at = value.indexOf(open, at + open.length)) {
+    const end = value.indexOf('}}', at + open.length)
+    if (end === -1) return 'opens {{input. and never closes it'
+    const name = value.slice(at + open.length, end)
+    const input = inputs.find((candidate) => candidate.name === name)
+    if (!input) return `fills in {{input.${name}}}, not an input the hook declares`
+    if (input.secret) return `fills in {{input.${name}}}, a secret, which no step shows`
+  }
+  return null
 }
 
 /** One step of `setup`: null, or why it is refused. */
@@ -195,14 +213,19 @@ function stepProblem(step, inputs) {
   if (unknown) return unknown
   const said = text(step.text)
   if (!/\P{White_Space}/u.test(said) || bytes(said) > MAX_TEXT) return `"text" is 1 to ${MAX_TEXT} bytes`
+  if (/[<[]/.test(said)) return '"text" is markdown with bold and code only: no "<" or "["'
   if (step.copy !== undefined && !sized(step.copy, MAX_TEXT)) return `"copy" is 1 to ${MAX_TEXT} bytes`
+  for (const key of ['copy', 'template']) {
+    const problem = typeof step[key] === 'string' ? fillsProblem(step[key], inputs) : null
+    if (problem) return `${JSON.stringify(key)} ${problem}`
+  }
   if (step.events !== undefined) {
     const names = Array.isArray(step.events) ? step.events : []
     if (names.length === 0 || names.length > MAX_EVENTS || !names.every((name) => sized(name, MAX_TEXT))) {
       return `"events" lists 1 to ${MAX_EVENTS} of the vendor's event names`
     }
   }
-  if (step.input !== undefined && !inputs.includes(text(step.input))) {
+  if (step.input !== undefined && !inputs.some((input) => input.name === text(step.input))) {
     return `"input" ${JSON.stringify(text(step.input))} is not an input the hook declares`
   }
   if (step.template === undefined && step.language === undefined) return null
@@ -214,7 +237,7 @@ function stepProblem(step, inputs) {
 
 /**
  * agentrq/mesher-hooks' `setup::check` (`crates/hook-file/src/setup.rs`):
- * null, or why `setup` is refused, given the names of the hook's inputs.
+ * null, or why `setup` is refused, given the hook's inputs (`{ name, secret }`).
  */
 export function setupProblem(setup, inputs) {
   if (!isPlainObject(setup)) return 'must be an object'
@@ -235,8 +258,8 @@ export function setupProblem(setup, inputs) {
 }
 
 /**
- * Reads one `hook.json` at `path`: `{ ok, hook }`, what the catalog row
- * shows of it and where its icon is, or why it is not listed.
+ * Reads one `hook.json` at `path`: `{ ok, hook, warnings }`, what the
+ * catalog row shows of it and where its icon is, or why it is not listed.
  */
 export function parseHookFile(source, { path = HOOK_FILE } = {}) {
   if (typeof source === 'string' && bytes(source) > HOOK_FILE_MAX_BYTES) {
@@ -257,14 +280,15 @@ export function parseHookFile(source, { path = HOOK_FILE } = {}) {
   if (!TAG_VERSION_RE.test(doc.version)) {
     return fail(`${path}: version ${JSON.stringify(doc.version)} cannot name a release tag: letters, digits, '.', '+', '_' and '-' only.`)
   }
-  const { setup } = doc
-  if (setup !== undefined) {
-    const why = setupProblem(setup, (doc.inputs ?? []).map((input) => input.name))
-    if (why) return fail(`${path}: setup: ${why}.`)
-  }
+  // A setup that breaks a rule is left off the row, with a warning: it only
+  // shows how to set the vendor up, so the hook is still listed (a host
+  // reading a setup it cannot check drops it the same way).
+  const why = doc.setup === undefined ? null : setupProblem(doc.setup, doc.inputs ?? [])
+  const setup = why ? undefined : doc.setup
   const dir = path.slice(0, path.length - HOOK_FILE.length)
   return {
     ok: true,
+    warnings: why ? [`${path}: setup: ${why}; listed without it.`] : [],
     hook: {
       name: doc.name,
       version: doc.version,
@@ -276,8 +300,11 @@ export function parseHookFile(source, { path = HOOK_FILE } = {}) {
       inputs: (doc.inputs ?? []).map((input) => ({
         name: input.name,
         ...(input.label ? { label: input.label } : {}),
+        ...(input.placeholder ? { placeholder: input.placeholder } : {}),
         type: input.type,
+        ...(input.items ? { items: input.items } : {}),
         ...(input.secret ? { secret: true } : {}),
+        ...(input.fromProvider ? { fromProvider: true } : {}),
         ...(input.required ? { required: true } : {}),
       })),
       events: doc.events.map((event) => ({ name: event.name, ...(event.description ? { description: event.description } : {}) })),

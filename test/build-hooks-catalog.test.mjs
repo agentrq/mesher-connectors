@@ -347,3 +347,14 @@ test('main warns when the search was cut short', async () => {
   assert.equal(catalog.truncated, true)
   assert.equal(logs[0], 'Warning: the search found more repositories than GitHub returns; the hooks catalog is incomplete.')
 })
+
+test('a setup breaking a rule is left off the row with a warning, and the hook is still listed', async () => {
+  const path = 'hooks/demo/hook.json'
+  // A newer setup the rules here do not know yet, on main and at the tag.
+  const newer = JSON.stringify(hookDoc({ setup: { vendor: 'Demo', docs: 'https://demo.example', steps: [{ text: 'Do it.', link: 'x' }] } }))
+  const fetchers = fetchersFor('acme/hooks', ['demo'], { [raw('acme/hooks', path)]: newer, [atTag('acme/hooks', 'demo-v1.0.0', path)]: newer })
+  const read = await readHook(repoOf(), path, fetchers)
+  assert.equal(read.ok, true)
+  assert.equal('setup' in read.hook, false)
+  assert.deepEqual(read.warnings, ['hooks/demo/hook.json: setup: step 1: holds no "link"; listed without it.'])
+})

@@ -49,9 +49,12 @@ test('an index lists hook.json paths in path order', () => {
 })
 
 test('a hook.json is read into the row the catalog shows', () => {
-  const parsed = parseHookFile(JSON.stringify(hookDoc({ inputs: [secret, { name: 'labels', type: 'array', items: 'string' }] })), { path: 'hooks/demo/hook.json' })
+  const labels = { name: 'labels', label: 'Labels', placeholder: 'bug, p1', type: 'array', items: 'string' }
+  const token = { name: 'token', type: 'string', secret: true, fromProvider: true }
+  const parsed = parseHookFile(JSON.stringify(hookDoc({ inputs: [secret, labels, token] })), { path: 'hooks/demo/hook.json' })
   assert.deepEqual(parsed, {
     ok: true,
+    warnings: [],
     hook: {
       name: 'demo',
       version: '1.0.0',
@@ -62,7 +65,9 @@ test('a hook.json is read into the row the catalog shows', () => {
       icon: 'hooks/demo/icon.svg',
       inputs: [
         { name: 'webhookSecret', label: 'Webhook secret', type: 'string', secret: true, required: true },
-        { name: 'labels', type: 'array' },
+        // A form needs the placeholder, an array's items and whether the vendor issues a secret.
+        labels,
+        token,
       ],
       events: [{ name: 'demo.happened', description: 'Something happened.' }],
     },
@@ -192,7 +197,13 @@ test('a hook.json\'s setup is carried on the row as is, and left off without one
 })
 
 test('a hook.json\'s setup is held to mesher-hooks\' setup::check, word for word', () => {
-  const reason = (value) => parseHookFile(JSON.stringify(hookDoc({ setup: value })), { path: 'hooks/demo/hook.json' }).reason
+  const reason = (value) => {
+    const parsed = parseHookFile(JSON.stringify(hookDoc({ setup: value })), { path: 'hooks/demo/hook.json' })
+    // A setup breaking a rule is left off; the hook is still listed.
+    assert.equal(parsed.ok, true)
+    assert.equal('setup' in parsed.hook, false)
+    return parsed.warnings[0]
+  }
   const step = (extra) => setup({ steps: [{ text: 'Do it.', ...extra }] })
   const steps = (n) => setup({ steps: Array.from({ length: n }, () => ({ text: 'Do it.' })) })
   const cases = [
@@ -215,10 +226,17 @@ test('a hook.json\'s setup is held to mesher-hooks\' setup::check, word for word
     [steps(MAX_STEPS + 1), '"steps" lists 1 to 12 steps'],
     [setup({ steps: [{ text: 'Do it.' }, 'x'] }), 'step 2: must be an object'],
     [step({ link: 'x' }), 'step 1: holds no "link"'],
+    // The first unknown key in key order, as mesher-hooks names it.
+    [step({ zeta: 1, alpha: 2 }), 'step 1: holds no "alpha"'],
     [setup({ steps: [{}] }), 'step 1: "text" is 1 to 512 bytes'],
     [step({ text: ' \n\t' }), 'step 1: "text" is 1 to 512 bytes'],
     [step({ text: 1 }), 'step 1: "text" is 1 to 512 bytes'],
     [step({ text: 'é'.repeat(257) }), 'step 1: "text" is 1 to 512 bytes'],
+    [step({ text: 'Open <b>Settings</b>.' }), 'step 1: "text" is markdown with bold and code only: no "<" or "["'],
+    [step({ text: 'Open [Settings](javascript:alert(1)).' }), 'step 1: "text" is markdown with bold and code only: no "<" or "["'],
+    [step({ copy: '{{input.apiKey}}' }), 'step 1: "copy" fills in {{input.apiKey}}, not an input the hook declares'],
+    [step({ copy: '{{url}}&s={{input.webhookSecret}}' }), 'step 1: "copy" fills in {{input.webhookSecret}}, a secret, which no step shows'],
+    [step({ template: '{"s": "{{input.webhookSecret"}', language: 'json' }), 'step 1: "template" opens {{input. and never closes it'],
     [step({ copy: '' }), 'step 1: "copy" is 1 to 512 bytes'],
     [step({ copy: 1 }), 'step 1: "copy" is 1 to 512 bytes'],
     [step({ copy: 'x'.repeat(513) }), 'step 1: "copy" is 1 to 512 bytes'],
@@ -240,5 +258,18 @@ test('a hook.json\'s setup is held to mesher-hooks\' setup::check, word for word
     [step({ template: '{}', language: 'c++' }), 'step 1: "language" names the template\'s language, such as "json"'],
     [step({ template: '{}', language: 1 }), 'step 1: "language" names the template\'s language, such as "json"'],
   ]
-  for (const [value, expected] of cases) assert.equal(reason(value), `hooks/demo/hook.json: setup: ${expected}.`, JSON.stringify(value)?.slice(0, 80))
+  for (const [value, expected] of cases) assert.equal(reason(value), `hooks/demo/hook.json: setup: ${expected}; listed without it.`, JSON.stringify(value)?.slice(0, 80))
+})
+
+test('a setup fills in only inputs it may show, and leaves a vendor\'s own template syntax', () => {
+  const doc = hookDoc({ inputs: [secret, { name: 'site', type: 'string' }] })
+  const value = setup({
+    steps: [
+      { text: 'Paste this.', copy: '{{url}}&site={{input.site}}' },
+      { text: 'Use this body.', template: '{"type": "{{{ALERT_TYPE}}}", "id": {{ toJson .ID }}, "site": "{{input.site}}"}', language: 'json' },
+    ],
+  })
+  const parsed = parseHookFile(JSON.stringify({ ...doc, setup: value }))
+  assert.deepEqual(parsed.warnings, [])
+  assert.deepEqual(parsed.hook.setup, value)
 })

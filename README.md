@@ -284,13 +284,18 @@ listed when:
   a required secret, 1 to 64 events, texts of at most 512 bytes), filed under
   a `group` and `category` from the table, with `icon` naming a `.svg` or
   `.png` file next to it that is a safe icon (the rules above) and fits the
-  16 KiB `data:` URI a hook prints, and an
-  optional `setup`: `{ "vendor", "docs", "steps" }`, the vendor's name (1 to
-  64 bytes), the https URL of its documentation, and 1 to 12 steps, each a
-  `text` of at most 512 bytes plus, optionally, a `copy` value, the vendor's
-  `events` to tick (1 to 64), the `input` the step yields (one the hook
-  declares), or a `template` (at most 4096 bytes) with its `language` (such as
-  `json`); the row carries it as is;
+  16 KiB `data:` URI a hook prints. An optional `setup`,
+  `{ "vendor", "docs", "steps" }`, is the vendor's name (1 to 64 bytes), the
+  https URL of its documentation (at most 512 bytes, no white space), and 1 to
+  12 steps, each a `text` (1 to 512 bytes, not blank, markdown with bold and
+  code only: no `<` or `[`) plus, optionally, a `copy` value (1 to 512 bytes),
+  the vendor's `events` to tick (1 to 64 names of 1 to 512 bytes), the `input`
+  the step yields (one the hook declares), or a `template` (1 to 4096 bytes)
+  with its `language` (lowercase letters, such as `json`). In `copy` and
+  `template` a host replaces exactly `{{url}}` and `{{input.<name>}}`, which
+  must name a declared input that is not secret; any other `{{` is the
+  vendor's own and copied as is. The row carries the setup as is; one that
+  breaks a rule is left off with a warning, and the hook is still listed;
 - the release `<name>-v<version>` of the version it names exists and carries
   `<name>.wasm` and `<name>.wasm.sha256`, which a host checks the module
   against. On install, mesher refuses a component whose own manifest is not

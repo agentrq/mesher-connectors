@@ -114,7 +114,7 @@ export async function readHook(repo, path, { fetchJson, fetchText, fetchBytes })
   const oversized = hookIconProblem(mime, icon)
   if (oversized) return { ok: false, reason: `${hook.icon}: ${oversized}.` }
 
-  const warnings = []
+  const warnings = [...parsed.warnings]
   if (!asset.digest) warnings.push(`GitHub publishes no digest for "${wanted}" of release "${tag}"; a host checks it against "${checksum}" alone.`)
   if (release.prerelease) warnings.push(`Release "${tag}", which "${name}" installs from, is marked as a pre-release.`)
   return {
