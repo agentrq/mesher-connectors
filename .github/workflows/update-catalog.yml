@@ -65,8 +65,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/build-catalog.mjs
 
+      # A hooks catalog that cannot be built today (the search itself
+      # failing) must not hold back the connector catalog: the step fails,
+      # the job goes on, and hooks-catalog.json stays as it was.
       - name: Build the hooks catalog
         id: hooks
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/build-hooks-catalog.mjs
@@ -94,9 +98,9 @@ jobs:
           branch="catalog/update-$RUN_ID"
           git checkout -b "$branch"
           git add catalog.json catalog-excluded.json hooks-catalog.json
-          git commit -m 'Update the connector catalog'
+          git commit -m 'Update the connector and hooks catalogs'
           git push -u origin "$branch"
-          gh pr create --title 'Update the connector catalog' \
+          gh pr create --title 'Update the connector and hooks catalogs' \
             --body 'Daily rebuild of catalog.json and hooks-catalog.json by the Update catalog workflow.' \
             --head "$branch" --base main
           gh pr merge "$branch" --merge --delete-branch
@@ -105,6 +109,8 @@ jobs:
         if: always() && steps.build.outcome == 'success'
         env:
           CHANGED: ${{ steps.build.outputs.changed }}
+          HOOKS_OUTCOME: ${{ steps.hooks.outcome }}
+          HOOKS_CHANGED: ${{ steps.hooks.outputs.changed }}
         run: |
           if [ "$CHANGED" = true ]; then
             echo "### Connector catalog updated" >> "$GITHUB_STEP_SUMMARY"
@@ -112,4 +118,13 @@ jobs:
             echo "### No change to the connector catalog" >> "$GITHUB_STEP_SUMMARY"
           fi
           jq -r '"\(.counts.listed) listed, \(.counts.warned) with warnings, \(.counts.excluded) excluded, generated \(.generatedAt)"' catalog.json >> "$GITHUB_STEP_SUMMARY"
-          jq -r '"Hooks: \(.counts.hooks) in \(.counts.listed) repositories, \(.counts.excluded) excluded"' hooks-catalog.json >> "$GITHUB_STEP_SUMMARY" || true
+          if [ "$HOOKS_OUTCOME" != success ]; then
+            echo "### The hooks catalog could not be built: it is unchanged (see the step's log)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            if [ "$HOOKS_CHANGED" = true ]; then
+              echo "### Hooks catalog updated" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "### No change to the hooks catalog" >> "$GITHUB_STEP_SUMMARY"
+            fi
+            jq -r '"\(.counts.hooks) hooks in \(.counts.listed) repositories, \(.counts.warned) with warnings, \(.counts.excluded) excluded"' hooks-catalog.json >> "$GITHUB_STEP_SUMMARY"
+          fi

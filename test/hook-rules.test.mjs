@@ -11,7 +11,18 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { hookDoc } from './fixtures/hooks.mjs'
-import { HOOK_INDEX_MAX, MAX_EVENTS, MAX_INPUTS, MAX_STEPS, MAX_TEMPLATE, hookProblem, parseHookFile, parseHookIndex } from '../scripts/hook-rules.mjs'
+import {
+  HOOK_FILE_MAX_BYTES,
+  HOOK_INDEX_MAX,
+  MAX_EVENTS,
+  MAX_INPUTS,
+  MAX_STEPS,
+  MAX_TEMPLATE,
+  hookIconProblem,
+  hookProblem,
+  parseHookFile,
+  parseHookIndex,
+} from '../scripts/hook-rules.mjs'
 
 const secret = hookDoc().inputs[0]
 
@@ -122,6 +133,33 @@ test('a hook is held to mesher\'s HookManifest::check, word for word', () => {
   assert.equal(problem({ inputs: [{ ...secret, fromProvider: true }], description: undefined }), null)
 })
 
+test('a version is counted in bytes, as mesher does, and must name a release tag', () => {
+  // 16 two-byte characters: 16 UTF-16 units, 32 bytes; 17 are 34 bytes, over mesher's 32.
+  assert.equal(hookProblem(hookDoc({ version: 'é'.repeat(16) })), null)
+  assert.equal(hookProblem(hookDoc({ version: 'é'.repeat(17) })), 'version must be 1 to 32 characters')
+  const reason = (doc) => parseHookFile(JSON.stringify(doc), { path: 'hooks/demo/hook.json' }).reason
+  assert.equal(reason(hookDoc({ version: '1.0.0+build_2-rc' })), undefined)
+  assert.equal(
+    reason(hookDoc({ version: '1.0/../x' })),
+    'hooks/demo/hook.json: version "1.0/../x" cannot name a release tag: letters, digits, \'.\', \'+\', \'_\' and \'-\' only.',
+  )
+})
+
+test('a hook.json larger than a host reads is not listed', () => {
+  const doc = JSON.stringify(hookDoc())
+  const padded = doc + ' '.repeat(HOOK_FILE_MAX_BYTES - doc.length)
+  assert.equal(parseHookFile(padded).ok, true)
+  assert.equal(parseHookFile(`${padded} `).reason, `hook.json has ${HOOK_FILE_MAX_BYTES + 1} bytes, and a host reads at most ${HOOK_FILE_MAX_BYTES}.`)
+})
+
+test('an icon must fit the 16 KiB data: URI a hook prints', () => {
+  // "data:image/png;base64," is 22 bytes; 12,270 bytes encode to 16,360.
+  assert.equal(hookIconProblem('image/png', Buffer.alloc(12270)), null)
+  assert.equal(hookIconProblem('image/png', Buffer.alloc(12273)), "as a data: URI it has 16386 bytes, and a hook's icon may have at most 16384")
+  // The SVG prefix is 4 bytes longer.
+  assert.equal(hookIconProblem('image/svg+xml', Buffer.alloc(12270)), "as a data: URI it has 16386 bytes, and a hook's icon may have at most 16384")
+})
+
 const setup = (overrides = {}) => ({
   vendor: 'PagerDuty',
   docs: 'https://docs.pagerduty.com/integrations/webhooks',
@@ -144,7 +182,11 @@ test('a hook.json\'s setup is carried on the row as is, and left off without one
   const edges = setup({
     vendor: 'é'.repeat(32),
     docs: `https://${at(504)}`,
-    steps: Array.from({ length: MAX_STEPS }, () => ({ text: at(512), copy: at(512), events: Array(MAX_EVENTS).fill(at(512)), template: at(MAX_TEMPLATE), language: 'json' })),
+    // Every limit at once, within the 256 KiB a host reads of a hook.json.
+    steps: [
+      { text: at(512), copy: at(512), events: Array(MAX_EVENTS).fill(at(512)), template: at(MAX_TEMPLATE), language: 'json' },
+      ...Array.from({ length: MAX_STEPS - 1 }, () => ({ text: at(512), copy: at(512), template: at(MAX_TEMPLATE), language: 'json' })),
+    ],
   })
   assert.deepEqual(parseHookFile(JSON.stringify(hookDoc({ setup: edges }))).hook.setup, edges)
 })

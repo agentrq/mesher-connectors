@@ -50,6 +50,7 @@ const repoOf = (fullName = 'acme/hooks', overrides = {}) => ({
 })
 
 const raw = (fullName, path) => `https://raw.githubusercontent.com/${fullName}/main/${path}`
+const atTag = (fullName, tag, path) => `https://raw.githubusercontent.com/${fullName}/refs/tags/${tag}/${path}`
 const tagUrl = (fullName, tag) => `https://api.github.com/repos/${fullName}/releases/tags/${tag}`
 
 /**
@@ -60,12 +61,15 @@ function fetchersFor(fullName, names, extra = {}) {
   const urls = new Map()
   urls.set(raw(fullName, 'mesher-hooks.json'), JSON.stringify({ manifestVersion: 1, hooks: names.map((name) => ({ manifest: `hooks/${name}/hook.json` })) }))
   for (const name of names) {
-    urls.set(raw(fullName, `hooks/${name}/hook.json`), JSON.stringify(hookDoc({ name })))
-    urls.set(raw(fullName, `hooks/${name}/icon.svg`), Buffer.from(SVG))
-    urls.set(tagUrl(fullName, `${name}-v1.0.0`), {
-      tag_name: `${name}-v1.0.0`,
+    const tag = `${name}-v1.0.0`
+    for (const url of [raw(fullName, `hooks/${name}/hook.json`), atTag(fullName, tag, `hooks/${name}/hook.json`)]) {
+      urls.set(url, JSON.stringify(hookDoc({ name })))
+    }
+    urls.set(atTag(fullName, tag, `hooks/${name}/icon.svg`), Buffer.from(SVG))
+    urls.set(tagUrl(fullName, tag), {
+      tag_name: tag,
       published_at: '2026-12-02T00:00:00Z',
-      assets: [{ name: `${name}.wasm`, size: 10, digest: 'sha256:ab' }],
+      assets: [{ name: `${name}.wasm`, size: 10, digest: 'sha256:ab' }, { name: `${name}.wasm.sha256`, size: 78 }],
     })
   }
   for (const [url, value] of Object.entries(extra)) urls.set(url, value)
@@ -81,32 +85,71 @@ test('a hook with a safe icon and its own release is listed, with where to insta
   const fetchers = fetchersFor('acme/hooks', ['demo'])
   const read = await readHook(repoOf(), 'hooks/demo/hook.json', fetchers)
   assert.deepEqual(read.warnings, [])
-  assert.deepEqual(read.hook.release, { tag: 'demo-v1.0.0', publishedAt: '2026-12-02T00:00:00Z', asset: { name: 'demo.wasm', size: 10, digest: 'sha256:ab' } })
-  assert.equal(read.hook.icon, raw('acme/hooks', 'hooks/demo/icon.svg'))
+  assert.deepEqual(read.hook.release, {
+    tag: 'demo-v1.0.0',
+    publishedAt: '2026-12-02T00:00:00Z',
+    asset: { name: 'demo.wasm', size: 10, digest: 'sha256:ab' },
+    checksum: 'demo.wasm.sha256',
+  })
+  assert.equal(read.hook.icon, atTag('acme/hooks', 'demo-v1.0.0', 'hooks/demo/icon.svg'))
   assert.equal(read.hook.group, 'software')
 })
 
-test('a hook whose icon or release is missing or wrong is not listed', async () => {
+test('the row is the hook.json and icon at the release tag, which a host installs, not the default branch', async () => {
   const path = 'hooks/demo/hook.json'
+  // main moved on without a new release: other events, another icon.
+  const fetchers = fetchersFor('acme/hooks', ['demo'], {
+    [raw('acme/hooks', path)]: JSON.stringify(hookDoc({ events: [{ name: 'demo.renamed' }], icon: 'other.svg' })),
+    [raw('acme/hooks', 'hooks/demo/other.svg')]: Buffer.from(SVG),
+  })
+  const read = await readHook(repoOf(), path, fetchers)
+  assert.deepEqual(read.hook.events, [{ name: 'demo.happened', description: 'Something happened.' }])
+  assert.equal(read.hook.icon, atTag('acme/hooks', 'demo-v1.0.0', 'hooks/demo/icon.svg'))
+})
+
+test('a hook whose icon, release or tagged hook.json is missing or wrong is not listed', async () => {
+  const path = 'hooks/demo/hook.json'
+  const tag = 'demo-v1.0.0'
   const reason = async (extra) => (await readHook(repoOf(), path, fetchersFor('acme/hooks', ['demo'], extra))).reason
   assert.equal(await reason({ [raw('acme/hooks', path)]: '{' }).then((r) => r.startsWith('hooks/demo/hook.json is not valid JSON')), true)
-  assert.equal(await reason({ [raw('acme/hooks', 'hooks/demo/icon.svg')]: null }), 'hooks/demo/hook.json: its icon hooks/demo/icon.svg is not in the repository.')
+  assert.equal(await reason({ [atTag('acme/hooks', tag, 'hooks/demo/icon.svg')]: null }), 'hooks/demo/hook.json: its icon hooks/demo/icon.svg is not in demo-v1.0.0.')
   assert.equal(
-    await reason({ [raw('acme/hooks', 'hooks/demo/icon.svg')]: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>') }),
+    await reason({ [atTag('acme/hooks', tag, 'hooks/demo/icon.svg')]: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>') }),
     'hooks/demo/icon.svg: not a safe icon: an SVG icon may not use <script>.',
   )
-  const png = fetchersFor('acme/hooks', ['demo'], { [raw('acme/hooks', path)]: JSON.stringify(hookDoc({ icon: 'icon.png' })), [raw('acme/hooks', 'hooks/demo/icon.png')]: Buffer.from('GIF') })
+  const pngDoc = JSON.stringify(hookDoc({ icon: 'icon.png' }))
+  const png = fetchersFor('acme/hooks', ['demo'], { [raw('acme/hooks', path)]: pngDoc, [atTag('acme/hooks', tag, path)]: pngDoc, [atTag('acme/hooks', tag, 'hooks/demo/icon.png')]: Buffer.from('GIF') })
   assert.equal((await readHook(repoOf(), path, png)).reason, 'hooks/demo/icon.png: not a safe icon: not a PNG: its signature is wrong.')
-  assert.equal(await reason({ [tagUrl('acme/hooks', 'demo-v1.0.0')]: null }), '"demo" 1.0.0 has no release demo-v1.0.0, so there is no component to install.')
-  assert.equal(await reason({ [tagUrl('acme/hooks', 'demo-v1.0.0')]: { assets: [{ name: 'other.wasm' }] } }), 'Release "demo-v1.0.0" has no "demo.wasm" asset.')
-  assert.equal(await reason({ [tagUrl('acme/hooks', 'demo-v1.0.0')]: {} }), 'Release "demo-v1.0.0" has no "demo.wasm" asset.')
+  // A safe icon too big for the data: URI a hook prints (mesher's MAX_ICON).
+  const big = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"><desc>${'x'.repeat(13 * 1024)}</desc></svg>`)
+  assert.match(await reason({ [atTag('acme/hooks', tag, 'hooks/demo/icon.svg')]: big }), /^hooks\/demo\/icon\.svg: as a data: URI it has \d+ bytes, and a hook's icon may have at most 16384\.$/)
+  assert.equal(await reason({ [tagUrl('acme/hooks', tag)]: null }), '"demo" 1.0.0 has no release demo-v1.0.0, so there is no component to install.')
+  assert.equal(await reason({ [tagUrl('acme/hooks', tag)]: { assets: [{ name: 'other.wasm' }] } }), 'Release "demo-v1.0.0" has no "demo.wasm" asset.')
+  assert.equal(await reason({ [tagUrl('acme/hooks', tag)]: {} }), 'Release "demo-v1.0.0" has no "demo.wasm" asset.')
+  assert.equal(
+    await reason({ [tagUrl('acme/hooks', tag)]: { assets: [{ name: 'demo.wasm', digest: 'sha256:ab' }] } }),
+    'Release "demo-v1.0.0" has no "demo.wasm.sha256" asset, which a host checks "demo.wasm" against.',
+  )
+  assert.equal(await reason({ [atTag('acme/hooks', tag, path)]: null }), 'At demo-v1.0.0: No hooks/demo/hook.json in this repository.')
+  assert.equal(
+    await reason({ [atTag('acme/hooks', tag, path)]: JSON.stringify(hookDoc({ version: '0.9.0' })) }),
+    'hooks/demo/hook.json at demo-v1.0.0 is "demo" 0.9.0, not "demo" 1.0.0.',
+  )
+  assert.equal(
+    await reason({ [atTag('acme/hooks', tag, path)]: JSON.stringify(hookDoc({ name: 'other' })) }),
+    'hooks/demo/hook.json at demo-v1.0.0 is "other" 1.0.0, not "demo" 1.0.0.',
+  )
 
-  const bare = await readHook(repoOf(), path, fetchersFor('acme/hooks', ['demo'], { [tagUrl('acme/hooks', 'demo-v1.0.0')]: { prerelease: true, assets: [{ name: 'demo.wasm' }] } }))
+  const bare = await readHook(
+    repoOf(),
+    path,
+    fetchersFor('acme/hooks', ['demo'], { [tagUrl('acme/hooks', tag)]: { prerelease: true, assets: [{ name: 'demo.wasm' }, { name: 'demo.wasm.sha256' }] } }),
+  )
   assert.deepEqual(bare.warnings, [
-    'GitHub publishes no digest for "demo.wasm" of release "demo-v1.0.0", so an install cannot verify it.',
+    'GitHub publishes no digest for "demo.wasm" of release "demo-v1.0.0"; a host checks it against "demo.wasm.sha256" alone.',
     'Release "demo-v1.0.0", which "demo" installs from, is marked as a pre-release.',
   ])
-  assert.deepEqual(bare.hook.release, { tag: 'demo-v1.0.0', publishedAt: '', asset: { name: 'demo.wasm', size: 0, digest: '' } })
+  assert.deepEqual(bare.hook.release, { tag, publishedAt: '', asset: { name: 'demo.wasm', size: 0, digest: '' }, checksum: 'demo.wasm.sha256' })
 })
 
 test('a repository lists the hooks that check out, and says why it left the others out', async () => {
@@ -116,7 +159,8 @@ test('a repository lists the hooks that check out, and says why it left the othe
     [raw(fullName, 'hooks/gamma/hook.json')]: new Error('timeout'),
     // Two files claiming one name: the second is left out.
     [raw(fullName, 'hooks/zeta/hook.json')]: JSON.stringify(hookDoc({ name: 'alpha' })),
-    [raw(fullName, 'hooks/zeta/icon.svg')]: Buffer.from(SVG),
+    [atTag(fullName, 'alpha-v1.0.0', 'hooks/zeta/hook.json')]: JSON.stringify(hookDoc({ name: 'alpha' })),
+    [atTag(fullName, 'alpha-v1.0.0', 'hooks/zeta/icon.svg')]: Buffer.from(SVG),
   })
   const entry = await toHookEntry(repoOf(fullName), fetchers, { concurrency: 2 })
   assert.equal(entry.ok, true)
@@ -126,6 +170,36 @@ test('a repository lists the hooks that check out, and says why it left the othe
     'Left out of the catalog: hooks/gamma/hook.json could not be read: timeout',
     'Left out of the catalog: hooks/zeta/hook.json: another hook of this repository is already named "alpha".',
   ])
+})
+
+test('a read that fails keeps what the last catalog listed, rather than delisting a working hook', async () => {
+  const fullName = 'acme/hooks'
+  const listedBefore = (await toHookEntry(repoOf(fullName), fetchersFor(fullName, ['alpha', 'gamma']))).hooks
+  const previous = { full_name: fullName, hooks: listedBefore }
+
+  // A 502 on one hook's release lookup: that hook stays, as it was.
+  const flaky = fetchersFor(fullName, ['alpha', 'gamma'], { [tagUrl(fullName, 'gamma-v1.0.0')]: new Error('502 Bad Gateway') })
+  const one = await toHookEntry(repoOf(fullName), flaky, { previous })
+  assert.deepEqual(one.hooks, listedBefore)
+  assert.deepEqual(one.warnings, ['hooks/gamma/hook.json could not be read: 502 Bad Gateway; listed as the last catalog had it.'])
+
+  // The index itself: the whole row stays.
+  const down = fetchersFor(fullName, ['alpha', 'gamma'], { [raw(fullName, 'mesher-hooks.json')]: new Error('503 Service Unavailable') })
+  const row = await toHookEntry(repoOf(fullName), down, { previous })
+  assert.equal(row.ok, true)
+  assert.deepEqual(row.hooks, listedBefore)
+  assert.deepEqual(row.warnings, ['mesher-hooks.json could not be read: 503 Service Unavailable; listed as the last catalog had it.'])
+
+  // Nothing listed before: left out with the reason, not a failed build.
+  const fresh = await toHookEntry(repoOf(fullName), down)
+  assert.equal(fresh.ok, false)
+  assert.equal(fresh.reason, 'mesher-hooks.json could not be read: 503 Service Unavailable')
+
+  // Through the whole build, with the last catalog's row.
+  const catalog = await buildHooksCatalog({ ...searching([item(fullName)], down), now: () => NOW, previous: { repositories: [previous, null] } })
+  assert.deepEqual(catalog.repositories[0].hooks, listedBefore)
+  const broken = await buildHooksCatalog({ ...searching([item(fullName)], down), now: () => NOW, previous: { repositories: 'nope' } })
+  assert.equal(broken.counts.excluded, 1)
 })
 
 test('a repository with no accepted licence, no index or no listable hook is excluded', async () => {
@@ -258,4 +332,18 @@ test('run as a program, it writes hooks-catalog.json, and fails loudly offline',
   const failed = await runCli(cwd, { OFFLINE_GITHUB_FAIL: '1' })
   assert.equal(failed.code, 1)
   assert.match(failed.out, /fetch failed/)
+})
+
+test('main warns when the search was cut short', async () => {
+  const full = async (url) => (url.startsWith('https://api.github.com/search/') ? { total_count: 1001, items: [] } : null)
+  const logs = []
+  const { catalog } = await main({
+    fetchers: { fetchJson: full, fetchText: full, fetchBytes: full },
+    log: (line) => logs.push(line),
+    readPrevious: async () => '',
+    write: async () => {},
+    setOutput: async () => {},
+  })
+  assert.equal(catalog.truncated, true)
+  assert.equal(logs[0], 'Warning: the search found more repositories than GitHub returns; the hooks catalog is incomplete.')
 })

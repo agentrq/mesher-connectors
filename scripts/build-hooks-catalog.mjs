@@ -15,13 +15,18 @@
  *   (`scripts/hook-rules.mjs`);
  * - the icon is a safe PNG or SVG (`scripts/icon-rules.mjs`, the SDK's check);
  * - the release `<name>-v<version>` of the version its `hook.json` names
- *   exists and carries `<name>.wasm`, the component a host installs. On
- *   install, mesher runs it and refuses it unless what it prints for
- *   `manifest` is its `hook.json`.
+ *   exists and carries `<name>.wasm`, the component a host installs, and
+ *   `<name>.wasm.sha256`, which the host checks it against. On install,
+ *   mesher runs it and refuses it unless what it prints for `manifest` is its
+ *   `hook.json` at that tag;
+ * - so the row is read at that tag too: the `hook.json` and icon a host
+ *   installs, not what the default branch holds since.
  *
  * A hook that fails is left out with the reason, and the repository's other
  * hooks are listed; a repository left with none is excluded, with every
- * reason. The search, the release lookups and the ranking signals are the
+ * reason. A read that fails (a timeout, a 5xx, a rate limit) is not a reason:
+ * the hook, or the whole row, stays as the last catalog had it, with a
+ * warning. The search, the release lookups and the ranking signals are the
  * connector catalog's (`build-catalog.mjs`).
  */
 
@@ -43,7 +48,7 @@ import {
   WEIGHTS,
 } from './build-catalog.mjs'
 import { ACCEPTED_LICENSES, isAcceptedLicense, licenseReason } from './catalog-rules.mjs'
-import { HOOK_INDEX_FILE, parseHookFile, parseHookIndex } from './hook-rules.mjs'
+import { HOOK_INDEX_FILE, hookIconProblem, parseHookFile, parseHookIndex } from './hook-rules.mjs'
 import { checkIcon } from './icon-rules.mjs'
 
 /** The topic a hooks repository carries. */
@@ -66,59 +71,97 @@ const leftOut = (reason) => `Left out of the catalog: ${reason}`
 /** The MIME type of an icon file, by its extension. */
 const iconMime = (path) => (path.endsWith('.png') ? 'image/png' : 'image/svg+xml')
 
+/** `repo` at the tag `tag`, for `rawUrl`: `refs/tags/` so a branch of that name cannot stand in. */
+const atTag = (repo, tag) => ({ ...repo, defaultBranch: `refs/tags/${tag}` })
+
 /**
- * One hook of `repo`, read from its `hook.json` at `path`, its icon checked
- * and its release found: `{ ok, hook, warnings }` or `{ ok: false, reason }`.
+ * One hook of `repo`: its `hook.json` at `path` names the version, whose
+ * release must hold the module and its checksum; the row is then the
+ * `hook.json` and icon at that release's tag, what a host installs.
+ * `{ ok, hook, warnings }` or `{ ok: false, reason }`.
  */
 export async function readHook(repo, path, { fetchJson, fetchText, fetchBytes }) {
-  const parsed = parseHookFile(await fetchText(rawUrl(repo, path)), { path })
-  if (!parsed.ok) return parsed
-  const { hook } = parsed
+  const head = parseHookFile(await fetchText(rawUrl(repo, path)), { path })
+  if (!head.ok) return head
+  const { name, version } = head.hook
 
-  const icon = await fetchBytes(rawUrl(repo, hook.icon))
-  if (icon === null) return { ok: false, reason: `${path}: its icon ${hook.icon} is not in the repository.` }
-  const checked = checkIcon(iconMime(hook.icon), icon)
-  if (!checked.ok) return { ok: false, reason: `${hook.icon}: not a safe icon: ${checked.reason}.` }
-
-  const tag = `${hook.name}-v${hook.version}`
+  const tag = `${name}-v${version}`
   const release = await fetchJson(releaseByTagUrl(repo.fullName, tag))
   if (release === null) {
-    return { ok: false, reason: `"${hook.name}" ${hook.version} has no release ${tag}, so there is no component to install.` }
+    return { ok: false, reason: `"${name}" ${version} has no release ${tag}, so there is no component to install.` }
   }
-  const wanted = `${hook.name}.wasm`
+  const wanted = `${name}.wasm`
   const asset = (release.assets ?? []).find((candidate) => candidate?.name === wanted)
   if (!asset) return { ok: false, reason: `Release "${tag}" has no "${wanted}" asset.` }
+  const checksum = `${wanted}.sha256`
+  if (!(release.assets ?? []).some((candidate) => candidate?.name === checksum)) {
+    return { ok: false, reason: `Release "${tag}" has no "${checksum}" asset, which a host checks "${wanted}" against.` }
+  }
+
+  const tagged = atTag(repo, tag)
+  const parsed = parseHookFile(await fetchText(rawUrl(tagged, path)), { path })
+  if (!parsed.ok) return { ok: false, reason: `At ${tag}: ${parsed.reason}` }
+  const { hook } = parsed
+  if (hook.name !== name || hook.version !== version) {
+    return { ok: false, reason: `${path} at ${tag} is "${hook.name}" ${hook.version}, not "${name}" ${version}.` }
+  }
+
+  const icon = await fetchBytes(rawUrl(tagged, hook.icon))
+  if (icon === null) return { ok: false, reason: `${path}: its icon ${hook.icon} is not in ${tag}.` }
+  const mime = iconMime(hook.icon)
+  const checked = checkIcon(mime, icon)
+  if (!checked.ok) return { ok: false, reason: `${hook.icon}: not a safe icon: ${checked.reason}.` }
+  const oversized = hookIconProblem(mime, icon)
+  if (oversized) return { ok: false, reason: `${hook.icon}: ${oversized}.` }
 
   const warnings = []
-  if (!asset.digest) warnings.push(`GitHub publishes no digest for "${wanted}" of release "${tag}", so an install cannot verify it.`)
-  if (release.prerelease) warnings.push(`Release "${tag}", which "${hook.name}" installs from, is marked as a pre-release.`)
+  if (!asset.digest) warnings.push(`GitHub publishes no digest for "${wanted}" of release "${tag}"; a host checks it against "${checksum}" alone.`)
+  if (release.prerelease) warnings.push(`Release "${tag}", which "${name}" installs from, is marked as a pre-release.`)
   return {
     ok: true,
     warnings,
     hook: {
       ...hook,
-      icon: rawUrl(repo, hook.icon),
-      release: { tag, publishedAt: release.published_at ?? '', asset: { name: wanted, size: asset.size ?? 0, digest: asset.digest ?? '' } },
+      icon: rawUrl(tagged, hook.icon),
+      release: { tag, publishedAt: release.published_at ?? '', asset: { name: wanted, size: asset.size ?? 0, digest: asset.digest ?? '' }, checksum },
     },
   }
 }
 
+/** The hook the last catalog listed for `path`, kept when it cannot be read again now. */
+function kept(previous, path, error) {
+  const hook = previous?.hooks?.find((candidate) => candidate.file === path)
+  const why = `${path} could not be read: ${describeFailure(error)}`
+  return hook
+    ? { ok: true, hook, warnings: [`${why}; listed as the last catalog had it.`] }
+    : { ok: false, reason: why }
+}
+
 /**
  * One row: a repository and the hooks it lists that check out, or the reason
- * it lists none.
+ * it lists none. `previous` is its row in the last catalog, if it had one:
+ * what is kept of it when a read fails.
  */
-export async function toHookEntry(repo, fetchers, { concurrency = HOOK_READS_AT_ONCE } = {}) {
+export async function toHookEntry(repo, fetchers, { concurrency = HOOK_READS_AT_ONCE, previous = null } = {}) {
   const excluded = (reason) => ({ ...repo, ok: false, hooks: [], warnings: [], reason })
   if (!isAcceptedLicense(repo.license)) return excluded(licenseReason(repo.license))
 
-  const index = parseHookIndex(await fetchers.fetchText(rawUrl(repo, HOOK_INDEX_FILE)))
+  let source
+  try {
+    source = await fetchers.fetchText(rawUrl(repo, HOOK_INDEX_FILE))
+  } catch (error) {
+    const why = `${HOOK_INDEX_FILE} could not be read: ${describeFailure(error)}`
+    if (!previous?.hooks?.length) return excluded(why)
+    return { ...repo, ok: true, hooks: previous.hooks, warnings: [`${why}; listed as the last catalog had it.`, ...repoWarnings(repo)] }
+  }
+  const index = parseHookIndex(source)
   if (!index.ok) return excluded(index.reason)
 
   const results = await pooled(index.hooks, concurrency, async (path) => {
     try {
       return await readHook(repo, path, fetchers)
     } catch (error) {
-      return { ok: false, reason: `${path} could not be read: ${describeFailure(error)}` }
+      return kept(previous, path, error)
     }
   })
 
@@ -195,11 +238,18 @@ export function toHookRow(entry) {
   }
 }
 
-/** The whole hooks catalog: search, read, rank. */
-export async function buildHooksCatalog({ fetchJson, fetchText, fetchBytes, now = () => Date.now(), concurrency = 6 }) {
+/**
+ * The whole hooks catalog: search, read, rank. `previous` is the last
+ * catalog, whose rows stand in for reads that fail.
+ */
+export async function buildHooksCatalog({ fetchJson, fetchText, fetchBytes, now = () => Date.now(), concurrency = 6, previous = null }) {
   const at = now()
   const found = await searchRepos(fetchJson, [HOOK_TOPIC])
-  const entries = await pooled(found.repos, concurrency, (repo) => toHookEntry(repo, { fetchJson, fetchText, fetchBytes }))
+  const rows = Array.isArray(previous?.repositories) ? previous.repositories : []
+  const before = new Map(rows.map((row) => [row?.full_name, row]))
+  const entries = await pooled(found.repos, concurrency, (repo) =>
+    toHookEntry(repo, { fetchJson, fetchText, fetchBytes }, { previous: before.get(repo.fullName) ?? null }),
+  )
   const ranked = rankHooks(entries.filter((entry) => entry.ok), at)
   const excluded = entries
     .filter((entry) => !entry.ok)
@@ -236,12 +286,15 @@ export async function main({
     if (env.GITHUB_OUTPUT) await writeFile(env.GITHUB_OUTPUT, `changed=${changed}\n`, { flag: 'a' })
   },
 } = {}) {
-  const catalog = await buildHooksCatalog(fetchers)
   let previous = null
   try {
     previous = JSON.parse(await readPrevious())
   } catch {
     // No hooks catalog yet, or one we cannot read: this run writes one.
+  }
+  const catalog = await buildHooksCatalog({ ...fetchers, previous })
+  if (catalog.truncated) {
+    log('Warning: the search found more repositories than GitHub returns; the hooks catalog is incomplete.')
   }
   const changed = !isUnchanged(previous, catalog)
   if (changed) await write(serialize(catalog))
