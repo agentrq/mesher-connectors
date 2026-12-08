@@ -47,11 +47,22 @@ export const MAX_INPUTS = 32
 export const MAX_EVENTS = 64
 export const MAX_TEXT = 512
 
+/** mesher's `MAX_HOOK_FILE`: the most bytes of a `hook.json` a host reads. */
+export const HOOK_FILE_MAX_BYTES = 256 * 1024
+
+/** mesher's `MAX_ICON`: the most bytes of the `data:` URI a hook prints as its icon. */
+export const HOOK_ICON_URI_MAX = 16 * 1024
+
+/** The `data:` URI prefix a hook's icon has, by MIME type. */
+const ICON_URI_PREFIX = { 'image/svg+xml': 'data:image/svg+xml;base64,', 'image/png': 'data:image/png;base64,' }
+
 const HOOK_NAME_RE = /^[a-z][a-z0-9-]{0,63}$/
 const INPUT_NAME_RE = /^[a-zA-Z][a-zA-Z0-9_]{0,63}$/
 const EVENT_NAME_RE = /^[a-z][a-z0-9._-]{0,63}$/
 const INPUT_TYPES = new Set(['string', 'number', 'boolean', 'array'])
 const ICON_FILE_RE = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(svg|png)$/
+/** What mesher installs a release tag `<name>-v<version>` from: `crates/infrastructure/src/github_catalog/hooks.rs`. */
+const TAG_VERSION_RE = /^[A-Za-z0-9.+_-]+$/
 
 const fail = (reason) => ({ ok: false, reason })
 const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -127,7 +138,7 @@ export function hookProblem(doc) {
   if (typeof doc.name !== 'string' || !HOOK_NAME_RE.test(doc.name)) {
     return `name ${JSON.stringify(doc.name ?? null)} must be lowercase letters, digits and -, starting with a letter, at most 64`
   }
-  if (typeof doc.version !== 'string' || doc.version.length === 0 || doc.version.length > 32) return 'version must be 1 to 32 characters'
+  if (typeof doc.version !== 'string' || doc.version.length === 0 || bytes(doc.version) > 32) return 'version must be 1 to 32 characters'
   if (doc.description !== undefined && typeof doc.description !== 'string') return 'description must be a string'
   if (bytes(doc.description ?? '') > MAX_TEXT) return `description is over ${MAX_TEXT} bytes`
   const inputs = doc.inputs ?? []
@@ -165,6 +176,9 @@ export function hookProblem(doc) {
  * shows of it and where its icon is, or why it is not listed.
  */
 export function parseHookFile(source, { path = HOOK_FILE } = {}) {
+  if (typeof source === 'string' && bytes(source) > HOOK_FILE_MAX_BYTES) {
+    return fail(`${path} has ${bytes(source)} bytes, and a host reads at most ${HOOK_FILE_MAX_BYTES}.`)
+  }
   const read = object(source, path)
   if (!read.ok) return read
   const { doc } = read
@@ -177,6 +191,9 @@ export function parseHookFile(source, { path = HOOK_FILE } = {}) {
   }
   const problem = hookProblem(doc)
   if (problem) return fail(`${path}: ${problem}.`)
+  if (!TAG_VERSION_RE.test(doc.version)) {
+    return fail(`${path}: version ${JSON.stringify(doc.version)} cannot name a release tag: letters, digits, '.', '+', '_' and '-' only.`)
+  }
   const dir = path.slice(0, path.length - HOOK_FILE.length)
   return {
     ok: true,
@@ -198,4 +215,15 @@ export function parseHookFile(source, { path = HOOK_FILE } = {}) {
       events: doc.events.map((event) => ({ name: event.name, ...(event.description ? { description: event.description } : {}) })),
     },
   }
+}
+
+/**
+ * Whether a hook can print the icon file `bytes` of type `mime` as its
+ * icon: its base64 `data:` URI must fit mesher's `MAX_ICON`. null, or why not.
+ */
+export function hookIconProblem(mime, bytes) {
+  const length = ICON_URI_PREFIX[mime].length + 4 * Math.ceil(bytes.length / 3)
+  return length > HOOK_ICON_URI_MAX
+    ? `as a data: URI it has ${length} bytes, and a hook's icon may have at most ${HOOK_ICON_URI_MAX}`
+    : null
 }

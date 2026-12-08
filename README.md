@@ -283,15 +283,22 @@ listed when:
   hook rules (`scripts/hook-rules.mjs`: name, version, at most 32 inputs with
   a required secret, 1 to 64 events, texts of at most 512 bytes), filed under
   a `group` and `category` from the table, with `icon` naming a `.svg` or
-  `.png` file next to it that is a safe icon (the rules above);
+  `.png` file next to it that is a safe icon (the rules above) and fits the
+  16 KiB `data:` URI a hook prints;
 - the release `<name>-v<version>` of the version it names exists and carries
-  `<name>.wasm`. On install, mesher refuses a component whose own manifest is
-  not its `hook.json`.
+  `<name>.wasm` and `<name>.wasm.sha256`, which a host checks the module
+  against. On install, mesher refuses a component whose own manifest is not
+  its `hook.json` at that tag.
 
-A hook that fails is left out with a warning on its row; a repository left
-with none is excluded. Each listed hook carries its `release`, and its `icon`
-as a raw URL. Two repositories listing a hook of one name are both listed,
-each with `nameConflicts`.
+The row is read at that release's tag: the `hook.json` and icon a host
+installs, not what the default branch holds since. A hook that fails is left
+out with a warning on its row; a repository left with none is excluded. A
+read that fails (a timeout, a 5xx, a rate limit) leaves nothing out: the hook,
+or the row, stays as the last catalog had it, with a warning. Each listed hook
+carries its `release`, and its `icon` as a raw URL at the tag. Two
+repositories listing a hook of one name are both listed, each with
+`nameConflicts`; a host installs one of them, and refuses the other while it
+is installed.
 
 ## License
 
