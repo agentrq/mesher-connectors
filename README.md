@@ -37,12 +37,12 @@ signs in with the server's own OAuth.
 | [`google-slides`](remote-connectors/productivity/documents/google-slides/remote-connector.json) | productivity/documents | `https://slidesmcp.googleapis.com/mcp/v1self` | Read and update Slides |
 | [`gmail`](remote-connectors/productivity/email/gmail/remote-connector.json) | productivity/email | `https://gmailmcp.googleapis.com/mcp/v1self` | Threads, messages, drafts, labels, filters |
 | [`google-tasks`](remote-connectors/productivity/project-management/google-tasks/remote-connector.json) | productivity/project-management | `https://tasksmcp.googleapis.com/mcp/v1self` | Task lists and tasks |
-| [`heroku`](remote-connectors/software/cloud-platforms/heroku/remote-connector.json) | software/cloud-platforms | `https://mcp.heroku.com/mcp` | Work on the apps in your Heroku account |
-| [`netlify`](remote-connectors/software/cloud-platforms/netlify/remote-connector.json) | software/cloud-platforms | `https://mcp.netlify.com/mcp` | Netlify expertise and the Netlify CLI: projects and deploys |
 | [`buildkite`](remote-connectors/software/developer-tools/buildkite/remote-connector.json) | software/developer-tools | `https://mcp.buildkite.com/mcp` | Pipelines, builds, jobs, logs and Test Engine data |
 | [`datadog`](remote-connectors/software/developer-tools/datadog/remote-connector.json) | software/developer-tools | `https://mcp.datadoghq.com/v1/mcp` | Metrics, logs, traces, monitors and dashboards (US1; other sites in its description) |
+| [`heroku`](remote-connectors/software/developer-tools/heroku/remote-connector.json) | software/developer-tools | `https://mcp.heroku.com/mcp` | Work on the apps in your Heroku account |
 | [`honeycomb`](remote-connectors/software/developer-tools/honeycomb/remote-connector.json) | software/developer-tools | `https://mcp.honeycomb.io/mcp` | Query and explore telemetry (US; EU in its description) |
-| [`newrelic`](remote-connectors/software/developer-tools/newrelic/remote-connector.json) | software/developer-tools | `https://mcp.newrelic.com/mcp/` | NRQL, alerts, deployments and traces (US; EU and JP in its description) |
+| [`netlify`](remote-connectors/software/developer-tools/netlify/remote-connector.json) | software/developer-tools | `https://mcp.netlify.com/mcp` | Netlify expertise and the Netlify CLI: deploys and projects |
+| [`newrelic`](remote-connectors/software/developer-tools/newrelic/remote-connector.json) | software/developer-tools | `https://mcp.newrelic.com/mcp/` | NRQL, alerts and deployments (US; EU and JP in its description) |
 | [`google-workspace-search`](remote-connectors/software/search/google-workspace-search/remote-connector.json) | software/search | `https://workspacemcp.googleapis.com/mcp/v1self` | Search across Gmail, Drive, Calendar and Chat (Developer Preview) |
 
 The `gmail` and `google-*` servers are Google's own Workspace MCP servers
@@ -66,7 +66,8 @@ OAuth client on the fly, so they need no `oauth` key: adding one asks you to
 sign in with your account there. Datadog, Honeycomb and New Relic run one
 server per region or site: the files hold the default public URL, and each
 description names the others. Their `icons` are the logos the hooks in
-agentrq/mesher-hooks use, 48x48.
+agentrq/mesher-hooks use (Netlify's from its own site, a white mark on a
+dark tile that stays visible on dark backgrounds), 48x48.
 
 Every tool comes with:
 
@@ -134,6 +135,7 @@ remote-connectors/
       remote-connector.json           where it is, how to sign in
       icon.png                        its 48x48 icon, which remote-connector.json points at
   productivity/{calendar,communication,documents,email,project-management}/
+  software/developer-tools/           vendors' hosted servers (Datadog, Heroku, Netlify, ...), filed the same way
   software/search/                    Google's other Workspace servers, filed the same way
 crates/kit/                           what every connector shares: transport and settings traits (with fakes), error bodies, queries
 crates/vertex/                        what the Vertex AI connectors share
@@ -156,7 +158,7 @@ The rules, which `test/repository.test.mjs` checks:
   filed there, connectors and remote servers alike, in path order. It lives in
   the category's `connectors/` folder, or in its `remote-connectors/` folder
   when the category has only remote servers (as every `productivity` one
-  does today).
+  and `software/developer-tools` do today).
 - The root `mesher-manifest.json` lists nothing itself: it links each
   category index and declares the bundles. A bundle names connectors and
   remote servers (by the `name` of their file) this repository lists.

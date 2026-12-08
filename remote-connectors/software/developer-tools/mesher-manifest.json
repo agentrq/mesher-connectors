@@ -6,7 +6,9 @@
   "remotes": [
     { "file": "remote-connectors/software/developer-tools/buildkite/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/datadog/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/heroku/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/honeycomb/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/netlify/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/newrelic/remote-connector.json" }
   ]
 }
