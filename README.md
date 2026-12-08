@@ -189,7 +189,9 @@ GitHub's fields per row of `repositories` (`full_name`, `description`,
 `stargazers_count`, `html_url`, `owner.avatar_url`, `license.spdx_id`,
 `pushed_at`, `topics`, `private`). Everything else on a row (rank, score,
 warnings, the connectors, remote servers, bundles and release it publishes) is
-extra keys that mesher ignores. The repositories found but not listed are in
+extra keys that mesher ignores, with one exception: on a row with
+`connectors`, mesher offers only the remote servers whose `url` is in the
+row's `remotes` (none without it), so a server listed once stays listed once. The repositories found but not listed are in
 [catalog-excluded.json](catalog-excluded.json), each with the reason.
 
 The [Update catalog](.github/workflows/update-catalog.yml) workflow rebuilds
