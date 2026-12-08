@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.sentry.dev/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "sentry",
+  "title": "Sentry",
+  "description": "Search errors, analyze performance, triage issues, read Sentry documentation and manage projects. Sentry's own MCP server for sentry.io, signed in with OAuth. It can be scoped to one organization or project at https://mcp.sentry.dev/mcp/<organization-slug>[/<project-slug>]; self-hosted Sentry is served only by the local Sentry CLI server.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/sentry/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}

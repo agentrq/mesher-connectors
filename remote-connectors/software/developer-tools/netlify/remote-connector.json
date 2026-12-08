@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.netlify.com/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "netlify",
+  "title": "Netlify",
+  "description": "Equips your agent with the best of Netlify expertise and the Netlify CLI: deploy a project to Netlify, check the status of the latest deploy, or work on your projects. Netlify's own remote MCP server; signs in with your Netlify account (a personal account or team workspace).",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/netlify/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}
