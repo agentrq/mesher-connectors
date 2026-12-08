@@ -1,0 +1,12 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
+  "manifestVersion": 1,
+  "group": "software",
+  "category": "developer-tools",
+  "remotes": [
+    { "file": "remote-connectors/software/developer-tools/buildkite/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/datadog/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/honeycomb/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/newrelic/remote-connector.json" }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.heroku.com/mcp",
+  "group": "software",
+  "category": "cloud-platforms",
+  "name": "heroku",
+  "title": "Heroku",
+  "description": "Connect AI agents to the Heroku platform: your agent can work on the apps in your Heroku account. Heroku's own remote MCP server; signs in with your Heroku account.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/cloud-platforms/heroku/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}

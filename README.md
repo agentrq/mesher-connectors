@@ -37,6 +37,12 @@ signs in with the server's own OAuth.
 | [`google-slides`](remote-connectors/productivity/documents/google-slides/remote-connector.json) | productivity/documents | `https://slidesmcp.googleapis.com/mcp/v1self` | Read and update Slides |
 | [`gmail`](remote-connectors/productivity/email/gmail/remote-connector.json) | productivity/email | `https://gmailmcp.googleapis.com/mcp/v1self` | Threads, messages, drafts, labels, filters |
 | [`google-tasks`](remote-connectors/productivity/project-management/google-tasks/remote-connector.json) | productivity/project-management | `https://tasksmcp.googleapis.com/mcp/v1self` | Task lists and tasks |
+| [`heroku`](remote-connectors/software/cloud-platforms/heroku/remote-connector.json) | software/cloud-platforms | `https://mcp.heroku.com/mcp` | Work on the apps in your Heroku account |
+| [`netlify`](remote-connectors/software/cloud-platforms/netlify/remote-connector.json) | software/cloud-platforms | `https://mcp.netlify.com/mcp` | Netlify expertise and the Netlify CLI: projects and deploys |
+| [`buildkite`](remote-connectors/software/developer-tools/buildkite/remote-connector.json) | software/developer-tools | `https://mcp.buildkite.com/mcp` | Pipelines, builds, jobs, logs and Test Engine data |
+| [`datadog`](remote-connectors/software/developer-tools/datadog/remote-connector.json) | software/developer-tools | `https://mcp.datadoghq.com/v1/mcp` | Metrics, logs, traces, monitors and dashboards (US1; other sites in its description) |
+| [`honeycomb`](remote-connectors/software/developer-tools/honeycomb/remote-connector.json) | software/developer-tools | `https://mcp.honeycomb.io/mcp` | Query and explore telemetry (US; EU in its description) |
+| [`newrelic`](remote-connectors/software/developer-tools/newrelic/remote-connector.json) | software/developer-tools | `https://mcp.newrelic.com/mcp/` | NRQL, alerts, deployments and traces (US; EU and JP in its description) |
 | [`google-workspace-search`](remote-connectors/software/search/google-workspace-search/remote-connector.json) | software/search | `https://workspacemcp.googleapis.com/mcp/v1self` | Search across Gmail, Drive, Calendar and Chat (Developer Preview) |
 
 The `gmail` and `google-*` servers are Google's own Workspace MCP servers
@@ -53,6 +59,14 @@ client once; each server then signs in on its own. Their `icons` are
 Google's product logos (from `gstatic.com/images/branding/product`; the
 Google "G" for Workspace search and the bundle), 48x48, in an `icon.png`
 beside each file, because the servers declare none.
+
+The `buildkite`, `datadog`, `heroku`, `honeycomb`, `netlify` and `newrelic`
+servers are each vendor's own hosted MCP server. They register mesher as an
+OAuth client on the fly, so they need no `oauth` key: adding one asks you to
+sign in with your account there. Datadog, Honeycomb and New Relic run one
+server per region or site: the files hold the default public URL, and each
+description names the others. Their `icons` are the logos the hooks in
+agentrq/mesher-hooks use, 48x48.
 
 Every tool comes with:
 

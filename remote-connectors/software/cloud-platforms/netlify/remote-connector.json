@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.netlify.com/mcp",
+  "group": "software",
+  "category": "cloud-platforms",
+  "name": "netlify",
+  "title": "Netlify",
+  "description": "Equips your agent with the best of Netlify expertise and the Netlify CLI, for example to ask for a draft or production deploy of a project. Netlify's own remote MCP server; signs in with your Netlify account.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/cloud-platforms/netlify/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}
