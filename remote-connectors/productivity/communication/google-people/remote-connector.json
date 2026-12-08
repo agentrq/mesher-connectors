@@ -5,6 +5,15 @@
   "name": "google-people",
   "title": "Google People",
   "description": "Look up the signed-in user's profile, their contacts and the people in their Google Workspace directory. Google's People API MCP server, in Developer Preview: Google may still change it. Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the People API enabled.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/productivity/communication/google-people/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ],
   "oauth": {
     "scopes": [
       "https://www.googleapis.com/auth/directory.readonly",

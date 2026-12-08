@@ -139,7 +139,12 @@ export const MANIFEST_KEYS = new Set([
 ])
 
 /** `remote_file.rs`: the keys a remote file may carry. */
-export const REMOTE_KEYS = new Set(['url', 'group', 'category', 'name', 'title', 'description', 'oauth'])
+export const REMOTE_KEYS = new Set(['url', 'group', 'category', 'name', 'title', 'description', 'icons', 'oauth'])
+
+/** `remote_file.rs` (`checked_icons`) and the manifest's `Icon`: a remote file's `icons`. */
+export const REMOTE_ICON_KEYS = new Set(['src', 'mimeType', 'sizes', 'theme'])
+export const REMOTE_ICONS_MAX = 8
+export const REMOTE_ICON_SRC_MAX_CHARS = 65_536
 
 /** `remote_file.rs`: the keys of a remote file's `oauth`, and its limits. */
 export const REMOTE_OAUTH_KEYS = new Set(['scopes', 'extraAuthParams', 'clientSecretRequired'])
@@ -714,6 +719,35 @@ export function remoteOAuth(raw, path) {
 }
 
 /**
+ * A remote file's optional `icons`, as `RemoteFile::checked_icons` and the
+ * manifest's `Icon` check them: at most eight, each with an https: URL or a
+ * data:image/ URI of at most 64 KiB as `src`. For a server that declares no
+ * icons of its own; a broken one makes the server refuse the whole file.
+ */
+export function remoteIcons(raw, path) {
+  if (!present(raw)) return { ok: true }
+  const bad = (why) => fail(`${path}: "icons" ${why}`)
+  const each = (why) => fail(`${path}: "icons": ${why}`)
+  if (!Array.isArray(raw)) return bad('must be an array of icons.')
+  if (raw.length > REMOTE_ICONS_MAX) return bad(`lists ${raw.length} icons, at most ${REMOTE_ICONS_MAX} are allowed.`)
+  for (const icon of raw) {
+    if (!isPlainObject(icon)) return bad('must be an array of icons.')
+    const unknown = Object.keys(icon).filter((key) => !REMOTE_ICON_KEYS.has(key))
+    if (unknown.length > 0) return each(`an icon holds only "src", "mimeType", "sizes" and "theme", not ${quoted(unknown)}.`)
+    const src = typeof icon.src === 'string' ? icon.src : ''
+    if (!(src.startsWith('https://') || src.startsWith('data:image/')) || [...src].length > REMOTE_ICON_SRC_MAX_CHARS) {
+      return each(`${JSON.stringify(src.slice(0, 40))} is not an https: URL or a data:image/ URI of at most ${REMOTE_ICON_SRC_MAX_CHARS} characters.`)
+    }
+    if (icon.mimeType !== undefined && typeof icon.mimeType !== 'string') return each('an icon\'s "mimeType" must be a string.')
+    if (icon.sizes !== undefined && !(Array.isArray(icon.sizes) && icon.sizes.every((size) => typeof size === 'string'))) {
+      return each('an icon\'s "sizes" must be an array of strings.')
+    }
+    if (icon.theme !== undefined && icon.theme !== 'light' && icon.theme !== 'dark') return each('an icon\'s "theme" is "light" or "dark".')
+  }
+  return { ok: true }
+}
+
+/**
  * Reads a `remote-connector.json`: where a remote MCP server is, and where
  * the catalog files it.
  *
@@ -763,6 +797,8 @@ export function parseRemoteFile(source, { path = REMOTE_FILE } = {}) {
   const description = remoteText(doc, 'description', REMOTE_DESCRIPTION_MAX_CHARS, path)
   if (!description.ok) return description
 
+  const icons = remoteIcons(doc.icons, path)
+  if (!icons.ok) return icons
   const oauth = remoteOAuth(doc.oauth, path)
   if (!oauth.ok) return oauth
 
