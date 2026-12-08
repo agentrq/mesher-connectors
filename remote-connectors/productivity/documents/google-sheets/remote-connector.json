@@ -1,0 +1,21 @@
+{
+  "url": "https://sheetsmcp.googleapis.com/mcp/v1self",
+  "group": "productivity",
+  "category": "documents",
+  "name": "google-sheets",
+  "title": "Google Sheets",
+  "description": "Read and write Google Sheets spreadsheets: sheets, ranges, values and formatting. Google's Sheets MCP server. Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the Google Sheets API and the Sheets MCP API enabled.",
+  "oauth": {
+    "scopes": [
+      "https://www.googleapis.com/auth/drive.readonly",
+      "https://www.googleapis.com/auth/drive.file",
+      "https://www.googleapis.com/auth/spreadsheets.readonly",
+      "https://www.googleapis.com/auth/spreadsheets"
+    ],
+    "extraAuthParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    },
+    "clientSecretRequired": true
+  }
+}

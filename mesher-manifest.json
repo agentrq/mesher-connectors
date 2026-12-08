@@ -3,7 +3,13 @@
   "manifestVersion": 1,
   "categories": [
     { "group": "ai", "category": "ai", "index": "connectors/ai/ai/mesher-manifest.json" },
-    { "group": "productivity", "category": "cloud-storage", "index": "remote-connectors/productivity/cloud-storage/mesher-manifest.json" }
+    { "group": "productivity", "category": "calendar", "index": "remote-connectors/productivity/calendar/mesher-manifest.json" },
+    { "group": "productivity", "category": "cloud-storage", "index": "remote-connectors/productivity/cloud-storage/mesher-manifest.json" },
+    { "group": "productivity", "category": "communication", "index": "remote-connectors/productivity/communication/mesher-manifest.json" },
+    { "group": "productivity", "category": "documents", "index": "remote-connectors/productivity/documents/mesher-manifest.json" },
+    { "group": "productivity", "category": "email", "index": "remote-connectors/productivity/email/mesher-manifest.json" },
+    { "group": "productivity", "category": "project-management", "index": "remote-connectors/productivity/project-management/mesher-manifest.json" },
+    { "group": "software", "category": "search", "index": "remote-connectors/software/search/mesher-manifest.json" }
   ],
   "bundles": [
     {
@@ -11,6 +17,12 @@
       "title": "AI models",
       "description": "Models from Anthropic, Google, OpenAI and TypeSafe through your own API keys: text and JSON from Claude, Gemini and GPT, images and speech, embeddings and moderation, and Jev's typed decisions.",
       "connectors": ["anthropic", "google-vertex-key", "openai", "typesafe-jev"]
+    },
+    {
+      "name": "googleworkspace",
+      "title": "Google Workspace",
+      "description": "Google's own remote MCP servers for Gmail, Drive, Calendar, Chat, People, Docs, Sheets, Slides, Tasks and Workspace search. Installing the bundle asks once for the Google OAuth client they share; each server then signs in on its own.",
+      "connectors": ["gmail", "google-drive", "google-calendar", "google-chat", "google-people", "google-docs", "google-sheets", "google-slides", "google-tasks", "google-workspace-search"]
     }
   ]
 }

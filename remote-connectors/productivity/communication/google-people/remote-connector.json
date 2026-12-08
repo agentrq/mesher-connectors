@@ -1,0 +1,20 @@
+{
+  "url": "https://people.googleapis.com/mcp/v1",
+  "group": "productivity",
+  "category": "communication",
+  "name": "google-people",
+  "title": "Google People",
+  "description": "Look up the signed-in user's profile, their contacts and the people in their Google Workspace directory. Google's People API MCP server. Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the People API enabled.",
+  "oauth": {
+    "scopes": [
+      "https://www.googleapis.com/auth/directory.readonly",
+      "https://www.googleapis.com/auth/userinfo.profile",
+      "https://www.googleapis.com/auth/contacts.readonly"
+    ],
+    "extraAuthParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    },
+    "clientSecretRequired": true
+  }
+}

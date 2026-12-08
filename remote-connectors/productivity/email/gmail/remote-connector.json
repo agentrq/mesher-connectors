@@ -1,0 +1,21 @@
+{
+  "url": "https://gmailmcp.googleapis.com/mcp/v1self",
+  "group": "productivity",
+  "category": "email",
+  "name": "gmail",
+  "title": "Gmail",
+  "description": "Search and read Gmail threads and messages, write and update drafts, manage labels and filters, and move mail to spam or trash. Google's Gmail MCP server, without the tools that need form elicitation (send, reply, forward). Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the Gmail API and the Gmail MCP API enabled.",
+  "oauth": {
+    "scopes": [
+      "https://www.googleapis.com/auth/gmail.readonly",
+      "https://www.googleapis.com/auth/gmail.compose",
+      "https://www.googleapis.com/auth/gmail.modify",
+      "https://www.googleapis.com/auth/gmail.settings.basic"
+    ],
+    "extraAuthParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    },
+    "clientSecretRequired": true
+  }
+}

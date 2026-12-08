@@ -1,0 +1,9 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
+  "manifestVersion": 1,
+  "group": "software",
+  "category": "search",
+  "remotes": [
+    { "file": "remote-connectors/software/search/google-workspace-search/remote-connector.json" }
+  ]
+}

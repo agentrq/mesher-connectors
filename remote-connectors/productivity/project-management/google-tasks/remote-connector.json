@@ -1,0 +1,19 @@
+{
+  "url": "https://tasksmcp.googleapis.com/mcp/v1self",
+  "group": "productivity",
+  "category": "project-management",
+  "name": "google-tasks",
+  "title": "Google Tasks",
+  "description": "List task lists and tasks, and create, update, complete and delete tasks in Google Tasks. Google's Tasks MCP server, without the tools that need form elicitation. Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the Tasks MCP API enabled.",
+  "oauth": {
+    "scopes": [
+      "https://www.googleapis.com/auth/tasks.readonly",
+      "https://www.googleapis.com/auth/tasks"
+    ],
+    "extraAuthParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    },
+    "clientSecretRequired": true
+  }
+}

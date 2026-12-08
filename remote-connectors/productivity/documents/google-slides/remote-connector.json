@@ -1,0 +1,21 @@
+{
+  "url": "https://slidesmcp.googleapis.com/mcp/v1self",
+  "group": "productivity",
+  "category": "documents",
+  "name": "google-slides",
+  "title": "Google Slides",
+  "description": "Read Google Slides presentations and update their slides. Google's Slides MCP server. Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the Google Slides API and the Slides MCP API enabled.",
+  "oauth": {
+    "scopes": [
+      "https://www.googleapis.com/auth/drive.readonly",
+      "https://www.googleapis.com/auth/drive.file",
+      "https://www.googleapis.com/auth/presentations.readonly",
+      "https://www.googleapis.com/auth/presentations"
+    ],
+    "extraAuthParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    },
+    "clientSecretRequired": true
+  }
+}

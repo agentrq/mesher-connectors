@@ -15,7 +15,7 @@
  * - the root mesher-manifest.json links one category index per category on
  *   disk, in path order, and each category index lists exactly the
  *   connectors and remote servers of its category, in path order; its
- *   bundles name only connectors it lists;
+ *   bundles name only connectors and remote servers it lists;
  * - each connector's manifest.json agrees with its Cargo.toml (name,
  *   version), carries what the catalog and agents need (icons,
  *   instructions naming its skills, an example, an output schema and every
@@ -28,7 +28,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { GROUPS, INDEX_FILE, checkTogether, parseCategoryIndex, parseIndex } from '../scripts/catalog-rules.mjs'
+import { GROUPS, INDEX_FILE, checkTogether, parseCategoryIndex, parseIndex, remoteOAuth } from '../scripts/catalog-rules.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 const read = (path) => readFileSync(join(root, path), 'utf8')
@@ -171,7 +171,9 @@ for (const dir of remotes) {
   test(`${dir}: remote-connector.json is one the catalog lists`, () => {
     const [group, category, name] = dir.split('/')
     const file = json(remotePath(dir))
-    assert.deepEqual(Object.keys(file).sort(), ['category', 'description', 'group', 'name', 'title', 'url'])
+    const keys = Object.keys(file).filter((key) => key !== 'oauth').sort()
+    assert.deepEqual(keys, ['category', 'description', 'group', 'name', 'title', 'url'])
+    assert.deepEqual(remoteOAuth(file.oauth, remotePath(dir)), { ok: true }, 'oauth is one mesher takes')
     const url = new URL(file.url)
     assert.equal(url.protocol, 'https:')
     assert.equal(url.hash, '')
@@ -191,9 +193,12 @@ test('remote server names are unique, and none is a connector name', () => {
   assert.deepEqual(names.filter((name) => connectorNames.has(name)), [])
 })
 
-test('bundles name only listed connectors', () => {
+test('bundles name only listed connectors and remote servers', () => {
   const index = json(INDEX_FILE)
-  const names = new Set(connectors.map((dir) => json(manifestPath(dir)).name))
+  const names = new Set([
+    ...connectors.map((dir) => json(manifestPath(dir)).name),
+    ...remotes.map((dir) => json(remotePath(dir)).name),
+  ])
   for (const bundle of index.bundles ?? []) {
     assert.match(bundle.name, /^[a-z0-9]{1,32}$/)
     for (const name of bundle.connectors) assert.ok(names.has(name), `${bundle.name}: ${name}`)

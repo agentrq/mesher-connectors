@@ -139,7 +139,13 @@ export const MANIFEST_KEYS = new Set([
 ])
 
 /** `remote_file.rs`: the keys a remote file may carry. */
-export const REMOTE_KEYS = new Set(['url', 'group', 'category', 'name', 'title', 'description'])
+export const REMOTE_KEYS = new Set(['url', 'group', 'category', 'name', 'title', 'description', 'oauth'])
+
+/** `remote_file.rs`: the keys of a remote file's `oauth`, and its limits. */
+export const REMOTE_OAUTH_KEYS = new Set(['scopes', 'extraAuthParams', 'clientSecretRequired'])
+export const REMOTE_OAUTH_MAX_SCOPES = 64
+export const REMOTE_OAUTH_MAX_PARAMS = 16
+export const REMOTE_OAUTH_TEXT_MAX_CHARS = 256
 
 /**
  * The licences the public catalog accepts for a wasm connector.
@@ -672,6 +678,42 @@ function remoteText(doc, key, max, path) {
 }
 
 /**
+ * A remote file's optional `oauth`, as `RemoteOAuth::parse` checks it: how to
+ * sign in where the server's own metadata is not enough. A broken one makes
+ * the server refuse the whole file.
+ */
+export function remoteOAuth(raw, path) {
+  if (!present(raw)) return { ok: true }
+  const bad = (why) => fail(`${path}: "oauth" ${why}`)
+  if (!isPlainObject(raw)) return bad('must be an object.')
+  const unknown = Object.keys(raw).filter((key) => !REMOTE_OAUTH_KEYS.has(key))
+  if (unknown.length > 0) return bad(`holds only "scopes", "extraAuthParams" and "clientSecretRequired", not ${quoted(unknown)}.`)
+  const usable = (text) =>
+    typeof text === 'string' && text !== '' && [...text].length <= REMOTE_OAUTH_TEXT_MAX_CHARS && !/\s/u.test(text)
+  const scopes = raw.scopes ?? []
+  if (!Array.isArray(scopes)) return bad('"scopes" must be an array of strings.')
+  if (scopes.length > REMOTE_OAUTH_MAX_SCOPES) return bad(`asks for ${scopes.length} scopes, at most ${REMOTE_OAUTH_MAX_SCOPES} are allowed.`)
+  const seen = new Set()
+  for (const scope of scopes) {
+    if (!usable(scope)) return bad(`scope ${JSON.stringify(scope)} must be 1 to ${REMOTE_OAUTH_TEXT_MAX_CHARS} characters without spaces.`)
+    if (seen.has(scope)) return bad(`scope ${JSON.stringify(scope)} is listed twice.`)
+    seen.add(scope)
+  }
+  const params = raw.extraAuthParams ?? {}
+  if (!isPlainObject(params)) return bad('"extraAuthParams" must be an object of strings.')
+  const entries = Object.entries(params)
+  if (entries.length > REMOTE_OAUTH_MAX_PARAMS) return bad(`sets ${entries.length} extraAuthParams, at most ${REMOTE_OAUTH_MAX_PARAMS} are allowed.`)
+  for (const [name, value] of entries) {
+    if (!usable(name) || typeof value !== 'string' || value === '' || [...value].length > REMOTE_OAUTH_TEXT_MAX_CHARS) {
+      return bad(`extraAuthParams ${JSON.stringify(name)} needs a name without spaces and a value of 1 to ${REMOTE_OAUTH_TEXT_MAX_CHARS} characters.`)
+    }
+  }
+  const secret = raw.clientSecretRequired ?? false
+  if (typeof secret !== 'boolean') return bad('"clientSecretRequired" must be true or false.')
+  return { ok: true }
+}
+
+/**
  * Reads a `remote-connector.json`: where a remote MCP server is, and where
  * the catalog files it.
  *
@@ -720,6 +762,9 @@ export function parseRemoteFile(source, { path = REMOTE_FILE } = {}) {
   if (!title.ok) return title
   const description = remoteText(doc, 'description', REMOTE_DESCRIPTION_MAX_CHARS, path)
   if (!description.ok) return description
+
+  const oauth = remoteOAuth(doc.oauth, path)
+  if (!oauth.ok) return oauth
 
   const warnings = []
   const unknown = Object.keys(doc).filter((key) => !REMOTE_KEYS.has(key))

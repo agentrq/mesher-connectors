@@ -20,16 +20,38 @@ The `aimodels` bundle in [mesher-manifest.json](mesher-manifest.json)
 installs the four API-key connectors at once (all but `google-vertex`, which
 signs in with Google).
 
-### Remote MCP servers (`remote-connectors/productivity/cloud-storage/`)
+### Remote MCP servers (`remote-connectors/`)
 
 Hosted MCP servers that the catalog lists next to the components. Nothing is
 built or downloaded: adding one points the host at its URL, and the host
 signs in with the server's own OAuth.
 
-| Server | URL | What it does |
-| --- | --- | --- |
-| [`permahost`](remote-connectors/productivity/cloud-storage/permahost/remote-connector.json) | `https://mcp.permahost.io/mcp` | Permanent file hosting: publish sites, reports, images and files at public URLs that stay up |
-| [`tmphost`](remote-connectors/productivity/cloud-storage/tmphost/remote-connector.json) | `https://mcp.tmphost.io/mcp` | Ephemeral file hosting: publish HTML, images and files to a temporary URL that expires on its own |
+| Server | Filed under | URL | What it does |
+| --- | --- | --- | --- |
+| [`permahost`](remote-connectors/productivity/cloud-storage/permahost/remote-connector.json) | productivity/cloud-storage | `https://mcp.permahost.io/mcp` | Permanent file hosting: publish sites, reports, images and files at public URLs that stay up |
+| [`tmphost`](remote-connectors/productivity/cloud-storage/tmphost/remote-connector.json) | productivity/cloud-storage | `https://mcp.tmphost.io/mcp` | Ephemeral file hosting: publish HTML, images and files to a temporary URL that expires on its own |
+| [`google-calendar`](remote-connectors/productivity/calendar/google-calendar/remote-connector.json) | productivity/calendar | `https://calendarmcp.googleapis.com/mcp/v1self` | Calendars, events, free/busy |
+| [`google-drive`](remote-connectors/productivity/cloud-storage/google-drive/remote-connector.json) | productivity/cloud-storage | `https://drivemcp.googleapis.com/mcp/v1self` | Search, read, create and organise Drive files |
+| [`google-chat`](remote-connectors/productivity/communication/google-chat/remote-connector.json) | productivity/communication | `https://chatmcp.googleapis.com/mcp/v1self` | Chat spaces, members and messages |
+| [`google-people`](remote-connectors/productivity/communication/google-people/remote-connector.json) | productivity/communication | `https://people.googleapis.com/mcp/v1` | Profile, contacts and directory |
+| [`google-docs`](remote-connectors/productivity/documents/google-docs/remote-connector.json) | productivity/documents | `https://docsmcp.googleapis.com/mcp/v1self` | Read and update Docs |
+| [`google-sheets`](remote-connectors/productivity/documents/google-sheets/remote-connector.json) | productivity/documents | `https://sheetsmcp.googleapis.com/mcp/v1self` | Read and write Sheets |
+| [`google-slides`](remote-connectors/productivity/documents/google-slides/remote-connector.json) | productivity/documents | `https://slidesmcp.googleapis.com/mcp/v1self` | Read and update Slides |
+| [`gmail`](remote-connectors/productivity/email/gmail/remote-connector.json) | productivity/email | `https://gmailmcp.googleapis.com/mcp/v1self` | Threads, messages, drafts, labels, filters |
+| [`google-tasks`](remote-connectors/productivity/project-management/google-tasks/remote-connector.json) | productivity/project-management | `https://tasksmcp.googleapis.com/mcp/v1self` | Task lists and tasks |
+| [`google-workspace-search`](remote-connectors/software/search/google-workspace-search/remote-connector.json) | software/search | `https://workspacemcp.googleapis.com/mcp/v1self` | Search across Gmail, Drive, Calendar and Chat (Developer Preview) |
+
+The `gmail` and `google-*` servers are Google's own Workspace MCP servers
+([list](https://docs.cloud.google.com/mcp/supported-products)), on their
+`/mcp/v1self` endpoints: those leave out the tools that need form
+elicitation (Gmail's send, reply and forward, for example), which mesher
+does not answer. Google registers no OAuth clients on the fly, so each file's
+`oauth` names the scopes from Google's setup guides, asks for offline access
+and the client secret: create a Web application client in the Google Cloud
+console (tick "Use this client for an AI-powered agent", add mesher's
+callback as its redirect URI) in a project with each product's API and MCP
+API enabled. The `googleworkspace` bundle installs all ten and asks for that
+client once; each server then signs in on its own.
 
 Every tool comes with:
 
@@ -96,8 +118,11 @@ connectors/
 remote-connectors/
   productivity/cloud-storage/         group productivity, category cloud-storage
     mesher-manifest.json              the category index
+    google-drive/remote-connector.json
     permahost/remote-connector.json   one remote MCP server
     tmphost/remote-connector.json
+  productivity/{calendar,communication,documents,email,project-management}/
+  software/search/                    Google's other Workspace servers, filed the same way
 crates/kit/                           what every connector shares: transport and settings traits (with fakes), error bodies, queries
 crates/vertex/                        what the Vertex AI connectors share
 scripts/                              ci.sh (every CI job), check-coverage.mjs, affected.mjs, release-plan.mjs,
@@ -116,10 +141,11 @@ The rules, which `test/repository.test.mjs` checks:
 - Each category has one index, `mesher-manifest.json`, that lists everything
   filed there, connectors and remote servers alike, in path order. It lives in
   the category's `connectors/` folder, or in its `remote-connectors/` folder
-  when the category has only remote servers (as `productivity/cloud-storage`
+  when the category has only remote servers (as every `productivity` one
   does today).
 - The root `mesher-manifest.json` lists nothing itself: it links each
-  category index and declares the bundles.
+  category index and declares the bundles. A bundle names connectors and
+  remote servers (by the `name` of their file) this repository lists.
 
 ## Develop
 
@@ -207,10 +233,12 @@ A repository is listed when:
   `connectors` and `remotes`, or links one category index per category under
   `categories` and lists nothing itself; `bundles` go at the root only. Each
   list is in alphanumeric path order; up to 1000 connectors and 1000 remote
-  servers over all categories, 20 bundles of 1 to 100 connectors;
+  servers over all categories, 20 bundles of 1 to 100 connectors or named
+  remote servers;
 - each listed manifest has a `group` and `category` matching its index, plus
   `icons` and `instructions`; each remote file (`url` over https, `group`,
-  `category`, optional `name`, `title`, `description`) is filed as its index
+  `category`, optional `name`, `title`, `description`, and `oauth` with
+  `scopes`, `extraAuthParams` and `clientSecretRequired`) is filed as its index
   says. One that is missing, invalid, filed elsewhere or reuses an earlier
   name is left out, with a warning, and the rest are listed;
 - each connector has a component: the asset `<name>.wasm` of its newest
@@ -222,8 +250,8 @@ A repository is listed when:
 - each remote MCP server is listed once: when several repositories point at
   the same server URL, it stays on the one with the most stars (on a tie,
   the one ranked higher). A remote-only repository whose server another
-  repository keeps is not listed; an index just leaves that server out, with
-  a warning, and keeps the rest.
+  repository keeps is not listed; an index just leaves that server out (of
+  its bundles too), with a warning, and keeps the rest.
 
 Problems that don't keep a repository out, such as unknown keys, a missing
 description or a connector left out, are listed in its row's `warnings`.

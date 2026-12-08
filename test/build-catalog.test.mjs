@@ -658,6 +658,17 @@ test('listedBundles keeps the connectors a repository publishes, and drops a bun
   ])
 })
 
+test('listedBundles counts remote servers by the name their file gives them', () => {
+  const bundles = [
+    { name: 'googleworkspace', title: 'Google Workspace', description: '', connectors: ['google-gmail', 'google-drive', 'drive'] },
+    { name: 'servers', title: 'Servers', description: '', connectors: ['google-gmail'] },
+  ]
+  const remotes = [{ url: 'https://gmail.test/mcp', name: 'google-gmail' }, { url: 'https://drive.test/mcp', name: 'google-drive' }, { url: 'https://bare.test/mcp' }]
+  const listed = listedBundles(bundles, [], remotes)
+  assert.deepEqual(listed.bundles.map((bundle) => bundle.connectors), [['google-gmail', 'google-drive'], ['google-gmail']])
+  assert.deepEqual(listed.warnings, ['mesher-manifest.json: the bundle "googleworkspace" lists drive, which this repository does not publish.'])
+})
+
 test('parseSemver reads a semantic version as the semver crate does', () => {
   assert.deepEqual(parseSemver('1.2.3'), { major: 1n, minor: 2n, patch: 3n, pre: '', build: '' })
   assert.deepEqual(parseSemver('0.3.0-beta.1+build.5'), { major: 0n, minor: 3n, patch: 0n, pre: 'beta.1', build: 'build.5' })
@@ -947,7 +958,7 @@ test('this repository\'s own index and documents pass the rules the catalog read
   assert.deepEqual(read.warnings, [])
   assert.ok(read.connectors.length > 0)
   assert.ok(read.remotes.length > 0)
-  assert.deepEqual(listedBundles(read.bundles, read.connectors).warnings, [])
+  assert.deepEqual(listedBundles(read.bundles, read.connectors, read.remotes).warnings, [])
 })
 
 test('popularity is a log curve, flattening past the ceiling', () => {
@@ -1093,6 +1104,26 @@ test('dropDuplicateServers trims an index to the servers no more popular row lis
   assert.equal(kept[3].connectors.length, 1)
   assert.deepEqual(dropped.map((e) => e.fullName), ['acme/copies'])
   assert.match(dropped[0].reason, /^It serves only remote MCP servers a repository with more stars or a higher rank lists: https:\/\/mcp\.shared\.test\/mcp \(listed by shared\/shared\)\.$/)
+})
+
+test('dropDuplicateServers takes a server another row keeps out of this row\'s bundles too', () => {
+  const shared = { url: 'https://mcp.shared.test/mcp', name: 'shared' }
+  const own = { url: 'https://mcp.own.test/mcp', name: 'own' }
+  const owner = entry({ fullName: 'shared/shared', stars: 50, connectors: [], remote: shared })
+  const suite = entry({
+    fullName: 'acme/suite',
+    stars: 5,
+    remotes: [shared, own],
+    bundles: [
+      { name: 'mixed', title: 'Mixed', description: '', connectors: ['gmail', 'shared', 'own'] },
+      { name: 'lost', title: 'Lost', description: '', connectors: ['shared'] },
+    ],
+  })
+  const unbundled = entry({ fullName: 'acme/plain', stars: 1, remotes: [shared] })
+  delete unbundled.bundles
+  const { kept } = dropDuplicateServers([owner, suite, unbundled])
+  assert.deepEqual(kept[1].bundles, [{ name: 'mixed', title: 'Mixed', description: '', connectors: ['gmail', 'own'] }])
+  assert.deepEqual(kept[2].bundles, [])
 })
 
 test('dropDuplicateServers leaves alone rows serving no server or distinct ones', () => {

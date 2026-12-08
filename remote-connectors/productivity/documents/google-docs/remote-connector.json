@@ -1,0 +1,21 @@
+{
+  "url": "https://docsmcp.googleapis.com/mcp/v1self",
+  "group": "productivity",
+  "category": "documents",
+  "name": "google-docs",
+  "title": "Google Docs",
+  "description": "Read Google Docs documents and update their content. Google's Docs MCP server. Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the Google Docs API and the Docs MCP API enabled.",
+  "oauth": {
+    "scopes": [
+      "https://www.googleapis.com/auth/drive.readonly",
+      "https://www.googleapis.com/auth/drive.file",
+      "https://www.googleapis.com/auth/documents.readonly",
+      "https://www.googleapis.com/auth/documents"
+    ],
+    "extraAuthParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    },
+    "clientSecretRequired": true
+  }
+}

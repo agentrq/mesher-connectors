@@ -390,11 +390,12 @@ export async function readConnectors(repo, fetchText) {
 
 /**
  * `bundles` as a row lists them, as mesher does: each keeps only the
- * connectors the repository really publishes, and a bundle left with none is
- * not listed. Either way the author is told.
+ * connectors and remote servers the repository really publishes (a server by
+ * the name its file gives it), and a bundle left with none is not listed.
+ * Either way the author is told.
  */
-export function listedBundles(bundles, connectors) {
-  const published = new Set(connectors.map((connector) => connector.name))
+export function listedBundles(bundles, connectors, remotes = []) {
+  const published = new Set([...connectors, ...remotes].map((member) => member.name).filter(Boolean))
   const warnings = []
   const listed = []
   for (const bundle of bundles) {
@@ -579,7 +580,7 @@ export async function toEntry(repo, { fetchJson, fetchText }) {
     return { ...repo, ok: false, warnings: read.warnings, connectors: read.connectors, reason: released.reasons.join(' ') }
   }
 
-  const bundles = listedBundles(read.bundles, released.connectors)
+  const bundles = listedBundles(read.bundles, released.connectors, read.remotes)
   return {
     ...repo,
     ok: true,
@@ -775,8 +776,14 @@ export function dropDuplicateServers(entries) {
       })
       continue
     }
+    // A server offered on another row leaves this row's bundles too.
+    const gone = new Set(elsewhere.map((server) => server.name).filter(Boolean))
+    const bundles = (entry.bundles ?? [])
+      .map((bundle) => ({ ...bundle, connectors: bundle.connectors.filter((name) => !gone.has(name)) }))
+      .filter((bundle) => bundle.connectors.length > 0)
     kept.push({
       ...entry,
+      bundles,
       remotes: entry.remotes.filter((server) => !elsewhere.includes(server)),
       warnings: [...entry.warnings, `Left out remote MCP servers a repository with more stars or a higher rank lists: ${lines.join(', ')}.`],
     })

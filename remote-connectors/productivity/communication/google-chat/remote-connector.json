@@ -1,0 +1,23 @@
+{
+  "url": "https://chatmcp.googleapis.com/mcp/v1self",
+  "group": "productivity",
+  "category": "communication",
+  "name": "google-chat",
+  "title": "Google Chat",
+  "description": "Search Google Chat conversations, read spaces, members and messages, and post messages. Google's Chat MCP server, without the tools that need form elicitation; posting also needs a configured Chat app. Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the Google Chat API and the Chat MCP API enabled.",
+  "oauth": {
+    "scopes": [
+      "https://www.googleapis.com/auth/chat.spaces.readonly",
+      "https://www.googleapis.com/auth/chat.memberships.readonly",
+      "https://www.googleapis.com/auth/chat.messages.readonly",
+      "https://www.googleapis.com/auth/chat.messages.create",
+      "https://www.googleapis.com/auth/chat.users.readstate",
+      "https://www.googleapis.com/auth/chat.users.spacesettings"
+    ],
+    "extraAuthParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    },
+    "clientSecretRequired": true
+  }
+}
