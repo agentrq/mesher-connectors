@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.grafana.com/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "grafana",
+  "title": "Grafana Cloud",
+  "description": "Grafana Cloud's hosted MCP server (public preview): user-scoped access across metrics, logs, traces, alerts and incidents, so agents can query observability data in a Grafana Cloud stack. Enter the stack URL (https://<your-stack>.grafana.net) when the sign-in asks for it; a per-stack endpoint https://mcp.grafana.com/mcp/<your-stack>.grafana.net skips that step. Hosted Grafana Cloud only (self-managed Grafana uses the open source local server). Grafana Assistant must be available on the stack with its terms accepted, connecting needs Assistant roles, and each user who connects counts as a Grafana Assistant active user.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/grafana/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
+  "manifestVersion": 1,
+  "group": "software",
+  "category": "developer-tools",
+  "remotes": [
+    { "file": "remote-connectors/software/developer-tools/betterstack/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/grafana/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/incident-io/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/pagerduty/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/rootly/remote-connector.json" }
+  ]
+}

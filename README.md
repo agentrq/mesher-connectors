@@ -37,6 +37,11 @@ signs in with the server's own OAuth.
 | [`google-slides`](remote-connectors/productivity/documents/google-slides/remote-connector.json) | productivity/documents | `https://slidesmcp.googleapis.com/mcp/v1self` | Read and update Slides |
 | [`gmail`](remote-connectors/productivity/email/gmail/remote-connector.json) | productivity/email | `https://gmailmcp.googleapis.com/mcp/v1self` | Threads, messages, drafts, labels, filters |
 | [`google-tasks`](remote-connectors/productivity/project-management/google-tasks/remote-connector.json) | productivity/project-management | `https://tasksmcp.googleapis.com/mcp/v1self` | Task lists and tasks |
+| [`betterstack`](remote-connectors/software/developer-tools/betterstack/remote-connector.json) | software/developer-tools | `https://mcp.betterstack.com` | Incidents, on-call, logs and telemetry |
+| [`grafana`](remote-connectors/software/developer-tools/grafana/remote-connector.json) | software/developer-tools | `https://mcp.grafana.com/mcp` | Metrics, logs, traces, alerts and incidents in a Grafana Cloud stack (public preview) |
+| [`incident-io`](remote-connectors/software/developer-tools/incident-io/remote-connector.json) | software/developer-tools | `https://mcp.incident.io/mcp` | Incidents, alerts and on-call |
+| [`pagerduty`](remote-connectors/software/developer-tools/pagerduty/remote-connector.json) | software/developer-tools | `https://mcp.pagerduty.com/mcp` | Incidents, on-call, services, escalation policies, change events |
+| [`rootly`](remote-connectors/software/developer-tools/rootly/remote-connector.json) | software/developer-tools | `https://mcp.rootly.com/mcp` | Incidents, alerts, on-call, workflows, status pages |
 | [`google-workspace-search`](remote-connectors/software/search/google-workspace-search/remote-connector.json) | software/search | `https://workspacemcp.googleapis.com/mcp/v1self` | Search across Gmail, Drive, Calendar and Chat (Developer Preview) |
 
 The `gmail` and `google-*` servers are Google's own Workspace MCP servers
@@ -53,6 +58,19 @@ client once; each server then signs in on its own. Their `icons` are
 Google's product logos (from `gstatic.com/images/branding/product`; the
 Google "G" for Workspace search and the bundle), 48x48, in an `icon.png`
 beside each file, because the servers declare none.
+
+The incident and on-call servers are each vendor's own hosted MCP server
+([Better Stack](https://betterstack.com/docs/getting-started/integrations/mcp/),
+[Grafana Cloud](https://grafana.com/docs/grafana-cloud/ai-tools/mcp-servers/cloud-mcp/),
+[incident.io](https://docs.incident.io/ai/remote-mcp),
+[PagerDuty](https://docs.pagerduty.com/ai-automation/advance/pagerduty-mcp-server),
+[Rootly](https://docs.rootly.com/integrations/mcp-server)). All but PagerDuty
+register mesher as a client on the fly; PagerDuty does not, so its file asks
+for the client secret of a Scoped OAuth app you register in PagerDuty. Each
+description names what must be set up first (incident.io: an admin enables
+MCP and allows mesher's redirect domain; Grafana Cloud: the stack URL at
+sign-in) and the other URLs (PagerDuty EU, Rootly Code Mode, Better Stack
+read-only, Grafana per-stack). Their icons are the vendors' own logos, 48x48.
 
 Every tool comes with:
 

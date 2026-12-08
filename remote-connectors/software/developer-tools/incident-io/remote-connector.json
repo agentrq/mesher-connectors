@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.incident.io/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "incident-io",
+  "title": "incident.io",
+  "description": "Ask your AI assistant about incidents, alerts and on-call without opening the dashboard. On the Team, Pro and Enterprise plans (Insights tools need Pro or Enterprise). An admin enables it in incident.io under Settings → MCP and adds mesher's callback domain under Allowed redirect domains. At approval choose \"Read and write\" or \"Read only\"; the connection lasts 28 days.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/incident-io/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}

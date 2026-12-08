@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.rootly.com/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "rootly",
+  "title": "Rootly",
+  "description": "Rootly's hosted MCP server exposes Rootly incident data and actions as tools: incidents, alerts, on-call, workflows, catalog, status pages and more, with permissions chosen on Rootly's OAuth consent screen. Pick tools with ?toolsets= (core is about 29 tools, all about 280; add readonly=true for read-only), or use Code Mode at https://mcp.rootly.com/mcp-codemode.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/rootly/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}
