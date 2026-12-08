@@ -79,8 +79,14 @@ and durable: add an entry only when a future session needs to know it.
   `connectors/` but each category's `mesher-manifest.json`.
 - A remote MCP server lives in `remote-connectors/<group>/<category>/<name>/`
   as a single `remote-connector.json` (`url` https, `group`, `category`,
-  `name` = the folder, `title`, `description`, and optional `oauth`; no
-  other key). Its name must not be a connector's. Probe the URL first (it
+  `name` = the folder, `title`, `description`, `icons`, and optional
+  `oauth`; no other key) and its `icon.png`, nothing else. `icons` points
+  at that file by its raw URL on main
+  (`https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/<group>/<category>/<name>/icon.png`),
+  as a connector's manifest points at its icon: the product's own logo,
+  48x48 (the size mesher stores icons at), metadata stripped (`convert
+  in.png -strip -resize 48x48 -define png:exclude-chunks=all icon.png`).
+  Most servers declare no icon of their own. Its name must not be a connector's. Probe the URL first (it
   should answer MCP, or 401 with OAuth metadata, or list openly and serve
   RFC 9728 metadata at `/.well-known/oauth-protected-resource<path>`). Give
   it `oauth` (`scopes`, `extraAuthParams`, `clientSecretRequired`) when its

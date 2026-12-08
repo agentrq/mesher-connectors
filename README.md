@@ -49,7 +49,10 @@ and the client secret: create a Web application client in the Google Cloud
 console (tick "Use this client for an AI-powered agent", add mesher's
 callback as its redirect URI) in a project with each product's API and MCP
 API enabled. The `googleworkspace` bundle installs all ten and asks for that
-client once; each server then signs in on its own.
+client once; each server then signs in on its own. Their `icons` are
+Google's product logos (from `gstatic.com/images/branding/product`; the
+Google "G" for Workspace search and the bundle), 48x48, in an `icon.png`
+beside each file, because the servers declare none.
 
 Every tool comes with:
 
@@ -113,7 +116,9 @@ connectors/
 remote-connectors/
   productivity/cloud-storage/         group productivity, category cloud-storage
     mesher-manifest.json              the category index
-    google-drive/remote-connector.json  one remote MCP server
+    google-drive/                     one remote MCP server
+      remote-connector.json           where it is, how to sign in
+      icon.png                        its 48x48 icon, which remote-connector.json points at
   productivity/{calendar,communication,documents,email,project-management}/
   software/search/                    Google's other Workspace servers, filed the same way
 crates/kit/                           what every connector shares: transport and settings traits (with fakes), error bodies, queries
@@ -232,7 +237,8 @@ A repository is listed when:
   remote servers;
 - each listed manifest has a `group` and `category` matching its index, plus
   `icons` and `instructions`; each remote file (`url` over https, `group`,
-  `category`, optional `name`, `title`, `description`, and `oauth` with
+  `category`, optional `name`, `title`, `description`, `icons` (up to 8, each
+  an https: URL or a `data:image/` URI of at most 64 KiB) and `oauth` with
   `scopes`, `extraAuthParams` and `clientSecretRequired`) is filed as its index
   says. One that is missing, invalid, filed elsewhere or reuses an earlier
   name is left out, with a warning, and the rest are listed;
