@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { hookDoc } from './fixtures/hooks.mjs'
-import { HOOK_INDEX_MAX, MAX_EVENTS, MAX_INPUTS, hookProblem, parseHookFile, parseHookIndex } from '../scripts/hook-rules.mjs'
+import { HOOK_INDEX_MAX, MAX_EVENTS, MAX_INPUTS, MAX_STEPS, MAX_TEMPLATE, hookProblem, parseHookFile, parseHookIndex } from '../scripts/hook-rules.mjs'
 
 const secret = hookDoc().inputs[0]
 
@@ -120,4 +120,83 @@ test('a hook is held to mesher\'s HookManifest::check, word for word', () => {
   for (const [overrides, expected] of cases) assert.equal(problem(overrides), expected, JSON.stringify(overrides).slice(0, 80))
   assert.equal(problem({ inputs: [secret, { name: 'n', type: 'array', items: 'number', fromProvider: false }] }), null)
   assert.equal(problem({ inputs: [{ ...secret, fromProvider: true }], description: undefined }), null)
+})
+
+const setup = (overrides = {}) => ({
+  vendor: 'PagerDuty',
+  docs: 'https://docs.pagerduty.com/integrations/webhooks',
+  steps: [
+    { text: 'Open **Integrations › Generic Webhooks (v3)** and select **New Webhook**.' },
+    { text: 'Paste the hook URL as **Webhook URL**.', copy: '{{url}}' },
+    { text: 'Under **Event Subscription**, tick these.', events: ['incident.triggered'] },
+    { text: 'Save, then paste the **Secret** PagerDuty shows.', input: 'webhookSecret' },
+    { text: 'Use this payload.', template: '{ "title": "$EVENT_TITLE" }', language: 'json' },
+  ],
+  ...overrides,
+})
+
+test('a hook.json\'s setup is carried on the row as is, and left off without one', () => {
+  const parsed = parseHookFile(JSON.stringify(hookDoc({ setup: setup() })))
+  assert.equal(parsed.ok, true)
+  assert.deepEqual(parsed.hook.setup, setup())
+  assert.equal('setup' in parseHookFile(JSON.stringify(hookDoc())).hook, false)
+  const at = (n) => 'x'.repeat(n)
+  const edges = setup({
+    vendor: 'é'.repeat(32),
+    docs: `https://${at(504)}`,
+    steps: Array.from({ length: MAX_STEPS }, () => ({ text: at(512), copy: at(512), events: Array(MAX_EVENTS).fill(at(512)), template: at(MAX_TEMPLATE), language: 'json' })),
+  })
+  assert.deepEqual(parseHookFile(JSON.stringify(hookDoc({ setup: edges }))).hook.setup, edges)
+})
+
+test('a hook.json\'s setup is held to mesher-hooks\' setup::check, word for word', () => {
+  const reason = (value) => parseHookFile(JSON.stringify(hookDoc({ setup: value })), { path: 'hooks/demo/hook.json' }).reason
+  const step = (extra) => setup({ steps: [{ text: 'Do it.', ...extra }] })
+  const steps = (n) => setup({ steps: Array.from({ length: n }, () => ({ text: 'Do it.' })) })
+  const cases = [
+    ['x', 'must be an object'],
+    [[], 'must be an object'],
+    [null, 'must be an object'],
+    [setup({ extra: 1 }), 'holds no "extra"'],
+    [setup({ vendor: undefined }), '"vendor" is 1 to 64 bytes'],
+    [setup({ vendor: '' }), '"vendor" is 1 to 64 bytes'],
+    [setup({ vendor: 1 }), '"vendor" is 1 to 64 bytes'],
+    [setup({ vendor: 'é'.repeat(33) }), '"vendor" is 1 to 64 bytes'],
+    [setup({ docs: undefined }), '"docs" is the https URL of the vendor\'s documentation'],
+    [setup({ docs: 'http://example.com' }), '"docs" is the https URL of the vendor\'s documentation'],
+    [setup({ docs: `https://${'x'.repeat(505)}` }), '"docs" is the https URL of the vendor\'s documentation'],
+    [setup({ docs: 'https://example.com/a b' }), '"docs" is the https URL of the vendor\'s documentation'],
+    [setup({ docs: 'https://example.com/a b' }), '"docs" is the https URL of the vendor\'s documentation'],
+    [setup({ steps: undefined }), '"steps" lists 1 to 12 steps'],
+    [setup({ steps: {} }), '"steps" lists 1 to 12 steps'],
+    [steps(0), '"steps" lists 1 to 12 steps'],
+    [steps(MAX_STEPS + 1), '"steps" lists 1 to 12 steps'],
+    [setup({ steps: [{ text: 'Do it.' }, 'x'] }), 'step 2: must be an object'],
+    [step({ link: 'x' }), 'step 1: holds no "link"'],
+    [setup({ steps: [{}] }), 'step 1: "text" is 1 to 512 bytes'],
+    [step({ text: ' \n\t' }), 'step 1: "text" is 1 to 512 bytes'],
+    [step({ text: 1 }), 'step 1: "text" is 1 to 512 bytes'],
+    [step({ text: 'é'.repeat(257) }), 'step 1: "text" is 1 to 512 bytes'],
+    [step({ copy: '' }), 'step 1: "copy" is 1 to 512 bytes'],
+    [step({ copy: 1 }), 'step 1: "copy" is 1 to 512 bytes'],
+    [step({ copy: 'x'.repeat(513) }), 'step 1: "copy" is 1 to 512 bytes'],
+    [step({ events: [] }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names'],
+    [step({ events: 'a' }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names'],
+    [step({ events: Array(MAX_EVENTS + 1).fill('a') }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names'],
+    [step({ events: ['a', ''] }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names'],
+    [step({ events: ['a', 1] }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names'],
+    [step({ events: ['x'.repeat(513)] }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names'],
+    [step({ input: 'apiKey' }), 'step 1: "input" "apiKey" is not an input the hook declares'],
+    [step({ input: 1 }), 'step 1: "input" "" is not an input the hook declares'],
+    [step({ template: '{}' }), 'step 1: "template" and "language" go together'],
+    [step({ language: 'json' }), 'step 1: "template" and "language" go together'],
+    [step({ template: '', language: 'json' }), 'step 1: "template" is 1 to 4096 bytes'],
+    [step({ template: 1, language: 'json' }), 'step 1: "template" is 1 to 4096 bytes'],
+    [step({ template: 'x'.repeat(MAX_TEMPLATE + 1), language: 'json' }), 'step 1: "template" is 1 to 4096 bytes'],
+    [step({ template: '{}', language: '' }), 'step 1: "language" names the template\'s language, such as "json"'],
+    [step({ template: '{}', language: 'JSON' }), 'step 1: "language" names the template\'s language, such as "json"'],
+    [step({ template: '{}', language: 'c++' }), 'step 1: "language" names the template\'s language, such as "json"'],
+    [step({ template: '{}', language: 1 }), 'step 1: "language" names the template\'s language, such as "json"'],
+  ]
+  for (const [value, expected] of cases) assert.equal(reason(value), `hooks/demo/hook.json: setup: ${expected}.`, JSON.stringify(value)?.slice(0, 80))
 })

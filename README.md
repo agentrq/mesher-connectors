@@ -283,7 +283,13 @@ listed when:
   hook rules (`scripts/hook-rules.mjs`: name, version, at most 32 inputs with
   a required secret, 1 to 64 events, texts of at most 512 bytes), filed under
   a `group` and `category` from the table, with `icon` naming a `.svg` or
-  `.png` file next to it that is a safe icon (the rules above);
+  `.png` file next to it that is a safe icon (the rules above), and an
+  optional `setup`: `{ "vendor", "docs", "steps" }`, the vendor's name (1 to
+  64 bytes), the https URL of its documentation, and 1 to 12 steps, each a
+  `text` of at most 512 bytes plus, optionally, a `copy` value, the vendor's
+  `events` to tick (1 to 64), the `input` the step yields (one the hook
+  declares), or a `template` (at most 4096 bytes) with its `language` (such as
+  `json`); the row carries it as is;
 - the release `<name>-v<version>` of the version it names exists and carries
   `<name>.wasm`. On install, mesher refuses a component whose own manifest is
   not its `hook.json`.

@@ -10,7 +10,8 @@
  * hooks in a `mesher-hooks.json` at its root, each by its `hook.json`: what the
  * hook prints for `<name> manifest`, with `icon` naming the icon file next to
  * it instead of a `data:` URI, plus the `group` and `category` the catalog
- * files it under. The hook rules below are mesher's
+ * files it under and, optionally, the `setup` steps that show how to point the
+ * vendor at the hook. The hook rules below are mesher's
  * (`crates/domain/src/hook/manifest.rs`, `HookManifest::check`), word for
  * word, so a hook listed here is one a host accepts; the index rules are
  * `crates/hook-file` of agentrq/mesher-hooks. When those change, this changes
@@ -35,7 +36,7 @@ export const HOOK_INDEX_MAX = 1000
 export const HOOK_INDEX_KEYS = new Set(['manifestVersion', 'hooks'])
 
 /** The keys a `hook.json` holds. */
-export const HOOK_KEYS = new Set(['abiVersion', 'name', 'version', 'description', 'group', 'category', 'icon', 'inputs', 'events'])
+export const HOOK_KEYS = new Set(['abiVersion', 'name', 'version', 'description', 'group', 'category', 'icon', 'inputs', 'events', 'setup'])
 
 /** The keys of one input, and of one event. */
 export const HOOK_INPUT_KEYS = new Set(['name', 'label', 'placeholder', 'type', 'items', 'secret', 'fromProvider', 'required'])
@@ -46,6 +47,15 @@ export const ABI_VERSION = 1
 export const MAX_INPUTS = 32
 export const MAX_EVENTS = 64
 export const MAX_TEXT = 512
+
+/** The keys of `setup`, and of one of its steps. */
+export const HOOK_SETUP_KEYS = new Set(['vendor', 'docs', 'steps'])
+export const HOOK_STEP_KEYS = new Set(['text', 'copy', 'events', 'input', 'template', 'language'])
+
+/** `crates/hook-file/src/setup.rs` limits of agentrq/mesher-hooks. */
+export const MAX_VENDOR = 64
+export const MAX_STEPS = 12
+export const MAX_TEMPLATE = 4096
 
 const HOOK_NAME_RE = /^[a-z][a-z0-9-]{0,63}$/
 const INPUT_NAME_RE = /^[a-zA-Z][a-zA-Z0-9_]{0,63}$/
@@ -160,6 +170,59 @@ export function hookProblem(doc) {
   return null
 }
 
+const text = (value) => (typeof value === 'string' ? value : '')
+const sized = (value, max) => typeof value === 'string' && value.length > 0 && bytes(value) <= max
+const firstUnknown = (object, keys) => {
+  const [key] = unknownKeys(object, keys)
+  return key === undefined ? null : `holds no ${JSON.stringify(key)}`
+}
+
+/** One step of `setup`: null, or why it is refused. */
+function stepProblem(step, inputs) {
+  if (!isPlainObject(step)) return 'must be an object'
+  const unknown = firstUnknown(step, HOOK_STEP_KEYS)
+  if (unknown) return unknown
+  const said = text(step.text)
+  if (!/\P{White_Space}/u.test(said) || bytes(said) > MAX_TEXT) return `"text" is 1 to ${MAX_TEXT} bytes`
+  if (step.copy !== undefined && !sized(step.copy, MAX_TEXT)) return `"copy" is 1 to ${MAX_TEXT} bytes`
+  if (step.events !== undefined) {
+    const names = Array.isArray(step.events) ? step.events : []
+    if (names.length === 0 || names.length > MAX_EVENTS || !names.every((name) => sized(name, MAX_TEXT))) {
+      return `"events" lists 1 to ${MAX_EVENTS} of the vendor's event names`
+    }
+  }
+  if (step.input !== undefined && !inputs.includes(text(step.input))) {
+    return `"input" ${JSON.stringify(text(step.input))} is not an input the hook declares`
+  }
+  if (step.template === undefined && step.language === undefined) return null
+  if (step.template === undefined || step.language === undefined) return '"template" and "language" go together'
+  if (!sized(step.template, MAX_TEMPLATE)) return `"template" is 1 to ${MAX_TEMPLATE} bytes`
+  if (!/^[a-z]+$/.test(text(step.language))) return '"language" names the template\'s language, such as "json"'
+  return null
+}
+
+/**
+ * agentrq/mesher-hooks' `setup::check` (`crates/hook-file/src/setup.rs`):
+ * null, or why `setup` is refused, given the names of the hook's inputs.
+ */
+export function setupProblem(setup, inputs) {
+  if (!isPlainObject(setup)) return 'must be an object'
+  const unknown = firstUnknown(setup, HOOK_SETUP_KEYS)
+  if (unknown) return unknown
+  if (!sized(setup.vendor, MAX_VENDOR)) return `"vendor" is 1 to ${MAX_VENDOR} bytes`
+  const docs = text(setup.docs)
+  if (!docs.startsWith('https://') || bytes(docs) > MAX_TEXT || /\p{White_Space}/u.test(docs)) {
+    return '"docs" is the https URL of the vendor\'s documentation'
+  }
+  const steps = Array.isArray(setup.steps) ? setup.steps : []
+  if (steps.length === 0 || steps.length > MAX_STEPS) return `"steps" lists 1 to ${MAX_STEPS} steps`
+  for (const [i, step] of steps.entries()) {
+    const problem = stepProblem(step, inputs)
+    if (problem) return `step ${i + 1}: ${problem}`
+  }
+  return null
+}
+
 /**
  * Reads one `hook.json` at `path`: `{ ok, hook }`, what the catalog row
  * shows of it and where its icon is, or why it is not listed.
@@ -177,6 +240,11 @@ export function parseHookFile(source, { path = HOOK_FILE } = {}) {
   }
   const problem = hookProblem(doc)
   if (problem) return fail(`${path}: ${problem}.`)
+  const { setup } = doc
+  if (setup !== undefined) {
+    const why = setupProblem(setup, (doc.inputs ?? []).map((input) => input.name))
+    if (why) return fail(`${path}: setup: ${why}.`)
+  }
   const dir = path.slice(0, path.length - HOOK_FILE.length)
   return {
     ok: true,
@@ -196,6 +264,7 @@ export function parseHookFile(source, { path = HOOK_FILE } = {}) {
         ...(input.required ? { required: true } : {}),
       })),
       events: doc.events.map((event) => ({ name: event.name, ...(event.description ? { description: event.description } : {}) })),
+      ...(setup === undefined ? {} : { setup: { vendor: setup.vendor, docs: setup.docs, steps: setup.steps.map((step) => ({ ...step })) } }),
     },
   }
 }
