@@ -38,7 +38,7 @@ signs in with the server's own OAuth.
 | [`gmail`](remote-connectors/productivity/email/gmail/remote-connector.json) | productivity/email | `https://gmailmcp.googleapis.com/mcp/v1self` | Threads, messages, drafts, labels, filters |
 | [`google-tasks`](remote-connectors/productivity/project-management/google-tasks/remote-connector.json) | productivity/project-management | `https://tasksmcp.googleapis.com/mcp/v1self` | Task lists and tasks |
 | [`betterstack`](remote-connectors/software/developer-tools/betterstack/remote-connector.json) | software/developer-tools | `https://mcp.betterstack.com` | Incidents, on-call, logs and telemetry |
-| [`grafana`](remote-connectors/software/developer-tools/grafana/remote-connector.json) | software/developer-tools | `https://mcp.grafana.com/mcp` | Metrics, logs, traces, alerts and incidents in a Grafana Cloud stack (public preview) |
+| [`grafana`](remote-connectors/software/developer-tools/grafana/remote-connector.json) | software/developer-tools | `https://mcp.grafana.com/mcp` | Metrics, logs, traces, alerts and incidents in a Grafana Cloud stack |
 | [`incident-io`](remote-connectors/software/developer-tools/incident-io/remote-connector.json) | software/developer-tools | `https://mcp.incident.io/mcp` | Incidents, alerts and on-call |
 | [`pagerduty`](remote-connectors/software/developer-tools/pagerduty/remote-connector.json) | software/developer-tools | `https://mcp.pagerduty.com/mcp` | Incidents, on-call, services, escalation policies, change events |
 | [`rootly`](remote-connectors/software/developer-tools/rootly/remote-connector.json) | software/developer-tools | `https://mcp.rootly.com/mcp` | Incidents, alerts, on-call, workflows, status pages |
@@ -66,10 +66,12 @@ The incident and on-call servers are each vendor's own hosted MCP server
 [PagerDuty](https://docs.pagerduty.com/ai-automation/advance/pagerduty-mcp-server),
 [Rootly](https://docs.rootly.com/integrations/mcp-server)). All but PagerDuty
 register mesher as a client on the fly; PagerDuty does not, so its file asks
-for the client secret of a Scoped OAuth app you register in PagerDuty. Each
+for the client ID and secret of a Scoped OAuth app you register in PagerDuty
+with mesher's redirect URI (`<your mesher URL>/oauth/callback`). Each
 description names what must be set up first (incident.io: an admin enables
-MCP and allows mesher's redirect domain; Grafana Cloud: the stack URL at
-sign-in) and the other URLs (PagerDuty EU, Rootly Code Mode, Better Stack
+MCP and allows mesher's redirect domain; Grafana Cloud: the MCP server
+enabled on the stack, Grafana Assistant, the stack URL at sign-in) and the
+other URLs (PagerDuty EU, Rootly Code Mode and toolsets, Better Stack
 read-only, Grafana per-stack). Their icons are the vendors' own logos, 48x48.
 
 Every tool comes with:

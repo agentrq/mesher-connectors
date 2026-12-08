@@ -4,7 +4,7 @@
   "category": "developer-tools",
   "name": "betterstack",
   "title": "Better Stack",
-  "description": "Connect AI assistants to your Better Stack incidents and telemetry: analyze the latest logs and errors to find the root cause, check who is on call, create and list incidents, help with status page updates and post-incident tasks. Sign in read-only or with full access (the feedback tool needs full access); a read-only endpoint is at https://mcp.betterstack.com/readonly.",
+  "description": "Connect AI assistants to your Better Stack incidents and telemetry data: check monitors that are down, create and acknowledge incidents, see who is on call, post status page updates, and analyze logs, metrics and errors. Sign in with full or read-only access (sending feedback needs full access); the read-only endpoint is https://mcp.betterstack.com/readonly.",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/betterstack/icon.png",
