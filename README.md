@@ -33,7 +33,7 @@ signs in with the server's own OAuth.
 | [`google-calendar`](remote-connectors/productivity/calendar/google-calendar/remote-connector.json) | productivity/calendar | `https://calendarmcp.googleapis.com/mcp/v1self` | Calendars, events, free/busy |
 | [`google-drive`](remote-connectors/productivity/cloud-storage/google-drive/remote-connector.json) | productivity/cloud-storage | `https://drivemcp.googleapis.com/mcp/v1self` | Search, read, create and organise Drive files |
 | [`google-chat`](remote-connectors/productivity/communication/google-chat/remote-connector.json) | productivity/communication | `https://chatmcp.googleapis.com/mcp/v1self` | Chat spaces, members and messages |
-| [`google-people`](remote-connectors/productivity/communication/google-people/remote-connector.json) | productivity/communication | `https://people.googleapis.com/mcp/v1` | Profile, contacts and directory |
+| [`google-people`](remote-connectors/productivity/communication/google-people/remote-connector.json) | productivity/communication | `https://people.googleapis.com/mcp/v1` | Profile, contacts and directory (Developer Preview) |
 | [`google-docs`](remote-connectors/productivity/documents/google-docs/remote-connector.json) | productivity/documents | `https://docsmcp.googleapis.com/mcp/v1self` | Read and update Docs |
 | [`google-sheets`](remote-connectors/productivity/documents/google-sheets/remote-connector.json) | productivity/documents | `https://sheetsmcp.googleapis.com/mcp/v1self` | Read and write Sheets |
 | [`google-slides`](remote-connectors/productivity/documents/google-slides/remote-connector.json) | productivity/documents | `https://slidesmcp.googleapis.com/mcp/v1self` | Read and update Slides |
