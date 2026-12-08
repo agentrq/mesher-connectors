@@ -1,0 +1,201 @@
+// Copyright 2026 Contextual, Inc. https://mesher.sh
+// This notice may not be modified or removed.
+// SPDX-License-Identifier: Apache-2.0
+
+/**
+ * The files a hooks repository publishes, and whether they are those files.
+ *
+ * A hook is a WASI command a host runs for every webhook delivery
+ * (agentrq/mesher-hooks). A repository with the `mesher-hook` topic lists its
+ * hooks in a `mesher-hooks.json` at its root, each by its `hook.json`: what the
+ * hook prints for `<name> manifest`, with `icon` naming the icon file next to
+ * it instead of a `data:` URI, plus the `group` and `category` the catalog
+ * files it under. The hook rules below are mesher's
+ * (`crates/domain/src/hook/manifest.rs`, `HookManifest::check`), word for
+ * word, so a hook listed here is one a host accepts; the index rules are
+ * `crates/hook-file` of agentrq/mesher-hooks. When those change, this changes
+ * with them.
+ */
+
+import { parseClassification, parseFilePath } from './catalog-rules.mjs'
+
+/** The file at a repository's root that lists its hooks. */
+export const HOOK_INDEX_FILE = 'mesher-hooks.json'
+
+/** The file each hook is described by. */
+export const HOOK_FILE = 'hook.json'
+
+/** The only index version there is. */
+export const HOOK_INDEX_VERSION = 1
+
+/** The most hooks one repository lists. */
+export const HOOK_INDEX_MAX = 1000
+
+/** The keys an index holds. */
+export const HOOK_INDEX_KEYS = new Set(['manifestVersion', 'hooks'])
+
+/** The keys a `hook.json` holds. */
+export const HOOK_KEYS = new Set(['abiVersion', 'name', 'version', 'description', 'group', 'category', 'icon', 'inputs', 'events'])
+
+/** The keys of one input, and of one event. */
+export const HOOK_INPUT_KEYS = new Set(['name', 'label', 'placeholder', 'type', 'items', 'secret', 'fromProvider', 'required'])
+export const HOOK_EVENT_KEYS = new Set(['name', 'description'])
+
+/** mesher's `HookManifest` limits. */
+export const ABI_VERSION = 1
+export const MAX_INPUTS = 32
+export const MAX_EVENTS = 64
+export const MAX_TEXT = 512
+
+const HOOK_NAME_RE = /^[a-z][a-z0-9-]{0,63}$/
+const INPUT_NAME_RE = /^[a-zA-Z][a-zA-Z0-9_]{0,63}$/
+const EVENT_NAME_RE = /^[a-z][a-z0-9._-]{0,63}$/
+const INPUT_TYPES = new Set(['string', 'number', 'boolean', 'array'])
+const ICON_FILE_RE = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(svg|png)$/
+
+const fail = (reason) => ({ ok: false, reason })
+const isPlainObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
+const bytes = (text) => Buffer.byteLength(text, 'utf8')
+const unknownKeys = (object, keys) => Object.keys(object).filter((key) => !keys.has(key))
+
+/** Parses JSON that must be an object, or says why it is not one. */
+function object(source, path) {
+  if (source === null || source === undefined) return fail(`No ${path} in this repository.`)
+  let doc
+  try {
+    doc = JSON.parse(source)
+  } catch (error) {
+    return fail(`${path} is not valid JSON: ${error.message}`)
+  }
+  return isPlainObject(doc) ? { ok: true, doc } : fail(`${path} must be a JSON object.`)
+}
+
+/**
+ * Reads a repository's `mesher-hooks.json`: `{ ok, hooks: [path, …] }`, the
+ * `hook.json` paths it lists, or why it lists none.
+ */
+export function parseHookIndex(source) {
+  const read = object(source, HOOK_INDEX_FILE)
+  if (!read.ok) return read
+  const { doc } = read
+  const bad = (why) => fail(`${HOOK_INDEX_FILE}: ${why}`)
+  const unknown = unknownKeys(doc, HOOK_INDEX_KEYS)
+  if (unknown.length > 0) return bad(`holds only "manifestVersion" and "hooks", not ${unknown.map((key) => `"${key}"`).join(', ')}.`)
+  if (doc.manifestVersion !== HOOK_INDEX_VERSION) return bad(`"manifestVersion" must be ${HOOK_INDEX_VERSION}.`)
+  if (!Array.isArray(doc.hooks) || doc.hooks.length === 0) return bad('"hooks" lists each hook as { "manifest": "hooks/<name>/hook.json" }, at least one.')
+  if (doc.hooks.length > HOOK_INDEX_MAX) return bad(`lists ${doc.hooks.length} hooks, at most ${HOOK_INDEX_MAX} are allowed.`)
+  const paths = []
+  for (const entry of doc.hooks) {
+    if (!isPlainObject(entry) || Object.keys(entry).length !== 1) return bad('each hook is { "manifest": "<path>/hook.json" } and nothing else.')
+    const parsed = parseFilePath(entry.manifest)
+    if (!parsed.ok) return bad(parsed.reason)
+    if (!parsed.path.endsWith(`/${HOOK_FILE}`)) return bad(`"${parsed.path}" is not a ${HOOK_FILE}.`)
+    if (paths.length > 0 && paths.at(-1) >= parsed.path) return bad(`"${parsed.path}" is listed twice or out of path order.`)
+    paths.push(parsed.path)
+  }
+  return { ok: true, hooks: paths }
+}
+
+/** mesher's `HookInput::check`: null, or why `input` is refused. */
+function inputProblem(input) {
+  if (!isPlainObject(input)) return 'each input must be an object.'
+  const unknown = unknownKeys(input, HOOK_INPUT_KEYS)
+  if (unknown.length > 0) return `an input holds no ${unknown.map((key) => `"${key}"`).join(', ')}.`
+  const { name } = input
+  if (typeof name !== 'string' || !INPUT_NAME_RE.test(name)) {
+    return `input name ${JSON.stringify(name ?? null)} must be letters, digits and _, starting with a letter, at most 64`
+  }
+  for (const key of ['label', 'placeholder']) {
+    if (input[key] !== undefined && typeof input[key] !== 'string') return `input ${JSON.stringify(name)}: ${key} must be a string`
+    if (bytes(input[key] ?? '') > MAX_TEXT) return `input ${JSON.stringify(name)}: ${key} is over ${MAX_TEXT} bytes`
+  }
+  if (!INPUT_TYPES.has(input.type)) return `input ${JSON.stringify(name)}: type is string, number, boolean or array`
+  for (const key of ['secret', 'fromProvider', 'required']) {
+    if (input[key] !== undefined && typeof input[key] !== 'boolean') return `input ${JSON.stringify(name)}: ${key} is true or false`
+  }
+  if (input.secret && input.type !== 'string') return `input ${JSON.stringify(name)}: only a string can be secret`
+  if (input.fromProvider && !input.secret) return `input ${JSON.stringify(name)}: only a secret comes from the provider`
+  if (input.type === 'array') {
+    return input.items === 'string' || input.items === 'number' ? null : `input ${JSON.stringify(name)}: an array's items must be string or number`
+  }
+  return input.items === undefined ? null : `input ${JSON.stringify(name)}: items is for an array`
+}
+
+/** mesher's `HookManifest::check` on what the hook prints: null, or why it is refused. */
+export function hookProblem(doc) {
+  if (doc.abiVersion !== ABI_VERSION) return `abiVersion ${JSON.stringify(doc.abiVersion ?? null)} is not supported; want ${ABI_VERSION}`
+  if (typeof doc.name !== 'string' || !HOOK_NAME_RE.test(doc.name)) {
+    return `name ${JSON.stringify(doc.name ?? null)} must be lowercase letters, digits and -, starting with a letter, at most 64`
+  }
+  if (typeof doc.version !== 'string' || doc.version.length === 0 || doc.version.length > 32) return 'version must be 1 to 32 characters'
+  if (doc.description !== undefined && typeof doc.description !== 'string') return 'description must be a string'
+  if (bytes(doc.description ?? '') > MAX_TEXT) return `description is over ${MAX_TEXT} bytes`
+  const inputs = doc.inputs ?? []
+  const events = doc.events ?? []
+  if (!Array.isArray(inputs)) return 'inputs must be an array'
+  if (!Array.isArray(events)) return 'events must be an array'
+  if (inputs.length > MAX_INPUTS) return `more than ${MAX_INPUTS} inputs`
+  if (events.length === 0 || events.length > MAX_EVENTS) return `must declare 1 to ${MAX_EVENTS} events`
+  const seen = new Set()
+  for (const input of inputs) {
+    const problem = inputProblem(input)
+    if (problem) return problem
+    if (seen.has(input.name)) return `input ${JSON.stringify(input.name)} is declared twice`
+    seen.add(input.name)
+  }
+  if (!inputs.some((input) => input.secret && input.required)) return 'must declare a required secret input, which the hook checks'
+  seen.clear()
+  for (const event of events) {
+    if (!isPlainObject(event)) return 'each event must be an object'
+    const unknown = unknownKeys(event, HOOK_EVENT_KEYS)
+    if (unknown.length > 0) return `an event holds no ${unknown.map((key) => `"${key}"`).join(', ')}`
+    if (typeof event.name !== 'string' || !EVENT_NAME_RE.test(event.name)) {
+      return `event name ${JSON.stringify(event.name ?? null)} must be lowercase letters, digits, '.', '_' and '-', starting with a letter, at most 64`
+    }
+    if (seen.has(event.name)) return `event ${JSON.stringify(event.name)} is declared twice`
+    seen.add(event.name)
+    if (event.description !== undefined && typeof event.description !== 'string') return `event ${JSON.stringify(event.name)}: description must be a string`
+    if (bytes(event.description ?? '') > MAX_TEXT) return `event ${JSON.stringify(event.name)}: description is over ${MAX_TEXT} bytes`
+  }
+  return null
+}
+
+/**
+ * Reads one `hook.json` at `path`: `{ ok, hook }`, what the catalog row
+ * shows of it and where its icon is, or why it is not listed.
+ */
+export function parseHookFile(source, { path = HOOK_FILE } = {}) {
+  const read = object(source, path)
+  if (!read.ok) return read
+  const { doc } = read
+  const unknown = unknownKeys(doc, HOOK_KEYS)
+  if (unknown.length > 0) return fail(`${path}: a hook.json holds no ${unknown.map((key) => `"${key}"`).join(', ')}.`)
+  const filed = parseClassification(doc.group, doc.category)
+  if (!filed.ok) return fail(`${path}: ${filed.reason}`)
+  if (typeof doc.icon !== 'string' || !ICON_FILE_RE.test(doc.icon)) {
+    return fail(`${path}: "icon" is the name of a .svg or .png file next to it, such as "icon.svg".`)
+  }
+  const problem = hookProblem(doc)
+  if (problem) return fail(`${path}: ${problem}.`)
+  const dir = path.slice(0, path.length - HOOK_FILE.length)
+  return {
+    ok: true,
+    hook: {
+      name: doc.name,
+      version: doc.version,
+      description: doc.description ?? '',
+      group: filed.group,
+      category: filed.category,
+      file: path,
+      icon: `${dir}${doc.icon}`,
+      inputs: (doc.inputs ?? []).map((input) => ({
+        name: input.name,
+        ...(input.label ? { label: input.label } : {}),
+        type: input.type,
+        ...(input.secret ? { secret: true } : {}),
+        ...(input.required ? { required: true } : {}),
+      })),
+      events: doc.events.map((event) => ({ name: event.name, ...(event.description ? { description: event.description } : {}) })),
+    },
+  }
+}

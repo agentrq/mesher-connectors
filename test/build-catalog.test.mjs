@@ -1301,9 +1301,20 @@ test('createFetchers sends no authorization header without a token', async () =>
 
 test('createFetchers reads a 404 as absence, not failure', async () => {
   const fetchImpl = async () => ({ ok: false, status: 404, statusText: 'Not Found' })
-  const { fetchJson, fetchText } = createFetchers('tok', fetchImpl)
+  const { fetchJson, fetchText, fetchBytes } = createFetchers('tok', fetchImpl)
   assert.equal(await fetchJson('https://api.github.com/x'), null)
   assert.equal(await fetchText('https://raw.githubusercontent.com/x'), null)
+  assert.equal(await fetchBytes('https://raw.githubusercontent.com/x'), null)
+})
+
+test('createFetchers reads a file as bytes, for an icon', async () => {
+  let accept
+  const fetchImpl = async (url, options) => {
+    accept = options.headers.accept
+    return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([0x89, 0x50]).buffer }
+  }
+  assert.deepEqual(await createFetchers('', fetchImpl).fetchBytes('https://raw.githubusercontent.com/x'), Buffer.from([0x89, 0x50]))
+  assert.equal(accept, 'application/octet-stream')
 })
 
 test('createFetchers throws on anything else, naming the status and the url', async () => {

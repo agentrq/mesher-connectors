@@ -125,9 +125,10 @@ crates/kit/                           what every connector shares: transport and
 crates/vertex/                        what the Vertex AI connectors share
 scripts/                              ci.sh (every CI job), check-coverage.mjs, affected.mjs, release-plan.mjs,
                                       release-assets.sh, build-catalog.mjs, catalog-rules.mjs,
-                                      icon-rules.mjs
+                                      icon-rules.mjs, build-hooks-catalog.mjs, hook-rules.mjs
 test/                                 the repository rules below, and the scripts' tests
 catalog.json                          the public connector catalog (generated, see Catalog)
+hooks-catalog.json                    the public hooks catalog (generated, see Hooks catalog)
 catalog-excluded.json                 the repositories the catalog left out, and why
 ```
 
@@ -262,6 +263,35 @@ A repository is listed when:
 Problems that don't keep a repository out, such as unknown keys, a missing
 description or a connector left out, are listed in its row's `warnings`.
 Each connector on a row carries its `release` (tag and asset).
+
+### Hooks catalog
+
+[hooks-catalog.json](hooks-catalog.json) lists webhook hooks (WASI commands a
+host runs for each delivery, such as agentrq/mesher-hooks): every public
+repository with the `mesher-hook` topic, built by
+[`scripts/build-hooks-catalog.mjs`](scripts/build-hooks-catalog.mjs) in the
+same Update catalog run (`npm run build:hooks-catalog` locally). Its rows hold
+GitHub's fields as above, then `rank`, `score`, `warnings` and `hooks`; the
+repositories not listed are in its `excluded`, each with the reason. A hook is
+listed when:
+
+- its repository is licensed MIT or Apache-2.0, and has a
+  `mesher-hooks.json` at its root listing each hook's `hook.json` in path
+  order (`{ "manifestVersion": 1, "hooks": [{ "manifest": "hooks/<name>/hook.json" }] }`,
+  up to 1000);
+- its `hook.json` is what the hook prints for `manifest`, held to mesher's
+  hook rules (`scripts/hook-rules.mjs`: name, version, at most 32 inputs with
+  a required secret, 1 to 64 events, texts of at most 512 bytes), filed under
+  a `group` and `category` from the table, with `icon` naming a `.svg` or
+  `.png` file next to it that is a safe icon (the rules above);
+- the release `<name>-v<version>` of the version it names exists and carries
+  `<name>.wasm`. On install, mesher refuses a component whose own manifest is
+  not its `hook.json`.
+
+A hook that fails is left out with a warning on its row; a repository left
+with none is excluded. Each listed hook carries its `release`, and its `icon`
+as a raw URL. Two repositories listing a hook of one name are both listed,
+each with `nameConflicts`.
 
 ## License
 

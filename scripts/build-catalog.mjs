@@ -222,11 +222,11 @@ export function toRepo(item) {
  * is worse than one that says it is incomplete, because from the outside the two
  * look identical.
  */
-export async function searchRepos(fetchJson) {
+export async function searchRepos(fetchJson, topics = SEARCHED_TOPICS) {
   const seen = new Map()
   let truncated = false
 
-  for (const topic of SEARCHED_TOPICS) {
+  for (const topic of topics) {
     const first = await fetchJson(searchUrl(buildQuery(topic), 1))
     const total = first?.total_count ?? 0
 
@@ -798,7 +798,7 @@ function serversOf(entry) {
 }
 
 /** Runs `worker` over `items`, a few at a time, to stay under the burst limits. */
-async function pooled(items, limit, worker) {
+export async function pooled(items, limit, worker) {
   const out = []
   for (let i = 0; i < items.length; i += limit) {
     out.push(...(await Promise.all(items.slice(i, i + limit).map(worker))))
@@ -929,6 +929,10 @@ export function createFetchers(token = '', fetchImpl = fetch) {
   return {
     fetchJson: async (url) => (await get(url))?.json() ?? null,
     fetchText: async (url) => (await get(url, 'text/plain'))?.text() ?? null,
+    fetchBytes: async (url) => {
+      const response = await get(url, 'application/octet-stream')
+      return response ? Buffer.from(await response.arrayBuffer()) : null
+    },
   }
 }
 
