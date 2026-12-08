@@ -4,7 +4,7 @@
   "category": "developer-tools",
   "name": "circleci",
   "title": "CircleCI",
-  "description": "Get build failure logs, find flaky tests, check the latest pipeline status, get job test results, list artifacts and followed projects, run, rerun and roll back pipelines, validate config and analyze diffs. CircleCI's hosted MCP server, signed in with OAuth2; the account needs access to the projects it should inspect.",
+  "description": "List and inspect pipeline runs, workflows and jobs, read job logs and test results, list artifacts, rerun or cancel workflows and download usage data. CircleCI's hosted MCP server, signed in with OAuth2; the account needs access to the projects it should inspect.",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/circleci/icon.png",

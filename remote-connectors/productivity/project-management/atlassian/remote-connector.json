@@ -4,7 +4,7 @@
   "category": "project-management",
   "name": "atlassian",
   "title": "Atlassian (Jira, Confluence, Bitbucket)",
-  "description": "Read, create and update work across Jira, Confluence, Jira Service Management, Bitbucket Cloud and Loom: search, create, edit, transition and comment on Jira work items; browse and act on Bitbucket repositories, pull requests and pipelines; search with Rovo. The Atlassian Rovo MCP server (v2) for Atlassian Cloud sites, signed in with OAuth 2.1. Some tool groups (Jira delete and manage) stay off until a site admin enables them, Jira Service Management tools need API-token sign-in, and some tools use Rovo credits.",
+  "description": "Read, create and update work across Jira, Confluence, Jira Service Management, Bitbucket Cloud and Loom: search, create, edit, transition and comment on Jira work items; browse and act on Bitbucket repositories, pull requests and pipelines; search with Rovo. The Atlassian Rovo MCP server (v2) for Atlassian Cloud sites, signed in with OAuth 2.1. An organization admin must allow mesher's address as a domain (admin.atlassian.com > Connectors > Atlassian MCP server) unless it is localhost or 127.0.0.1, and must enable the Jira delete and manage tool groups, which are off by default. Bitbucket and Loom tools need the workspace linked to an Atlassian organization, and some tools use Rovo credits.",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/productivity/project-management/atlassian/icon.png",

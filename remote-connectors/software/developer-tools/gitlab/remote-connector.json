@@ -4,7 +4,7 @@
   "category": "developer-tools",
   "name": "gitlab",
   "title": "GitLab",
-  "description": "Access GitLab project information, retrieve issue and merge request data, work items, repository files, CI pipelines and jobs, and perform GitLab-specific operations through AI assistants. GitLab's own MCP server for GitLab.com, signed in with OAuth (the `mcp` scope). A top-level group owner must allow MCP access first; the GitLab Duo Agent Platform tools also need a Premium or Ultimate group with the Duo Agent Platform on. Self-managed and Dedicated instances serve it at https://<your-gitlab-host>/api/v4/mcp.",
+  "description": "Access GitLab project information, retrieve issue and merge request data, work items, repository files, CI pipelines and jobs, and perform GitLab-specific operations through AI assistants. GitLab's own MCP server for GitLab.com, signed in with OAuth (the `mcp` scope). MCP client access is on by default; a top-level group Owner can turn it off (Settings > General > Permissions and group features > MCP client access); the GitLab Duo Agent Platform tools also need a Premium or Ultimate group with the Duo Agent Platform on. Self-managed and Dedicated instances serve it at https://<your-gitlab-host>/api/v4/mcp.",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/gitlab/icon.png",
