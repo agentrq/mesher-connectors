@@ -1,0 +1,9 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
+  "manifestVersion": 1,
+  "group": "productivity",
+  "category": "calendar",
+  "remotes": [
+    { "file": "remote-connectors/productivity/calendar/google-calendar/remote-connector.json" }
+  ]
+}

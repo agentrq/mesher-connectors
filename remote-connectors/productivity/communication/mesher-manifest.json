@@ -1,0 +1,10 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
+  "manifestVersion": 1,
+  "group": "productivity",
+  "category": "communication",
+  "remotes": [
+    { "file": "remote-connectors/productivity/communication/google-chat/remote-connector.json" },
+    { "file": "remote-connectors/productivity/communication/google-people/remote-connector.json" }
+  ]
+}

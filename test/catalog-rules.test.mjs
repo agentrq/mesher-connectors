@@ -34,6 +34,10 @@ import {
   MANIFEST_KEYS,
   REMOTE_FILE,
   REMOTE_KEYS,
+  REMOTE_OAUTH_KEYS,
+  REMOTE_OAUTH_MAX_PARAMS,
+  REMOTE_OAUTH_MAX_SCOPES,
+  REMOTE_OAUTH_TEXT_MAX_CHARS,
   checkTogether,
   isAcceptedLicense,
   licenseReason,
@@ -544,7 +548,40 @@ test('a remote file needs an https url and its filing, and nothing else', () => 
   const bare = parseRemoteFile(remoteDoc({ url: 'https://mcp.example.com/mcp' }))
   assert.equal(bare.ok, true)
   assert.match(bare.warnings.join('\n'), /no "description"/)
-  assert.deepEqual([...REMOTE_KEYS], ['url', 'group', 'category', 'name', 'title', 'description'])
+  assert.deepEqual([...REMOTE_KEYS], ['url', 'group', 'category', 'name', 'title', 'description', 'oauth'])
+})
+
+test('a remote file may say how to sign in, as mesher reads its oauth', () => {
+  const oauth = { scopes: ['mail.read', 'mail.send'], extraAuthParams: { access_type: 'offline' }, clientSecretRequired: true }
+  const parsed = parseRemoteFile(remoteDoc({ oauth }))
+  assert.equal(parsed.ok, true)
+  assert.deepEqual(parsed.warnings.filter((w) => /refuses/.test(w)), [])
+  assert.equal('oauth' in parsed.remote, false, 'the row keeps its shape')
+  assert.equal(parseRemoteFile(remoteDoc({ oauth: {} })).ok, true)
+  assert.equal(parseRemoteFile(remoteDoc({ oauth: null })).ok, true)
+  assert.deepEqual([...REMOTE_OAUTH_KEYS], ['scopes', 'extraAuthParams', 'clientSecretRequired'])
+
+  const reason = (value) => parseRemoteFile(remoteDoc({ oauth: value })).reason
+  const many = (n) => Array.from({ length: n }, (_, i) => String(i))
+  const cases = [
+    ['x', /"oauth" must be an object\.$/],
+    [{ scope: [] }, /"oauth" holds only "scopes", "extraAuthParams" and "clientSecretRequired", not "scope"\.$/],
+    [{ scopes: 'a' }, /"scopes" must be an array of strings/],
+    [{ scopes: many(REMOTE_OAUTH_MAX_SCOPES + 1) }, /asks for 65 scopes, at most 64 are allowed/],
+    [{ scopes: ['a b'] }, /scope "a b" must be 1 to 256 characters without spaces/],
+    [{ scopes: [''] }, /scope "" must be/],
+    [{ scopes: [7] }, /scope 7 must be/],
+    [{ scopes: ['x'.repeat(REMOTE_OAUTH_TEXT_MAX_CHARS + 1)] }, /without spaces/],
+    [{ scopes: ['a', 'a'] }, /scope "a" is listed twice/],
+    [{ extraAuthParams: [] }, /"extraAuthParams" must be an object of strings/],
+    [{ extraAuthParams: Object.fromEntries(many(REMOTE_OAUTH_MAX_PARAMS + 1).map((k) => [k, 'v'])) }, /sets 17 extraAuthParams, at most 16 are allowed/],
+    [{ extraAuthParams: { 'a b': 'v' } }, /extraAuthParams "a b" needs a name without spaces/],
+    [{ extraAuthParams: { a: '' } }, /extraAuthParams "a" needs/],
+    [{ extraAuthParams: { a: 1 } }, /extraAuthParams "a" needs/],
+    [{ extraAuthParams: { a: 'v'.repeat(REMOTE_OAUTH_TEXT_MAX_CHARS + 1) } }, /extraAuthParams "a" needs/],
+    [{ clientSecretRequired: 'yes' }, /"clientSecretRequired" must be true or false/],
+  ]
+  for (const [value, expected] of cases) assert.match(reason(value), expected, JSON.stringify(value))
 })
 
 test('a remote file is filed under a group and one of its categories', () => {

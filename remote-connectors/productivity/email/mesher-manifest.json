@@ -1,0 +1,9 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
+  "manifestVersion": 1,
+  "group": "productivity",
+  "category": "email",
+  "remotes": [
+    { "file": "remote-connectors/productivity/email/gmail/remote-connector.json" }
+  ]
+}

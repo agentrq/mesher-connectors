@@ -1,0 +1,19 @@
+{
+  "url": "https://drivemcp.googleapis.com/mcp/v1self",
+  "group": "productivity",
+  "category": "cloud-storage",
+  "name": "google-drive",
+  "title": "Google Drive",
+  "description": "Search Google Drive, read file contents and metadata, and create, update and organise files. Google's Drive MCP server, without the tools that need form elicitation. Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the Google Drive API and the Drive MCP API enabled.",
+  "oauth": {
+    "scopes": [
+      "https://www.googleapis.com/auth/drive.readonly",
+      "https://www.googleapis.com/auth/drive.file"
+    ],
+    "extraAuthParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    },
+    "clientSecretRequired": true
+  }
+}

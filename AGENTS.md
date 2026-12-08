@@ -79,9 +79,13 @@ and durable: add an entry only when a future session needs to know it.
   `connectors/` but each category's `mesher-manifest.json`.
 - A remote MCP server lives in `remote-connectors/<group>/<category>/<name>/`
   as a single `remote-connector.json` (`url` https, `group`, `category`,
-  `name` = the folder, `title`, `description`; no other key). Its name must
-  not be a connector's. Probe the URL first (it should answer MCP, or 401
-  with OAuth metadata).
+  `name` = the folder, `title`, `description`, and optional `oauth`; no
+  other key). Its name must not be a connector's. Probe the URL first (it
+  should answer MCP, or 401 with OAuth metadata, or list openly and serve
+  RFC 9728 metadata at `/.well-known/oauth-protected-resource<path>`). Give
+  it `oauth` (`scopes`, `extraAuthParams`, `clientSecretRequired`) when its
+  authorization server registers no clients (Google) or its metadata lists
+  far more scopes than its tools need. A bundle may name remote servers too.
 - The root `mesher-manifest.json` lists nothing itself: it links one category
   index per category under `categories` (`{ group, category, index }`, in
   index path order) and declares the `bundles`. A category's index is

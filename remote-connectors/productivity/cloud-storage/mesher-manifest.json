@@ -1,0 +1,9 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
+  "manifestVersion": 1,
+  "group": "productivity",
+  "category": "cloud-storage",
+  "remotes": [
+    { "file": "remote-connectors/productivity/cloud-storage/google-drive/remote-connector.json" }
+  ]
+}

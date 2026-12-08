@@ -1,0 +1,21 @@
+{
+  "url": "https://calendarmcp.googleapis.com/mcp/v1self",
+  "group": "productivity",
+  "category": "calendar",
+  "name": "google-calendar",
+  "title": "Google Calendar",
+  "description": "List calendars, read and search events, check free/busy times, and create and update events. Google's Calendar MCP server, without the tools that need form elicitation. Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the Google Calendar API and the Calendar MCP API enabled.",
+  "oauth": {
+    "scopes": [
+      "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+      "https://www.googleapis.com/auth/calendar.events.freebusy",
+      "https://www.googleapis.com/auth/calendar.events.readonly",
+      "https://www.googleapis.com/auth/calendar.events"
+    ],
+    "extraAuthParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    },
+    "clientSecretRequired": true
+  }
+}

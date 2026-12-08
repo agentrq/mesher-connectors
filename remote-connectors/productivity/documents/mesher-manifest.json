@@ -1,0 +1,11 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
+  "manifestVersion": 1,
+  "group": "productivity",
+  "category": "documents",
+  "remotes": [
+    { "file": "remote-connectors/productivity/documents/google-docs/remote-connector.json" },
+    { "file": "remote-connectors/productivity/documents/google-sheets/remote-connector.json" },
+    { "file": "remote-connectors/productivity/documents/google-slides/remote-connector.json" }
+  ]
+}

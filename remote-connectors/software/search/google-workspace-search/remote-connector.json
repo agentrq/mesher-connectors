@@ -1,0 +1,23 @@
+{
+  "url": "https://workspacemcp.googleapis.com/mcp/v1self",
+  "group": "software",
+  "category": "search",
+  "name": "google-workspace-search",
+  "title": "Google Workspace Search",
+  "description": "Search across Gmail, Drive, Calendar and Chat at once with Google Workspace universal search. Developer Preview: the Google account must be enrolled in the Google Workspace Developer Preview Program. Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the Google Workspace MCP API enabled.",
+  "oauth": {
+    "scopes": [
+      "https://www.googleapis.com/auth/gmail.readonly",
+      "https://www.googleapis.com/auth/drive.readonly",
+      "https://www.googleapis.com/auth/calendar.readonly",
+      "https://www.googleapis.com/auth/chat.messages.readonly",
+      "https://www.googleapis.com/auth/chat.spaces.readonly",
+      "https://www.googleapis.com/auth/chat.memberships.readonly"
+    ],
+    "extraAuthParams": {
+      "access_type": "offline",
+      "prompt": "consent"
+    },
+    "clientSecretRequired": true
+  }
+}
