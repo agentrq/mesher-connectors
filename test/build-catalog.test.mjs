@@ -46,6 +46,7 @@ import {
   completeness,
   createFetchers,
   describeFailure,
+  dropDuplicateServers,
   excludedFile,
   flagNameConflicts,
   freshness,
@@ -66,6 +67,7 @@ import {
   searchRepos,
   searchUrl,
   serialize,
+  serverKey,
   toEntry,
   toRepo,
   toRow,
@@ -1035,6 +1037,93 @@ test('flagNameConflicts counts the named remote servers a wasm repository lists'
   assert.deepEqual(flagged[0].nameConflict, ['other/docs'])
   assert.match(flagged[0].warnings[0], /The name "docs" is also claimed by other\/docs/)
   assert.deepEqual(flagged[1].nameConflict, ['acme/suite'])
+})
+
+test('serverKey spells one server one way, and keeps a string it cannot parse', () => {
+  assert.equal(serverKey('https://MCP.Acme.test:443/mcp/'), 'https://mcp.acme.test/mcp')
+  assert.equal(serverKey('https://mcp.acme.test'), 'https://mcp.acme.test')
+  assert.equal(serverKey('https://mcp.acme.test/MCP'), 'https://mcp.acme.test/MCP', 'a path is case-sensitive')
+  assert.equal(serverKey('not a url'), 'not a url')
+})
+
+test('dropDuplicateServers keeps a server on the row with the most stars, wherever it ranks', () => {
+  const server = { url: 'https://mcp.acme.test/mcp', name: 'docs' }
+  const fresh = entry({ fullName: 'new/docs', stars: 2, connectors: [], remote: server })
+  const popular = entry({ fullName: 'old/docs', stars: 90, connectors: [], remote: { ...server, url: 'https://MCP.acme.test/mcp/' } })
+  const { kept, dropped } = dropDuplicateServers([fresh, popular])
+
+  assert.deepEqual(kept, [popular])
+  assert.equal(dropped.length, 1)
+  assert.equal(dropped[0].fullName, 'new/docs')
+  assert.equal(dropped[0].ok, false)
+  assert.equal(
+    dropped[0].reason,
+    'It serves only remote MCP servers a repository with more stars or a higher rank lists: https://mcp.acme.test/mcp (listed by old/docs).',
+  )
+})
+
+test('dropDuplicateServers breaks a tie on stars by rank: the first row keeps the server', () => {
+  const server = { url: 'https://mcp.acme.test/mcp', name: 'docs' }
+  const first = entry({ fullName: 'z/first', stars: 0, connectors: [], remote: server })
+  const second = entry({ fullName: 'a/second', stars: 0, connectors: [], remote: server })
+  const { kept, dropped } = dropDuplicateServers([first, second])
+  assert.deepEqual(kept, [first])
+  assert.deepEqual(dropped.map((e) => e.fullName), ['a/second'])
+})
+
+test('dropDuplicateServers trims an index to the servers no more popular row lists', () => {
+  const shared = { url: 'https://mcp.shared.test/mcp', name: 'shared' }
+  const own = { url: 'https://mcp.own.test/mcp', name: 'own' }
+  const owner = entry({ fullName: 'shared/shared', stars: 50, connectors: [], remote: shared })
+  const suite = entry({ fullName: 'acme/suite', stars: 5, remotes: [shared, own] })
+  const other = { url: 'https://mcp.other.test/mcp', name: 'other' }
+  const remotesOnly = entry({ fullName: 'acme/remotes', stars: 5, connectors: [], remotes: [other, shared, own] })
+  const duplicatesOnly = entry({ fullName: 'acme/copies', stars: 1, connectors: [], remotes: [shared] })
+  const withConnectors = entry({ fullName: 'acme/gmail', stars: 1, remotes: [shared] })
+  const { kept, dropped } = dropDuplicateServers([owner, suite, remotesOnly, duplicatesOnly, withConnectors])
+
+  assert.deepEqual(kept.map((e) => e.fullName), ['shared/shared', 'acme/suite', 'acme/remotes', 'acme/gmail'])
+  assert.deepEqual(kept[1].remotes, [own], 'its own server stays, the shared one goes')
+  assert.deepEqual(kept[1].warnings, [
+    'Left out remote MCP servers a repository with more stars or a higher rank lists: https://mcp.shared.test/mcp (listed by shared/shared).',
+  ])
+  assert.deepEqual(kept[2].remotes, [other], 'own stays on acme/suite: as many stars, ranked above it')
+  assert.match(kept[2].warnings[0], /https:\/\/mcp\.shared\.test\/mcp \(listed by shared\/shared\), https:\/\/mcp\.own\.test\/mcp \(listed by acme\/suite\)\.$/)
+  assert.deepEqual(kept[3].remotes, [], 'a repository with connectors stays listed with no remote servers')
+  assert.equal(kept[3].connectors.length, 1)
+  assert.deepEqual(dropped.map((e) => e.fullName), ['acme/copies'])
+  assert.match(dropped[0].reason, /^It serves only remote MCP servers a repository with more stars or a higher rank lists: https:\/\/mcp\.shared\.test\/mcp \(listed by shared\/shared\)\.$/)
+})
+
+test('dropDuplicateServers leaves alone rows serving no server or distinct ones', () => {
+  const rows = [
+    entry(),
+    entry({ fullName: 'a/one', connectors: [], remote: { url: 'https://one.test/mcp' } }),
+    entry({ fullName: 'a/two', remotes: [{ url: 'https://two.test/mcp' }] }),
+  ]
+  assert.deepEqual(dropDuplicateServers(rows), { kept: rows, dropped: [] })
+})
+
+test('buildCatalog lists a remote server once, on the more popular repository, and excludes the copy', async () => {
+  const copy = item({ full_name: 'fan/docs', name: 'docs', topics: [REMOTE_TOPIC], stargazers_count: 0, html_url: 'https://github.com/fan/docs' })
+  const files = {
+    ...repoFiles('acme/gmail', ['gmail'], { index: { remotes: [{ file: 'remote/a.json' }] }, extra: { 'remote/a.json': remoteFile() } }),
+    [fileAt('fan/docs', REMOTE_FILE)]: remoteFile({ url: 'https://MCP.acme.test/mcp/', name: 'fandocs' }) }
+  const search = (query) => (query.startsWith(`topic:${CATALOG_TOPIC}`) ? [item()] : query.startsWith(`topic:${REMOTE_TOPIC}`) ? [copy] : [])
+  const fake = fakeGitHub({ itemsFor: search, files, releases: { 'acme/gmail': releaseFor(['gmail']) } })
+  const { catalog, excluded } = await buildCatalog({ ...fake, now: () => NOW })
+
+  assert.deepEqual(catalog.repositories.map((r) => [r.rank, r.full_name]), [[1, 'acme/gmail']])
+  assert.equal(catalog.repositories[0].remotes[0].url, 'https://mcp.acme.test/mcp')
+  assert.deepEqual(catalog.counts, { found: 2, listed: 1, excluded: 1, warned: 0 })
+  assert.deepEqual(excluded, [
+    {
+      full_name: 'fan/docs',
+      html_url: 'https://github.com/fan/docs',
+      license: 'MIT',
+      reason: 'It serves only remote MCP servers a repository with more stars or a higher rank lists: https://MCP.acme.test/mcp/ (listed by acme/gmail).',
+    },
+  ])
 })
 
 test('buildCatalog publishes what the server reads, and what it ignores', async () => {
