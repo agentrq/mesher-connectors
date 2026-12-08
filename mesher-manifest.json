@@ -2,8 +2,7 @@
   "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
   "manifestVersion": 1,
   "categories": [
-    { "group": "ai", "category": "ai", "index": "connectors/ai/ai/mesher-manifest.json" },
-    { "group": "productivity", "category": "cloud-storage", "index": "remote-connectors/productivity/cloud-storage/mesher-manifest.json" }
+    { "group": "ai", "category": "ai", "index": "connectors/ai/ai/mesher-manifest.json" }
   ],
   "bundles": [
     {
