@@ -36,8 +36,15 @@ signs in with the server's own OAuth.
 | [`google-sheets`](remote-connectors/productivity/documents/google-sheets/remote-connector.json) | productivity/documents | `https://sheetsmcp.googleapis.com/mcp/v1self` | Read and write Sheets |
 | [`google-slides`](remote-connectors/productivity/documents/google-slides/remote-connector.json) | productivity/documents | `https://slidesmcp.googleapis.com/mcp/v1self` | Read and update Slides |
 | [`gmail`](remote-connectors/productivity/email/gmail/remote-connector.json) | productivity/email | `https://gmailmcp.googleapis.com/mcp/v1self` | Threads, messages, drafts, labels, filters |
+| [`atlassian`](remote-connectors/productivity/project-management/atlassian/remote-connector.json) | productivity/project-management | `https://mcp.atlassian.com/v2/mcp` | Jira, Confluence, Jira Service Management, Bitbucket and Loom (Rovo) |
 | [`google-tasks`](remote-connectors/productivity/project-management/google-tasks/remote-connector.json) | productivity/project-management | `https://tasksmcp.googleapis.com/mcp/v1self` | Task lists and tasks |
+| [`linear`](remote-connectors/productivity/project-management/linear/remote-connector.json) | productivity/project-management | `https://mcp.linear.app/mcp` | Issues, projects and comments |
+| [`circleci`](remote-connectors/software/developer-tools/circleci/remote-connector.json) | software/developer-tools | `https://mcp.circleci.com/v1/mcp` | Pipeline runs, workflows, jobs, logs, test results and artifacts |
+| [`github`](remote-connectors/software/developer-tools/github/remote-connector.json) | software/developer-tools | `https://api.githubcopilot.com/mcp/` | Repositories, issues, pull requests, code search, users and teams |
+| [`gitlab`](remote-connectors/software/developer-tools/gitlab/remote-connector.json) | software/developer-tools | `https://gitlab.com/api/v4/mcp` | Projects, issues, merge requests, work items, CI |
+| [`sentry`](remote-connectors/software/developer-tools/sentry/remote-connector.json) | software/developer-tools | `https://mcp.sentry.dev/mcp` | Errors, performance, issue triage, projects |
 | [`google-workspace-search`](remote-connectors/software/search/google-workspace-search/remote-connector.json) | software/search | `https://workspacemcp.googleapis.com/mcp/v1self` | Search across Gmail, Drive, Calendar and Chat (Developer Preview) |
+| [`snyk-evo`](remote-connectors/software/security/snyk-evo/remote-connector.json) | software/security | `https://evo.snyk.io/mcp` | Evo by Snyk AI governance: read data, change policies |
 
 The `gmail` and `google-*` servers are Google's own Workspace MCP servers
 ([list](https://docs.cloud.google.com/mcp/supported-products)), on their
@@ -53,6 +60,15 @@ client once; each server then signs in on its own. Their `icons` are
 Google's product logos (from `gstatic.com/images/branding/product`; the
 Google "G" for Workspace search and the bundle), 48x48, in an `icon.png`
 beside each file, because the servers declare none.
+
+The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry` and `snyk-evo`
+servers are the vendors' own hosted MCP servers, and their authorization
+servers register clients on the fly, so they need no setup in mesher. GitHub
+registers no OAuth clients on the fly: `github`'s `oauth` asks for a client
+and its secret (a GitHub OAuth App with `<your mesher address>/oauth/callback`
+as its Authorization callback URL) and only the `repo` and `read:org` scopes
+its default toolsets use, not the ten GitHub's metadata lists. Their `icons` are
+the products' own logos, 48x48, in an `icon.png` beside each file.
 
 Every tool comes with:
 

@@ -4,6 +4,8 @@
   "group": "productivity",
   "category": "project-management",
   "remotes": [
-    { "file": "remote-connectors/productivity/project-management/google-tasks/remote-connector.json" }
+    { "file": "remote-connectors/productivity/project-management/atlassian/remote-connector.json" },
+    { "file": "remote-connectors/productivity/project-management/google-tasks/remote-connector.json" },
+    { "file": "remote-connectors/productivity/project-management/linear/remote-connector.json" }
   ]
 }
