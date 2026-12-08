@@ -47,6 +47,9 @@ import {
   parseIndex,
   parseManifest,
   parseRemoteFile,
+  REMOTE_ICON_KEYS,
+  REMOTE_ICONS_MAX,
+  REMOTE_ICON_SRC_MAX_CHARS,
 } from '../scripts/catalog-rules.mjs'
 
 /** The smallest manifest the catalog lists. */
@@ -548,7 +551,7 @@ test('a remote file needs an https url and its filing, and nothing else', () => 
   const bare = parseRemoteFile(remoteDoc({ url: 'https://mcp.example.com/mcp' }))
   assert.equal(bare.ok, true)
   assert.match(bare.warnings.join('\n'), /no "description"/)
-  assert.deepEqual([...REMOTE_KEYS], ['url', 'group', 'category', 'name', 'title', 'description', 'oauth'])
+  assert.deepEqual([...REMOTE_KEYS], ['url', 'group', 'category', 'name', 'title', 'description', 'icons', 'oauth'])
 })
 
 test('a remote file may say how to sign in, as mesher reads its oauth', () => {
@@ -582,6 +585,38 @@ test('a remote file may say how to sign in, as mesher reads its oauth', () => {
     [{ clientSecretRequired: 'yes' }, /"clientSecretRequired" must be true or false/],
   ]
   for (const [value, expected] of cases) assert.match(reason(value), expected, JSON.stringify(value))
+})
+
+test('a remote file may carry icons, as mesher reads them', () => {
+  const icons = [
+    { src: 'data:image/png;base64,AA==', mimeType: 'image/png', sizes: ['64x64'] },
+    { src: 'https://example.com/icon.svg', theme: 'dark' },
+  ]
+  const parsed = parseRemoteFile(remoteDoc({ icons }))
+  assert.equal(parsed.ok, true)
+  assert.deepEqual(parsed.warnings.filter((w) => /refuses/.test(w)), [])
+  assert.equal('icons' in parsed.remote, false, 'the row keeps its shape')
+  assert.equal(parseRemoteFile(remoteDoc({ icons: [] })).ok, true)
+  assert.equal(parseRemoteFile(remoteDoc({ icons: null })).ok, true)
+  assert.deepEqual([...REMOTE_ICON_KEYS], ['src', 'mimeType', 'sizes', 'theme'])
+
+  const reason = (value) => parseRemoteFile(remoteDoc({ icons: value })).reason
+  const icon = { src: 'https://a.test/i.png' }
+  const cases = [
+    [{}, /"icons" must be an array of icons\.$/],
+    [['x'], /"icons" must be an array of icons\.$/],
+    [Array(REMOTE_ICONS_MAX + 1).fill(icon), /"icons" lists 9 icons, at most 8 are allowed/],
+    [[{ ...icon, size: '1' }], /"icons": an icon holds only "src", "mimeType", "sizes" and "theme", not "size"/],
+    [[{ src: 'http://a.test/i.png' }], /"icons": "http:\/\/a\.test\/i\.png" is not an https: URL or a data:image\/ URI/],
+    [[{ src: 'data:text/html,x' }], /is not an https: URL or a data:image\/ URI/],
+    [[{}], /"" is not an https: URL/],
+    [[{ src: `data:image/png;base64,${'A'.repeat(REMOTE_ICON_SRC_MAX_CHARS)}` }], /of at most 65536 characters/],
+    [[{ ...icon, mimeType: 1 }], /"mimeType" must be a string/],
+    [[{ ...icon, sizes: '64x64' }], /"sizes" must be an array of strings/],
+    [[{ ...icon, sizes: [64] }], /"sizes" must be an array of strings/],
+    [[{ ...icon, theme: 'blue' }], /"theme" is "light" or "dark"/],
+  ]
+  for (const [value, expected] of cases) assert.match(reason(value), expected, JSON.stringify(value).slice(0, 80))
 })
 
 test('a remote file is filed under a group and one of its categories', () => {

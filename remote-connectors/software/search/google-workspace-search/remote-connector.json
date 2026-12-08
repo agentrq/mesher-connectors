@@ -5,6 +5,15 @@
   "name": "google-workspace-search",
   "title": "Google Workspace Search",
   "description": "Search across Gmail, Drive, Calendar and Chat at once with Google Workspace universal search. Developer Preview: the Google account must be enrolled in the Google Workspace Developer Preview Program. Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the Google Workspace MCP API enabled.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/search/google-workspace-search/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ],
   "oauth": {
     "scopes": [
       "https://www.googleapis.com/auth/gmail.readonly",

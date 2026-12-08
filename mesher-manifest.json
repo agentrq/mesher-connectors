@@ -21,6 +21,7 @@
     {
       "name": "googleworkspace",
       "title": "Google Workspace",
+      "icons": [{ "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/search/google-workspace-search/icon.png", "mimeType": "image/png", "sizes": ["48x48"] }],
       "description": "Google's own remote MCP servers for Gmail, Drive, Calendar, Chat, People, Docs, Sheets, Slides, Tasks and Workspace search. Installing the bundle asks once for the Google OAuth client they share; each server then signs in on its own.",
       "connectors": ["gmail", "google-drive", "google-calendar", "google-chat", "google-people", "google-docs", "google-sheets", "google-slides", "google-tasks", "google-workspace-search"]
     }

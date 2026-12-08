@@ -5,6 +5,15 @@
   "name": "google-sheets",
   "title": "Google Sheets",
   "description": "Read and write Google Sheets spreadsheets: sheets, ranges, values and formatting. Google's Sheets MCP server. Needs a Google OAuth client (Google Cloud console: a Web application client with \"Use this client for an AI-powered agent\" ticked and mesher's callback as its redirect URI) in a project with the Google Sheets API and the Sheets MCP API enabled.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/productivity/documents/google-sheets/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ],
   "oauth": {
     "scopes": [
       "https://www.googleapis.com/auth/drive.readonly",
