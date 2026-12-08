@@ -80,7 +80,7 @@ and durable: add an entry only when a future session needs to know it.
 - A remote MCP server lives in `remote-connectors/<group>/<category>/<name>/`
   as a single `remote-connector.json` (`url` https, `group`, `category`,
   `name` = the folder, `title`, `description`, `icons`, and optional
-  `oauth`; no other key) and its `icon.png`, nothing else. `icons` points
+  `oauth` or `apiKey`, never both; no other key) and its `icon.png`, nothing else. `icons` points
   at that file by its raw URL on main
   (`https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/<group>/<category>/<name>/icon.png`),
   as a connector's manifest points at its icon: the product's own logo,
@@ -91,7 +91,19 @@ and durable: add an entry only when a future session needs to know it.
   RFC 9728 metadata at `/.well-known/oauth-protected-resource<path>`). Give
   it `oauth` (`scopes`, `extraAuthParams`, `clientSecretRequired`) when its
   authorization server registers no clients (Google) or its metadata lists
-  far more scopes than its tools need. A bundle may name remote servers too.
+  far more scopes than its tools need. A server with no OAuth that takes
+  only an API key can be added too, with `apiKey` (README, "Servers that
+  take only an API key"): `header` (required; 1 to 64 RFC 9110 token
+  characters; not a header mesher sets, such as `Host`, `Content-Type`,
+  `Cookie`, `Accept` or `Mcp-Session-Id`, in any case), `prefix` (optional;
+  1 to 32 printable ASCII, no leading space, must not end with a letter or
+  digit: `"Bearer "`), `label` (required, 1 to 64), `help` (optional, 1 to
+  512), `docsUrl` (required, https, at most 2048), `second` (optional;
+  only `header`, `prefix`, `label`, `help`, same rules, its header unlike
+  the first in any case).
+  A server whose OAuth mesher can use needs no key. Mesher hosts older than
+  the release that adds `apiKey` refuse such a file: add one only once that
+  release is out. A bundle may name remote servers too.
 - The root `mesher-manifest.json` lists nothing itself: it links one category
   index per category under `categories` (`{ group, category, index }`, in
   index path order) and declares the `bundles`. A category's index is

@@ -28,7 +28,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { GROUPS, INDEX_FILE, checkTogether, parseCategoryIndex, parseIndex, remoteIcons, remoteOAuth } from '../scripts/catalog-rules.mjs'
+import { GROUPS, INDEX_FILE, checkTogether, parseCategoryIndex, parseIndex, remoteApiKey, remoteIcons, remoteOAuth } from '../scripts/catalog-rules.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 const read = (path) => readFileSync(join(root, path), 'utf8')
@@ -172,9 +172,11 @@ for (const dir of remotes) {
   test(`${dir}: remote-connector.json is one the catalog lists`, () => {
     const [group, category, name] = dir.split('/')
     const file = json(remotePath(dir))
-    const keys = Object.keys(file).filter((key) => key !== 'oauth').sort()
+    const keys = Object.keys(file).filter((key) => key !== 'oauth' && key !== 'apiKey').sort()
     assert.deepEqual(keys, ['category', 'description', 'group', 'icons', 'name', 'title', 'url'])
     assert.deepEqual(remoteOAuth(file.oauth, remotePath(dir)), { ok: true }, 'oauth is one mesher takes')
+    assert.deepEqual(remoteApiKey(file.apiKey, remotePath(dir)), { ok: true }, 'apiKey is one mesher takes')
+    assert.ok(!(file.oauth && file.apiKey), 'oauth or apiKey, not both')
     assert.deepEqual(remoteIcons(file.icons, remotePath(dir)), { ok: true }, 'icons are ones mesher takes')
     // Most servers declare no icon of their own: the one beside the file, as
     // a connector's manifest points at its icon.svg.

@@ -24,7 +24,8 @@ signs in with Google).
 
 Hosted MCP servers that the catalog lists next to the components. Nothing is
 built or downloaded: adding one points the host at its URL, and the host
-signs in with the server's own OAuth.
+signs in with the server's own OAuth (or sends an API key, for a server
+whose file has an `apiKey`: see below).
 
 | Server | Filed under | URL | What it does |
 | --- | --- | --- | --- |
@@ -53,6 +54,44 @@ client once; each server then signs in on its own. Their `icons` are
 Google's product logos (from `gstatic.com/images/branding/product`; the
 Google "G" for Workspace search and the bundle), 48x48, in an `icon.png`
 beside each file, because the servers declare none.
+
+#### Servers that take only an API key (`apiKey`)
+
+Some hosted servers have no OAuth and take only an API key. Their file says
+how to send it, in `apiKey`:
+
+```json
+"apiKey": {
+  "header": "DD-API-KEY",
+  "prefix": "Bearer ",
+  "label": "Datadog API key",
+  "help": "Organization Settings › API Keys.",
+  "docsUrl": "https://docs.datadoghq.com/account_management/api-app-keys/",
+  "second": { "header": "DD-APPLICATION-KEY", "prefix": "…", "label": "Datadog application key", "help": "…" }
+}
+```
+
+- `header` (required): the header the key goes in. 1 to 64 letters, digits
+  or ``!#$%&'*+-.^_`|~``. Not one mesher sets itself (any case): `Host`,
+  `Content-Length`, `Content-Type`, `Transfer-Encoding`, `Connection`,
+  `Upgrade`, `TE`, `Trailer`, `Cookie`, `Accept`, `Mcp-Session-Id`,
+  `Mcp-Protocol-Version`, `Last-Event-ID`.
+- `prefix` (optional): text sent before the key, as is. 1 to 32 printable
+  ASCII characters. It may not start with a space, and may not end with a
+  letter or digit: write `"Bearer "`, not `"Bearer"`.
+- `label` (required): what the key is called, 1 to 64 characters.
+- `help` (optional): where to find it, 1 to 512 characters.
+- `docsUrl` (required): an https: page about the key, at most 2048
+  characters. A `#fragment` is fine.
+- `second` (optional): a second key for servers that take two. It holds
+  `header`, `prefix`, `label` and `help`, with the same rules. Its header
+  must differ from the first one (ignoring case).
+- No other key, in `apiKey` or in `second`.
+
+A file gives `apiKey` or `oauth`, never both. A server whose OAuth mesher
+can use needs no key: leave `apiKey` out. A mesher host older than the
+release that adds `apiKey` refuses a file that has one, so files with
+`apiKey` are added here once that mesher release is out.
 
 Every tool comes with:
 
@@ -241,8 +280,9 @@ A repository is listed when:
   `icons` (at least one a `data:` icon) and `instructions`; each remote file
   (`url` over https, `group`, `category`, `icons` (1 to 8, each an https: URL
   or a `data:image/` URI of at most 64 KiB), optional `name`, `title`,
-  `description` and `oauth` with `scopes`, `extraAuthParams` and
-  `clientSecretRequired`) is filed as its index says. Every `data:` icon must
+  `description`, and either `oauth` with `scopes`, `extraAuthParams` and
+  `clientSecretRequired` or `apiKey` as described under "Remote MCP
+  servers", not both) is filed as its index says. Every `data:` icon must
   be a safe PNG or SVG, as the SDK checks it (`scripts/icon-rules.mjs`): at
   most 64 KiB; a PNG of 16 to 1024 pixels a side with correct CRCs and only
   drawing chunks; an SVG of plain XML shapes, with no scripts, event handlers,

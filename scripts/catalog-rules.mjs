@@ -142,7 +142,7 @@ export const MANIFEST_KEYS = new Set([
 ])
 
 /** `remote_file.rs`: the keys a remote file may carry. */
-export const REMOTE_KEYS = new Set(['url', 'group', 'category', 'name', 'title', 'description', 'icons', 'oauth'])
+export const REMOTE_KEYS = new Set(['url', 'group', 'category', 'name', 'title', 'description', 'icons', 'oauth', 'apiKey'])
 
 /** `remote_file.rs` (`checked_icons`) and the manifest's `Icon`: a remote file's `icons`. */
 export const REMOTE_ICON_KEYS = new Set(['src', 'mimeType', 'sizes', 'theme'])
@@ -154,6 +154,34 @@ export const REMOTE_OAUTH_KEYS = new Set(['scopes', 'extraAuthParams', 'clientSe
 export const REMOTE_OAUTH_MAX_SCOPES = 64
 export const REMOTE_OAUTH_MAX_PARAMS = 16
 export const REMOTE_OAUTH_TEXT_MAX_CHARS = 256
+
+/**
+ * `remote_file.rs`: the keys of a remote file's `apiKey` and of its `second`
+ * key, their limits, and the headers the host sets itself, so a key may not
+ * be sent in them (compared ignoring case).
+ */
+export const REMOTE_API_KEY_KEYS = new Set(['header', 'prefix', 'label', 'help', 'docsUrl', 'second'])
+export const REMOTE_API_KEY_SECOND_KEYS = new Set(['header', 'prefix', 'label', 'help'])
+export const REMOTE_API_KEY_HEADER_MAX_CHARS = 64
+export const REMOTE_API_KEY_PREFIX_MAX_CHARS = 32
+export const REMOTE_API_KEY_LABEL_MAX_CHARS = 64
+export const REMOTE_API_KEY_HELP_MAX_CHARS = 512
+export const REMOTE_API_KEY_DOCS_URL_MAX_CHARS = 2048
+export const REMOTE_API_KEY_RESERVED_HEADERS = new Set([
+  'host',
+  'content-length',
+  'content-type',
+  'transfer-encoding',
+  'connection',
+  'upgrade',
+  'te',
+  'trailer',
+  'cookie',
+  'accept',
+  'mcp-session-id',
+  'mcp-protocol-version',
+  'last-event-id',
+])
 
 /**
  * The licences the public catalog accepts for a wasm connector.
@@ -739,6 +767,87 @@ export function remoteOAuth(raw, path) {
   return { ok: true }
 }
 
+/** RFC 9110 `token`: the characters a header name is made of. */
+const HEADER_TOKEN_RE = /^[A-Za-z0-9!#$%&'*+\-.^_`|~]+$/
+
+/**
+ * One key of a remote file's `apiKey` (the first, or its `second`): the
+ * header it is sent in, an optional prefix before it, and the label and help
+ * the person sees when asked for it. `where` names it in a reason.
+ */
+function apiKeyHeader(raw, where, path) {
+  const bad = (why) => fail(`${path}: "${where}" ${why}`)
+  const header = raw.header
+  if (typeof header !== 'string' || header.length === 0 || header.length > REMOTE_API_KEY_HEADER_MAX_CHARS || !HEADER_TOKEN_RE.test(header)) {
+    return bad(
+      `"header" is required: the name of the HTTP header the key is sent in, 1 to ${REMOTE_API_KEY_HEADER_MAX_CHARS} ` +
+        "characters, each a letter, a digit or one of !#$%&'*+-.^_`|~.",
+    )
+  }
+  if (REMOTE_API_KEY_RESERVED_HEADERS.has(header.toLowerCase())) {
+    return bad(`"header" may not be ${JSON.stringify(header)}: mesher sets that header itself.`)
+  }
+  const prefix = raw.prefix
+  if (present(prefix)) {
+    if (typeof prefix !== 'string' || prefix.length === 0 || prefix.length > REMOTE_API_KEY_PREFIX_MAX_CHARS || !/^[\x20-\x7E]+$/.test(prefix)) {
+      return bad(`"prefix" must be 1 to ${REMOTE_API_KEY_PREFIX_MAX_CHARS} printable ASCII characters.`)
+    }
+    if (prefix.startsWith(' ')) return bad('"prefix" may not start with a space.')
+    if (/[A-Za-z0-9]$/.test(prefix)) {
+      return bad(`"prefix" may not end with a letter or a digit: end it with a space, e.g. "${prefix} ".`)
+    }
+  }
+  const label = typeof raw.label === 'string' ? raw.label.trim() : ''
+  if (label === '' || [...label].length > REMOTE_API_KEY_LABEL_MAX_CHARS) {
+    return bad(`"label" is required: what the key is called, 1 to ${REMOTE_API_KEY_LABEL_MAX_CHARS} characters.`)
+  }
+  if (present(raw.help)) {
+    const help = typeof raw.help === 'string' ? raw.help.trim() : ''
+    if (help === '' || [...help].length > REMOTE_API_KEY_HELP_MAX_CHARS) {
+      return bad(`"help" must be 1 to ${REMOTE_API_KEY_HELP_MAX_CHARS} characters.`)
+    }
+  }
+  return { ok: true }
+}
+
+/**
+ * A remote file's optional `apiKey`, as `remote_file.rs` checks it: how to
+ * send an API key in a header, for a hosted server that takes only a key and
+ * no OAuth. It may name a `second` key, sent in another header, for a server
+ * that takes two. A broken one makes the server refuse the whole file.
+ */
+export function remoteApiKey(raw, path) {
+  if (!present(raw)) return { ok: true }
+  const bad = (why) => fail(`${path}: "apiKey" ${why}`)
+  if (!isPlainObject(raw)) return bad('must be an object.')
+  const unknown = Object.keys(raw).filter((key) => !REMOTE_API_KEY_KEYS.has(key))
+  if (unknown.length > 0) return bad(`holds only "header", "prefix", "label", "help", "docsUrl" and "second", not ${quoted(unknown)}.`)
+  const first = apiKeyHeader(raw, 'apiKey', path)
+  if (!first.ok) return first
+  const docsUrl = typeof raw.docsUrl === 'string' ? raw.docsUrl : ''
+  let parsed = null
+  try {
+    parsed = new URL(docsUrl)
+  } catch {
+    // Not a URL: refused below.
+  }
+  if (!parsed || parsed.protocol !== 'https:' || !parsed.hostname || [...docsUrl].length > REMOTE_API_KEY_DOCS_URL_MAX_CHARS) {
+    return bad(`"docsUrl" is required: an https: URL of at most ${REMOTE_API_KEY_DOCS_URL_MAX_CHARS} characters, the page that says where to get the key.`)
+  }
+  const second = raw.second
+  if (!present(second)) return { ok: true }
+  const badSecond = (why) => fail(`${path}: "apiKey.second" ${why}`)
+  if (!isPlainObject(second)) return badSecond('must be an object.')
+  const unknownSecond = Object.keys(second).filter((key) => !REMOTE_API_KEY_SECOND_KEYS.has(key))
+  if (unknownSecond.length > 0) return badSecond(`holds only "header", "prefix", "label" and "help", not ${quoted(unknownSecond)}.`)
+  const checked = apiKeyHeader(second, 'apiKey.second', path)
+  if (!checked.ok) return checked
+  if (second.header.toLowerCase() === raw.header.toLowerCase()) {
+    return badSecond(`"header" must differ from "apiKey" "header": both are ${JSON.stringify(raw.header)}, ignoring case.`)
+  }
+  return { ok: true }
+}
+
 /**
  * A remote file's `icons`, as `RemoteFile::checked_icons` and the manifest's
  * `Icon` check them: one to eight, each with an https: URL or a data:image/
@@ -826,6 +935,14 @@ export function parseRemoteFile(source, { path = REMOTE_FILE } = {}) {
   if (!icons.ok) return icons
   const oauth = remoteOAuth(doc.oauth, path)
   if (!oauth.ok) return oauth
+  const apiKey = remoteApiKey(doc.apiKey, path)
+  if (!apiKey.ok) return apiKey
+  if (present(doc.oauth) && present(doc.apiKey)) {
+    return fail(
+      `${path}: "apiKey" and "oauth" cannot both be given. Give one of them: "oauth" for a server that signs in ` +
+        'with OAuth, "apiKey" for one that takes only a key.',
+    )
+  }
 
   const warnings = []
   const unknown = Object.keys(doc).filter((key) => !REMOTE_KEYS.has(key))
