@@ -1,0 +1,24 @@
+{
+  "url": "https://api.githubcopilot.com/mcp/",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "github",
+  "title": "GitHub",
+  "description": "Work with GitHub repositories, files, branches and commits, issues, pull requests and reviews, code search, users and teams. GitHub's own remote MCP server for github.com (not GitHub Enterprise Server), with its default toolsets (context, repos, issues, pull_requests, users). GitHub registers no OAuth clients on the fly: create a GitHub OAuth App (Settings > Developer settings > OAuth Apps > New OAuth App) with mesher's callback, <your mesher address>/oauth/callback, as its Authorization callback URL, then give mesher its client ID and a client secret. mesher asks for the repo and read:org scopes, which the default toolsets use; changing workflow files (workflow) and deleting repositories (delete_repo) need scopes it does not ask for. Narrower URLs exist: https://api.githubcopilot.com/mcp/readonly, and one toolset at https://api.githubcopilot.com/mcp/x/<toolset> (for example x/repos or x/issues).",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/github/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ],
+  "oauth": {
+    "scopes": [
+      "repo",
+      "read:org"
+    ],
+    "clientSecretRequired": true
+  }
+}
