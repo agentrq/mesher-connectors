@@ -722,6 +722,73 @@ function namesOf(entry) {
   return [...entry.connectors.map((connector) => connector.name), ...(entry.remotes ?? []).map((remote) => remote.name).filter(Boolean)]
 }
 
+/**
+ * The key two rows serving one remote MCP server share: its URL as the URL
+ * parser spells it (host lowercased, default port dropped), without a
+ * trailing slash. A string the parser refuses is its own key.
+ */
+export function serverKey(url) {
+  try {
+    return new URL(url).href.replace(/\/+$/, '')
+  } catch {
+    return url
+  }
+}
+
+/**
+ * Lists each remote MCP server once, on the most popular row serving it.
+ *
+ * Unlike a name, a server URL is not a claim that can be contested: two rows
+ * pointing at one URL offer the very same server, so Discover would show it
+ * twice. It stays on the row with the most stars, the better-ranked one on a
+ * tie (`entries` come in rank order). A remote-only row left serving nothing
+ * is excluded, with the reason; a wasm repository's index keeps its other
+ * servers and connectors, and says which servers it was left without.
+ *
+ * @returns {{ kept: object[], dropped: object[] }}
+ */
+export function dropDuplicateServers(entries) {
+  const owners = new Map()
+  for (const entry of entries) {
+    for (const server of serversOf(entry)) {
+      const key = serverKey(server.url)
+      const owner = owners.get(key)
+      if (!owner || entry.stars > owner.stars) owners.set(key, entry)
+    }
+  }
+
+  const kept = []
+  const dropped = []
+  for (const entry of entries) {
+    const servers = serversOf(entry)
+    const elsewhere = servers.filter((server) => owners.get(serverKey(server.url)) !== entry)
+    if (elsewhere.length === 0) {
+      kept.push(entry)
+      continue
+    }
+    const lines = elsewhere.map((server) => `${server.url} (listed by ${owners.get(serverKey(server.url)).fullName})`)
+    if (entry.remote || (elsewhere.length === servers.length && entry.connectors.length === 0)) {
+      dropped.push({
+        ...entry,
+        ok: false,
+        reason: `It serves only remote MCP servers a repository with more stars or a higher rank lists: ${lines.join(', ')}.`,
+      })
+      continue
+    }
+    kept.push({
+      ...entry,
+      remotes: entry.remotes.filter((server) => !elsewhere.includes(server)),
+      warnings: [...entry.warnings, `Left out remote MCP servers a repository with more stars or a higher rank lists: ${lines.join(', ')}.`],
+    })
+  }
+  return { kept, dropped }
+}
+
+/** The remote MCP servers a row offers: its own, or those its index lists. */
+function serversOf(entry) {
+  return entry.remote ? [entry.remote] : (entry.remotes ?? [])
+}
+
 /** Runs `worker` over `items`, a few at a time, to stay under the burst limits. */
 async function pooled(items, limit, worker) {
   const out = []
@@ -769,12 +836,16 @@ export async function buildCatalog({ fetchJson, fetchText, now = () => Date.now(
   const found = await searchRepos(fetchJson)
 
   const entries = await pooled(found.repos, concurrency, (repo) => toEntry(repo, { fetchJson, fetchText }))
-  const ranked = rank(flagNameConflicts(entries.filter((entry) => entry.ok)), at)
+  // Ranked once to break ties between rows serving one remote server, then
+  // again without the duplicates, which would otherwise flag the names they
+  // share and push rank numbers past the rows really listed.
+  const { kept, dropped } = dropDuplicateServers(rank(entries.filter((entry) => entry.ok), at))
+  const ranked = rank(flagNameConflicts(kept.map(({ rank: _rank, score: _score, ...entry }) => entry)), at)
 
   // Excluded rows keep the order the search gave them — by stars — because there
-  // is nothing to rank: they publish nothing the catalog can offer.
-  const excluded = entries
-    .filter((entry) => !entry.ok)
+  // is nothing to rank: they publish nothing the catalog can offer. Rows left
+  // serving only duplicates follow, in rank order.
+  const excluded = [...entries.filter((entry) => !entry.ok), ...dropped]
     .map((entry) => ({ full_name: entry.fullName, html_url: entry.url, license: entry.license || null, reason: entry.reason }))
 
   return {

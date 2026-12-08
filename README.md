@@ -218,7 +218,12 @@ A repository is listed when:
   latest release (any `.wasm` for a repository's only connector). One
   without is left out; a repository left with nothing is not listed;
 - a remote-only repository (`mesher-remote-connector`) has a valid root
-  `remote-connector.json`. The licence rule doesn't apply to it.
+  `remote-connector.json`. The licence rule doesn't apply to it;
+- each remote MCP server is listed once: when several repositories point at
+  the same server URL, it stays on the one with the most stars (on a tie,
+  the one ranked higher). A remote-only repository whose server another
+  repository keeps is not listed; an index just leaves that server out, with
+  a warning, and keeps the rest.
 
 Problems that don't keep a repository out, such as unknown keys, a missing
 description or a connector left out, are listed in its row's `warnings`.
