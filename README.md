@@ -62,12 +62,12 @@ how to send it, in `apiKey`:
 
 ```json
 "apiKey": {
-  "header": "DD-API-KEY",
+  "header": "X-Api-Key",
   "prefix": "Bearer ",
-  "label": "Datadog API key",
+  "label": "Monitor API key",
   "help": "Organization Settings › API Keys.",
-  "docsUrl": "https://docs.datadoghq.com/account_management/api-app-keys/",
-  "second": { "header": "DD-APPLICATION-KEY", "prefix": "…", "label": "Datadog application key", "help": "…" }
+  "docsUrl": "https://docs.monitor.example/account_management/api-app-keys/",
+  "second": { "header": "X-App-Key", "prefix": "…", "label": "Monitor application key", "help": "…" }
 }
 ```
 

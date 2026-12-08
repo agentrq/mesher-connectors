@@ -604,15 +604,15 @@ test('a remote file may say how to sign in, as mesher reads its oauth', () => {
 
 /** A remote file's `apiKey`, as the README's example gives it. */
 const apiKeyDoc = (overrides = {}) => ({
-  header: 'DD-API-KEY',
-  label: 'Datadog API key',
+  header: 'X-Api-Key',
+  label: 'Monitor API key',
   help: 'Organization Settings › API Keys.',
-  docsUrl: 'https://docs.datadoghq.com/account_management/api-app-keys/',
+  docsUrl: 'https://docs.monitor.example/account_management/api-app-keys/',
   ...overrides,
 })
 
 test('a remote file may say how to send an API key, as mesher reads its apiKey', () => {
-  const apiKey = apiKeyDoc({ prefix: 'Bearer ', second: { header: 'DD-APPLICATION-KEY', prefix: 'Key ', label: 'Datadog application key', help: 'Same page.' } })
+  const apiKey = apiKeyDoc({ prefix: 'Bearer ', second: { header: 'X-App-Key', prefix: 'Key ', label: 'Monitor application key', help: 'Same page.' } })
   const parsed = parseRemoteFile(remoteDoc({ apiKey }))
   assert.equal(parsed.ok, true, parsed.reason)
   assert.deepEqual(parsed.warnings.filter((w) => /refuses/.test(w)), [])
@@ -693,7 +693,7 @@ test('a remote file may say how to send an API key, as mesher reads its apiKey',
     [apiKeyDoc({ second: { header: 'X-Second', prefix: 'Bearer', label: 'Second' } }), /"apiKey\.second" "prefix" may not end with a letter or a digit/],
     [apiKeyDoc({ second: { header: 'X-Second', label: '' } }), /"apiKey\.second" "label" is required/],
     [apiKeyDoc({ second: { header: 'X-Second', label: 'Second', help: '' } }), /"apiKey\.second" "help" must be 1 to 512 characters/],
-    [apiKeyDoc({ second: { header: 'dd-api-key', label: 'Second' } }), /"apiKey\.second" "header" must differ from "apiKey" "header": both are "DD-API-KEY", ignoring case\.$/],
+    [apiKeyDoc({ second: { header: 'x-api-key', label: 'Second' } }), /"apiKey\.second" "header" must differ from "apiKey" "header": both are "X-Api-Key", ignoring case\.$/],
   ]
   for (const [value, expected] of cases) assert.match(reason(value), expected, JSON.stringify(value).slice(0, 120))
 
