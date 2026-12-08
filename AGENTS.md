@@ -128,7 +128,8 @@ and durable: add an entry only when a future session needs to know it.
   `npm run build:catalog`). Never edit them by hand. The rules in
   `scripts/catalog-rules.mjs` and the builder mirror mesher's
   `crates/domain/src/catalog/` (index.rs, remote_file.rs), the SDK's
-  manifest rules (`classification`), the per-connector release lookup in
+  manifest rules (`classification`) and icon check (`icon.rs`, mirrored in
+  `scripts/icon-rules.mjs`), the per-connector release lookup in
   `crates/infrastructure/src/github_catalog.rs` (`own_release`) and the row
   shape `PublicList` reads. When those change, change these with them.
 - Connectors build against the real `mesher-sdk` from agentrq/mesher-sdks,

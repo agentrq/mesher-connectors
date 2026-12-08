@@ -76,7 +76,7 @@ const commit = (cwd, message) => {
 function repository(overrides = {}) {
   const root = tree(files(overrides))
   mkdirSync(join(root, 'scripts'))
-  for (const script of ['affected.mjs', 'catalog-rules.mjs', 'release-plan.mjs', 'release-assets.sh']) {
+  for (const script of ['affected.mjs', 'catalog-rules.mjs', 'icon-rules.mjs', 'release-plan.mjs', 'release-assets.sh']) {
     copyFileSync(join(scripts, script), join(root, 'scripts', script))
   }
   git(root, 'init', '-q', '-b', 'main')
