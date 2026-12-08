@@ -1,8 +1,0 @@
-{
-  "url": "https://mcp.tmphost.io/mcp",
-  "group": "productivity",
-  "category": "cloud-storage",
-  "name": "tmphost",
-  "title": "tmphost.io",
-  "description": "Ephemeral static file hosting for AI agents: publish HTML, images and files to a temporary URL that expires on its own."
-}

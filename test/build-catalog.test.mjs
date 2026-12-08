@@ -946,7 +946,7 @@ test('this repository\'s own index and documents pass the rules the catalog read
   assert.equal(read.ok, true, read.reason)
   assert.deepEqual(read.warnings, [])
   assert.ok(read.connectors.length > 0)
-  assert.ok(read.remotes.length > 0)
+  assert.deepEqual(read.remotes, [], 'remote servers are listed from their own repositories')
   assert.deepEqual(listedBundles(read.bundles, read.connectors).warnings, [])
 })
 

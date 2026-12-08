@@ -20,17 +20,6 @@ The `aimodels` bundle in [mesher-manifest.json](mesher-manifest.json)
 installs the four API-key connectors at once (all but `google-vertex`, which
 signs in with Google).
 
-### Remote MCP servers (`remote-connectors/productivity/cloud-storage/`)
-
-Hosted MCP servers that the catalog lists next to the components. Nothing is
-built or downloaded: adding one points the host at its URL, and the host
-signs in with the server's own OAuth.
-
-| Server | URL | What it does |
-| --- | --- | --- |
-| [`permahost`](remote-connectors/productivity/cloud-storage/permahost/remote-connector.json) | `https://mcp.permahost.io/mcp` | Permanent file hosting: publish sites, reports, images and files at public URLs that stay up |
-| [`tmphost`](remote-connectors/productivity/cloud-storage/tmphost/remote-connector.json) | `https://mcp.tmphost.io/mcp` | Ephemeral file hosting: publish HTML, images and files to a temporary URL that expires on its own |
-
 Every tool comes with:
 
 - an input example;
@@ -49,13 +38,10 @@ API errors come back as tool errors that quote the provider, for example
 
 ## Install
 
-A remote server: from Discover › **Remote MCP** in the mesher web UI, or
-`mesher install https://mcp.tmphost.io/mcp`. It needs a mesher whose catalog
-reads category indexes and per-connector releases (group and category in
-every manifest, mesher-sdk 0.2); an older one cannot read this repository's
-index at all.
-
-A component: from Discover in the mesher web UI (search for the connector or the
+A component needs a mesher whose catalog reads category indexes and
+per-connector releases (group and category in every manifest, mesher-sdk
+0.2); an older one cannot read this repository's index at all. Install it
+from Discover in the mesher web UI (search for the connector or the
 `aimodels` bundle), or with the CLI from the asset of its own release (tag
 `<name>-v<version>`, see [Release](#release)):
 
@@ -93,11 +79,6 @@ connectors/
     google-vertex-key/
     openai/
     typesafe-jev/
-remote-connectors/
-  productivity/cloud-storage/         group productivity, category cloud-storage
-    mesher-manifest.json              the category index
-    permahost/remote-connector.json   one remote MCP server
-    tmphost/remote-connector.json
 crates/kit/                           what every connector shares: transport and settings traits (with fakes), error bodies, queries
 crates/vertex/                        what the Vertex AI connectors share
 scripts/                              ci.sh (every CI job), check-coverage.mjs, affected.mjs, release-plan.mjs,
@@ -116,8 +97,7 @@ The rules, which `test/repository.test.mjs` checks:
 - Each category has one index, `mesher-manifest.json`, that lists everything
   filed there, connectors and remote servers alike, in path order. It lives in
   the category's `connectors/` folder, or in its `remote-connectors/` folder
-  when the category has only remote servers (as `productivity/cloud-storage`
-  does today).
+  when the category has only remote servers.
 - The root `mesher-manifest.json` lists nothing itself: it links each
   category index and declares the bundles.
 
