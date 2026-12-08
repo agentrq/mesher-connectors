@@ -1,0 +1,12 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
+  "manifestVersion": 1,
+  "group": "software",
+  "category": "developer-tools",
+  "remotes": [
+    { "file": "remote-connectors/software/developer-tools/circleci/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/github/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/gitlab/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/sentry/remote-connector.json" }
+  ]
+}

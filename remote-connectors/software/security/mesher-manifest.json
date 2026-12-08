@@ -1,0 +1,9 @@
+{
+  "$schema": "https://mesher.sh/schemas/mesher-manifest/v1.json",
+  "manifestVersion": 1,
+  "group": "software",
+  "category": "security",
+  "remotes": [
+    { "file": "remote-connectors/software/security/snyk-evo/remote-connector.json" }
+  ]
+}

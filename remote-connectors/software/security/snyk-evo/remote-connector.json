@@ -1,0 +1,17 @@
+{
+  "url": "https://evo.snyk.io/mcp",
+  "group": "software",
+  "category": "security",
+  "name": "snyk-evo",
+  "title": "Evo by Snyk",
+  "description": "Govern AI in your organization from an agent: read Evo by Snyk data and, by Tenant role, change policies (no delete actions). Snyk's hosted Evo MCP server for the default region (SNYK-US-01), signed in with OAuth (the org.read scope); the agent acts as you, with your permissions. Needs access to an Evo Tenant. Other regions: https://evo.us.snyk.io/mcp (SNYK-US-02), https://evo.eu.snyk.io/mcp (SNYK-EU-01), https://evo.au.snyk.io/mcp (SNYK-AU-01); single-tenant: https://evo.<your-deployment-hostname>/mcp. This is not Snyk's code scanner, whose MCP server runs locally (snyk mcp).",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/security/snyk-evo/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}
