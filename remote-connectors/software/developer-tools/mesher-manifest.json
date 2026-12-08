@@ -4,9 +4,14 @@
   "group": "software",
   "category": "developer-tools",
   "remotes": [
+    { "file": "remote-connectors/software/developer-tools/betterstack/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/circleci/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/github/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/gitlab/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/grafana/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/incident-io/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/pagerduty/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/rootly/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/sentry/remote-connector.json" }
   ]
 }

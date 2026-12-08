@@ -39,9 +39,14 @@ signs in with the server's own OAuth.
 | [`atlassian`](remote-connectors/productivity/project-management/atlassian/remote-connector.json) | productivity/project-management | `https://mcp.atlassian.com/v2/mcp` | Jira, Confluence, Jira Service Management, Bitbucket and Loom (Rovo) |
 | [`google-tasks`](remote-connectors/productivity/project-management/google-tasks/remote-connector.json) | productivity/project-management | `https://tasksmcp.googleapis.com/mcp/v1self` | Task lists and tasks |
 | [`linear`](remote-connectors/productivity/project-management/linear/remote-connector.json) | productivity/project-management | `https://mcp.linear.app/mcp` | Issues, projects and comments |
+| [`betterstack`](remote-connectors/software/developer-tools/betterstack/remote-connector.json) | software/developer-tools | `https://mcp.betterstack.com` | Incidents, on-call, logs and telemetry |
 | [`circleci`](remote-connectors/software/developer-tools/circleci/remote-connector.json) | software/developer-tools | `https://mcp.circleci.com/v1/mcp` | Pipeline runs, workflows, jobs, logs, test results and artifacts |
 | [`github`](remote-connectors/software/developer-tools/github/remote-connector.json) | software/developer-tools | `https://api.githubcopilot.com/mcp/` | Repositories, issues, pull requests, code search, users and teams |
 | [`gitlab`](remote-connectors/software/developer-tools/gitlab/remote-connector.json) | software/developer-tools | `https://gitlab.com/api/v4/mcp` | Projects, issues, merge requests, work items, CI |
+| [`grafana`](remote-connectors/software/developer-tools/grafana/remote-connector.json) | software/developer-tools | `https://mcp.grafana.com/mcp` | Metrics, logs, traces, alerts and incidents in a Grafana Cloud stack |
+| [`incident-io`](remote-connectors/software/developer-tools/incident-io/remote-connector.json) | software/developer-tools | `https://mcp.incident.io/mcp` | Incidents, alerts and on-call |
+| [`pagerduty`](remote-connectors/software/developer-tools/pagerduty/remote-connector.json) | software/developer-tools | `https://mcp.pagerduty.com/mcp` | Incidents, on-call, services, escalation policies, change events |
+| [`rootly`](remote-connectors/software/developer-tools/rootly/remote-connector.json) | software/developer-tools | `https://mcp.rootly.com/mcp` | Incidents, alerts, on-call, workflows, status pages |
 | [`sentry`](remote-connectors/software/developer-tools/sentry/remote-connector.json) | software/developer-tools | `https://mcp.sentry.dev/mcp` | Errors, performance, issue triage, projects |
 | [`google-workspace-search`](remote-connectors/software/search/google-workspace-search/remote-connector.json) | software/search | `https://workspacemcp.googleapis.com/mcp/v1self` | Search across Gmail, Drive, Calendar and Chat (Developer Preview) |
 | [`snyk-evo`](remote-connectors/software/security/snyk-evo/remote-connector.json) | software/security | `https://evo.snyk.io/mcp` | Evo by Snyk AI governance: read data, change policies |
@@ -60,6 +65,21 @@ client once; each server then signs in on its own. Their `icons` are
 Google's product logos (from `gstatic.com/images/branding/product`; the
 Google "G" for Workspace search and the bundle), 48x48, in an `icon.png`
 beside each file, because the servers declare none.
+
+The incident and on-call servers are each vendor's own hosted MCP server
+([Better Stack](https://betterstack.com/docs/getting-started/integrations/mcp/),
+[Grafana Cloud](https://grafana.com/docs/grafana-cloud/ai-tools/mcp-servers/cloud-mcp/),
+[incident.io](https://docs.incident.io/ai/remote-mcp),
+[PagerDuty](https://docs.pagerduty.com/ai-automation/advance/pagerduty-mcp-server),
+[Rootly](https://docs.rootly.com/integrations/mcp-server)). All but PagerDuty
+register mesher as a client on the fly; PagerDuty does not, so its file asks
+for the client ID and secret of a Scoped OAuth app you register in PagerDuty
+with mesher's redirect URI (`<your mesher URL>/oauth/callback`). Each
+description names what must be set up first (incident.io: an admin enables
+MCP and allows mesher's redirect domain; Grafana Cloud: the MCP server
+enabled on the stack, Grafana Assistant, the stack URL at sign-in) and the
+other URLs (PagerDuty EU, Rootly Code Mode and toolsets, Better Stack
+read-only, Grafana per-stack). Their icons are the vendors' own logos, 48x48.
 
 The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry` and `snyk-evo`
 servers are the vendors' own hosted MCP servers, and their authorization
