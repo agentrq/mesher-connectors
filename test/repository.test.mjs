@@ -76,8 +76,9 @@ function cargoField (dir, key) {
   return match?.[1]
 }
 
-/** Checks `top`'s folders: groups, then their categories, from the SDK's table, then `leaves`. */
+/** Checks `top`'s folders, when it exists: groups, then their categories, from the SDK's table, then `leaves`. */
 function checkFolders (top, leaves) {
+  if (!existsSync(join(root, top))) return
   for (const group of subdirs(top)) {
     assert.ok(GROUPS.has(group), `${top}/${group} is a group`)
     const loose = readdirSync(join(root, top, group)).filter((entry) => !subdirs(`${top}/${group}`).includes(entry))

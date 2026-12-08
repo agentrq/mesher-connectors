@@ -24,7 +24,8 @@
  * Everything else this publishes — the ranking, the warnings, the connectors
  * and remote servers each repository declares — rides along as extra keys.
  * `PublicList` and `Repository` do not use `deny_unknown_fields`, so a server
- * reading this file ignores every one of them. That is what makes the catalog richer than the
+ * reading this file ignores every one of them, except a wasm row's `remotes`:
+ * mesher offers only those servers of its index (see `dropDuplicateServers`). That is what makes the catalog richer than the
  * list it replaces without the server needing to know.
  *
  * ## Why a file, rather than the search

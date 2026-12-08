@@ -4,8 +4,6 @@
   "group": "productivity",
   "category": "cloud-storage",
   "remotes": [
-    { "file": "remote-connectors/productivity/cloud-storage/google-drive/remote-connector.json" },
-    { "file": "remote-connectors/productivity/cloud-storage/permahost/remote-connector.json" },
-    { "file": "remote-connectors/productivity/cloud-storage/tmphost/remote-connector.json" }
+    { "file": "remote-connectors/productivity/cloud-storage/google-drive/remote-connector.json" }
   ]
 }

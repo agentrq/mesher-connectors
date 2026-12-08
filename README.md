@@ -28,8 +28,6 @@ signs in with the server's own OAuth.
 
 | Server | Filed under | URL | What it does |
 | --- | --- | --- | --- |
-| [`permahost`](remote-connectors/productivity/cloud-storage/permahost/remote-connector.json) | productivity/cloud-storage | `https://mcp.permahost.io/mcp` | Permanent file hosting: publish sites, reports, images and files at public URLs that stay up |
-| [`tmphost`](remote-connectors/productivity/cloud-storage/tmphost/remote-connector.json) | productivity/cloud-storage | `https://mcp.tmphost.io/mcp` | Ephemeral file hosting: publish HTML, images and files to a temporary URL that expires on its own |
 | [`google-calendar`](remote-connectors/productivity/calendar/google-calendar/remote-connector.json) | productivity/calendar | `https://calendarmcp.googleapis.com/mcp/v1self` | Calendars, events, free/busy |
 | [`google-drive`](remote-connectors/productivity/cloud-storage/google-drive/remote-connector.json) | productivity/cloud-storage | `https://drivemcp.googleapis.com/mcp/v1self` | Search, read, create and organise Drive files |
 | [`google-chat`](remote-connectors/productivity/communication/google-chat/remote-connector.json) | productivity/communication | `https://chatmcp.googleapis.com/mcp/v1self` | Chat spaces, members and messages |
@@ -71,13 +69,10 @@ API errors come back as tool errors that quote the provider, for example
 
 ## Install
 
-A remote server: from Discover › **Remote MCP** in the mesher web UI, or
-`mesher install https://mcp.tmphost.io/mcp`. It needs a mesher whose catalog
-reads category indexes and per-connector releases (group and category in
-every manifest, mesher-sdk 0.2); an older one cannot read this repository's
-index at all.
-
-A component: from Discover in the mesher web UI (search for the connector or the
+A component needs a mesher whose catalog reads category indexes and
+per-connector releases (group and category in every manifest, mesher-sdk
+0.2); an older one cannot read this repository's index at all. Install it
+from Discover in the mesher web UI (search for the connector or the
 `aimodels` bundle), or with the CLI from the asset of its own release (tag
 `<name>-v<version>`, see [Release](#release)):
 
@@ -118,9 +113,7 @@ connectors/
 remote-connectors/
   productivity/cloud-storage/         group productivity, category cloud-storage
     mesher-manifest.json              the category index
-    google-drive/remote-connector.json
-    permahost/remote-connector.json   one remote MCP server
-    tmphost/remote-connector.json
+    google-drive/remote-connector.json  one remote MCP server
   productivity/{calendar,communication,documents,email,project-management}/
   software/search/                    Google's other Workspace servers, filed the same way
 crates/kit/                           what every connector shares: transport and settings traits (with fakes), error bodies, queries
@@ -215,7 +208,9 @@ GitHub's fields per row of `repositories` (`full_name`, `description`,
 `stargazers_count`, `html_url`, `owner.avatar_url`, `license.spdx_id`,
 `pushed_at`, `topics`, `private`). Everything else on a row (rank, score,
 warnings, the connectors, remote servers, bundles and release it publishes) is
-extra keys that mesher ignores. The repositories found but not listed are in
+extra keys that mesher ignores, with one exception: on a row with
+`connectors`, mesher offers only the remote servers whose `url` is in the
+row's `remotes` (none without it), so a server listed once stays listed once. The repositories found but not listed are in
 [catalog-excluded.json](catalog-excluded.json), each with the reason.
 
 The [Update catalog](.github/workflows/update-catalog.yml) workflow rebuilds
