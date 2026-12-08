@@ -10,7 +10,8 @@
     { "group": "productivity", "category": "email", "index": "remote-connectors/productivity/email/mesher-manifest.json" },
     { "group": "productivity", "category": "project-management", "index": "remote-connectors/productivity/project-management/mesher-manifest.json" },
     { "group": "software", "category": "developer-tools", "index": "remote-connectors/software/developer-tools/mesher-manifest.json" },
-    { "group": "software", "category": "search", "index": "remote-connectors/software/search/mesher-manifest.json" }
+    { "group": "software", "category": "search", "index": "remote-connectors/software/search/mesher-manifest.json" },
+    { "group": "software", "category": "security", "index": "remote-connectors/software/security/mesher-manifest.json" }
   ],
   "bundles": [
     {

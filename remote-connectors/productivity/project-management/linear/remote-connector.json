@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.linear.app/mcp",
+  "group": "productivity",
+  "category": "project-management",
+  "name": "linear",
+  "title": "Linear",
+  "description": "Find, create and update objects in Linear such as issues, projects and comments. Linear's own MCP server, signed in with OAuth (read and write; read-only can be picked on the consent screen, and the connection can be limited to some teams). A read-only server is at https://mcp.linear.app/mcp/readonly.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/productivity/project-management/linear/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}
