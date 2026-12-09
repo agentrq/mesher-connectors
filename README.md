@@ -55,6 +55,7 @@ whose file has an `apiKey`: see below).
 | [`honeycomb-eu`](remote-connectors/software/developer-tools/honeycomb-eu/remote-connector.json) | software/developer-tools | `https://mcp.eu1.honeycomb.io/mcp` | Honeycomb (EU): the EU region |
 | [`honeycomb`](remote-connectors/software/developer-tools/honeycomb/remote-connector.json) | software/developer-tools | `https://mcp.honeycomb.io/mcp` | Honeycomb (US): query and explore telemetry |
 | [`incident-io`](remote-connectors/software/developer-tools/incident-io/remote-connector.json) | software/developer-tools | `https://mcp.incident.io/mcp` | Incidents, alerts and on-call |
+| [`launchdarkly`](remote-connectors/software/developer-tools/launchdarkly/remote-connector.json) | software/developer-tools | `https://mcp.launchdarkly.com/mcp` | Feature flags, approvals, AgentControl configs, experiments, releases and observability |
 | [`netlify`](remote-connectors/software/developer-tools/netlify/remote-connector.json) | software/developer-tools | `https://mcp.netlify.com/mcp` | Netlify expertise and the Netlify CLI: deploys and projects |
 | [`newrelic-eu`](remote-connectors/software/developer-tools/newrelic-eu/remote-connector.json) | software/developer-tools | `https://mcp.eu.newrelic.com/mcp/` | New Relic (EU): the EU region |
 | [`newrelic`](remote-connectors/software/developer-tools/newrelic/remote-connector.json) | software/developer-tools | `https://mcp.newrelic.com/mcp/` | New Relic (US): NRQL, alerts and deployments (JP in its description) |
@@ -117,6 +118,17 @@ The `atlassian`, `bugsnag`, `circleci`, `gitlab`, `linear`, `sentry` and
 `snyk-evo` servers are the vendors' own hosted MCP servers (`bugsnag` is
 SmartBear's, for BugSnag), and their authorization servers register clients
 on the fly, so they need no setup in mesher. GitHub
+
+The `launchdarkly` server is LaunchDarkly's own hosted MCP server
+([docs](https://launchdarkly.com/docs/home/getting-started/mcp-hosted)). Its authorization
+server registers clients on the fly, so the file needs no `oauth` key; it acts with the
+permissions of the member who signs in. It is not available on LaunchDarkly's EU instance or in
+federal environments, which LaunchDarkly points to its local server instead. Its icon is the
+LaunchDarkly mark from its documentation site, 48x48.
+
+The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry` and `snyk-evo`
+servers are the vendors' own hosted MCP servers, and their authorization
+servers register clients on the fly, so they need no setup in mesher. GitHub
 registers no OAuth clients on the fly: `github`'s `oauth` asks for a client
 and its secret (a GitHub OAuth App with `<your mesher address>/oauth/callback`
 as its Authorization callback URL) and only the `repo` and `read:org` scopes
