@@ -5,6 +5,7 @@
   "category": "developer-tools",
   "remotes": [
     { "file": "remote-connectors/software/developer-tools/betterstack/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/bugsnag/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/buildkite/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/checkly/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/circleci/remote-connector.json" },
@@ -19,6 +20,7 @@
     { "file": "remote-connectors/software/developer-tools/honeycomb-eu/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/honeycomb/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/incident-io/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/launchdarkly/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/netlify/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/newrelic-eu/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/newrelic/remote-connector.json" },
