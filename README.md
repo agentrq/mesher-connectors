@@ -29,6 +29,7 @@ whose file has an `apiKey`: see below).
 
 | Server | Filed under | URL | What it does |
 | --- | --- | --- | --- |
+| [`stripe`](remote-connectors/finance/payments/stripe/remote-connector.json) | finance/payments | `https://mcp.stripe.com` | Stripe API (payments, invoices, subscriptions, disputes), analytics, docs search |
 | [`google-calendar`](remote-connectors/productivity/calendar/google-calendar/remote-connector.json) | productivity/calendar | `https://calendarmcp.googleapis.com/mcp/v1self` | Calendars, events, free/busy |
 | [`google-drive`](remote-connectors/productivity/cloud-storage/google-drive/remote-connector.json) | productivity/cloud-storage | `https://drivemcp.googleapis.com/mcp/v1self` | Search, read, create and organise Drive files |
 | [`google-chat`](remote-connectors/productivity/communication/google-chat/remote-connector.json) | productivity/communication | `https://chatmcp.googleapis.com/mcp/v1self` | Chat spaces, members and messages |
@@ -41,9 +42,11 @@ whose file has an `apiKey`: see below).
 | [`google-tasks`](remote-connectors/productivity/project-management/google-tasks/remote-connector.json) | productivity/project-management | `https://tasksmcp.googleapis.com/mcp/v1self` | Task lists and tasks |
 | [`linear`](remote-connectors/productivity/project-management/linear/remote-connector.json) | productivity/project-management | `https://mcp.linear.app/mcp` | Issues, projects and comments |
 | [`betterstack`](remote-connectors/software/developer-tools/betterstack/remote-connector.json) | software/developer-tools | `https://mcp.betterstack.com` | Incidents, on-call, logs and telemetry |
+| [`bugsnag`](remote-connectors/software/developer-tools/bugsnag/remote-connector.json) | software/developer-tools | `https://bugsnag.mcp.smartbear.com/mcp` | Errors, events, stack traces, performance traces and releases |
 | [`buildkite`](remote-connectors/software/developer-tools/buildkite/remote-connector.json) | software/developer-tools | `https://mcp.buildkite.com/mcp` | Pipelines, builds, jobs, logs and Test Engine data |
 | [`checkly`](remote-connectors/software/developer-tools/checkly/remote-connector.json) | software/developer-tools | `https://api.checklyhq.com/mcp` | Checks, results, test sessions, status pages and their incidents (API key) |
 | [`circleci`](remote-connectors/software/developer-tools/circleci/remote-connector.json) | software/developer-tools | `https://mcp.circleci.com/v1/mcp` | Pipeline runs, workflows, jobs, logs, test results and artifacts |
+| [`cloudflare`](remote-connectors/software/developer-tools/cloudflare/remote-connector.json) | software/developer-tools | `https://mcp.cloudflare.com/mcp` | The whole Cloudflare API and its developer docs (Code Mode) |
 | [`datadog-eu`](remote-connectors/software/developer-tools/datadog-eu/remote-connector.json) | software/developer-tools | `https://mcp.datadoghq.eu/v1/mcp` | Datadog (EU): the EU1 site |
 | [`datadog`](remote-connectors/software/developer-tools/datadog/remote-connector.json) | software/developer-tools | `https://mcp.datadoghq.com/v1/mcp` | Datadog (US1): metrics, logs, traces, monitors and dashboards (other sites in its description) |
 | [`github`](remote-connectors/software/developer-tools/github/remote-connector.json) | software/developer-tools | `https://api.githubcopilot.com/mcp/` | Repositories, issues, pull requests, code search, users and teams |
@@ -54,6 +57,7 @@ whose file has an `apiKey`: see below).
 | [`honeycomb-eu`](remote-connectors/software/developer-tools/honeycomb-eu/remote-connector.json) | software/developer-tools | `https://mcp.eu1.honeycomb.io/mcp` | Honeycomb (EU): the EU region |
 | [`honeycomb`](remote-connectors/software/developer-tools/honeycomb/remote-connector.json) | software/developer-tools | `https://mcp.honeycomb.io/mcp` | Honeycomb (US): query and explore telemetry |
 | [`incident-io`](remote-connectors/software/developer-tools/incident-io/remote-connector.json) | software/developer-tools | `https://mcp.incident.io/mcp` | Incidents, alerts and on-call |
+| [`launchdarkly`](remote-connectors/software/developer-tools/launchdarkly/remote-connector.json) | software/developer-tools | `https://mcp.launchdarkly.com/mcp` | Feature flags, approvals, AgentControl configs, experiments, releases and observability |
 | [`netlify`](remote-connectors/software/developer-tools/netlify/remote-connector.json) | software/developer-tools | `https://mcp.netlify.com/mcp` | Netlify expertise and the Netlify CLI: deploys and projects |
 | [`newrelic-eu`](remote-connectors/software/developer-tools/newrelic-eu/remote-connector.json) | software/developer-tools | `https://mcp.eu.newrelic.com/mcp/` | New Relic (EU): the EU region |
 | [`newrelic`](remote-connectors/software/developer-tools/newrelic/remote-connector.json) | software/developer-tools | `https://mcp.newrelic.com/mcp/` | New Relic (US): NRQL, alerts and deployments (JP in its description) |
@@ -63,6 +67,9 @@ whose file has an `apiKey`: see below).
 | [`render`](remote-connectors/software/developer-tools/render/remote-connector.json) | software/developer-tools | `https://mcp.render.com/mcp` | Services, deploys, logs, metrics, Postgres and Key Value (API key) |
 | [`rootly`](remote-connectors/software/developer-tools/rootly/remote-connector.json) | software/developer-tools | `https://mcp.rootly.com/mcp` | Incidents, alerts, on-call, workflows, status pages |
 | [`sentry`](remote-connectors/software/developer-tools/sentry/remote-connector.json) | software/developer-tools | `https://mcp.sentry.dev/mcp` | Errors, performance, issue triage, projects |
+| [`sonarqube-cloud-us`](remote-connectors/software/developer-tools/sonarqube-cloud-us/remote-connector.json) | software/developer-tools | `https://api.sonarqube.us/mcp` | SonarQube Cloud (US): the US region (API key) |
+| [`sonarqube-cloud`](remote-connectors/software/developer-tools/sonarqube-cloud/remote-connector.json) | software/developer-tools | `https://api.sonarcloud.io/mcp` | SonarQube Cloud (EU): projects, issues, quality gates, measures, security hotspots (API key; the AU region in its description) |
+| [`supabase`](remote-connectors/software/developer-tools/supabase/remote-connector.json) | software/developer-tools | `https://mcp.supabase.com/mcp` | Tables, SQL, migrations, logs, Edge Functions, projects and branches |
 | [`google-workspace-search`](remote-connectors/software/search/google-workspace-search/remote-connector.json) | software/search | `https://workspacemcp.googleapis.com/mcp/v1self` | Search across Gmail, Drive, Calendar and Chat (Developer Preview) |
 | [`snyk-evo`](remote-connectors/software/security/snyk-evo/remote-connector.json) | software/security | `https://evo.snyk.io/mcp` | Evo by Snyk AI governance: read data, change policies |
 
@@ -113,13 +120,37 @@ enabled on the stack, Grafana Assistant, the stack URL at sign-in) and the
 other URLs (Rootly Code Mode and toolsets, Better Stack
 read-only, Grafana per-stack). Their icons are the vendors' own logos, 48x48.
 
+The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry`, `snyk-evo` and
+`supabase` servers are the vendors' own hosted MCP servers, and their
+authorization servers register clients on the fly, so they need no setup in
+mesher. GitHub
+
+`stripe` servers are the vendors' own hosted MCP servers, and their authorization
+
+The `atlassian`, `circleci`, `cloudflare`, `gitlab`, `linear`, `sentry` and `snyk-evo`
+
+The `atlassian`, `bugsnag`, `circleci`, `gitlab`, `linear`, `sentry` and
+`snyk-evo` servers are the vendors' own hosted MCP servers (`bugsnag` is
+SmartBear's, for BugSnag), and their authorization servers register clients
+on the fly, so they need no setup in mesher. GitHub
+
+The `launchdarkly` server is LaunchDarkly's own hosted MCP server
+([docs](https://launchdarkly.com/docs/home/getting-started/mcp-hosted)). Its authorization
+server registers clients on the fly, so the file needs no `oauth` key; it acts with the
+permissions of the member who signs in. It is not available on LaunchDarkly's EU instance or in
+federal environments, which LaunchDarkly points to its local server instead. Its icon is the
+LaunchDarkly mark from its documentation site, 48x48.
+
 The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry` and `snyk-evo`
 servers are the vendors' own hosted MCP servers, and their authorization
 servers register clients on the fly, so they need no setup in mesher. GitHub
 registers no OAuth clients on the fly: `github`'s `oauth` asks for a client
 and its secret (a GitHub OAuth App with `<your mesher address>/oauth/callback`
 as its Authorization callback URL) and only the `repo` and `read:org` scopes
-its default toolsets use, not the ten GitHub's metadata lists. Their `icons` are
+its default toolsets use, not the ten GitHub's metadata lists. Cloudflare's
+server asks only for read access to your user and accounts (`user:read
+account:read`, its sign-in challenge); its consent screen lets you pick a
+broader access preset or edit the scopes. Their `icons` are
 the products' own logos, 48x48, in an `icon.png` beside each file.
 
 The `railway` server is Railway's own hosted MCP server
@@ -210,10 +241,12 @@ can use needs no key: leave `apiKey` out. A mesher host older than the
 one that reads `apiKey` (agentrq/mesher#80) refuses a file that has one and
 leaves just that server out of its list.
 
-The `checkly`, `hcp-terraform` and `render` servers take only a key. Each is
+The `checkly`, `hcp-terraform`, `render`, `sonarqube-cloud` and
+`sonarqube-cloud-us` servers take only a key. Each is
 the vendor's own hosted server, and none registers mesher as an OAuth client:
 Render and Checkly sign in only the AI clients they list (Checkly also
-takes client ID metadata documents, which mesher does not send), and HCP
+takes client ID metadata documents, which mesher does not send), SonarQube
+Cloud only clients Sonar approves by client ID metadata document, and HCP
 Terraform has no OAuth at all. Each sends the key as
 `Authorization: Bearer <key>`, and each file's link opens the page where
 the key is made, with the least access that works:
@@ -235,6 +268,15 @@ the key is made, with the least access that works:
   [API keys](https://www.checklyhq.com/docs/admin/creating-api-key/)): a
   service API key with the Read Only role (Read & Run to trigger checks), or
   on plans without service keys a user key, which acts with your role.
+- SonarQube Cloud
+  ([Cloud-hosted MCP server](https://docs.sonarsource.com/sonarqube-mcp-server/setup/sonarqube-cloud-hosted/),
+  [personal access tokens](https://docs.sonarsource.com/sonarqube-cloud/managing-your-account/managing-tokens/)):
+  a user token, which acts with your permissions; it belongs to one
+  region, so the EU (`sonarcloud.io`) and US (`sonarqube.us`) servers are
+  entries of their own, titled by region, and the Australian one
+  (`https://api.sonarqube.au/mcp`) is named in their descriptions, to add
+  by URL in Advanced mode. A wrong token is refused at `initialize` (403),
+  so the files need no key check.
 
 Render's server lists its tools for any key and refuses a wrong one only
 when a tool is called, so its file names a key check: `list_workspaces`,
@@ -246,7 +288,8 @@ key then fails at once with Render's "unauthorized" instead of on the
 first call (mesher#84 and later; an older mesher refuses the file and
 leaves Render out). Their icons are
 the vendors' own marks (Render's and HashiCorp's brand kits, Checkly's site
-logo), 48x48.
+logo; SonarQube Cloud's, from Simple Icons, as its hook in
+agentrq/mesher-hooks uses), 48x48.
 
 Every tool comes with:
 
@@ -314,6 +357,7 @@ remote-connectors/
       remote-connector.json           where it is, how to sign in
       icon.png                        its 48x48 icon, which remote-connector.json points at
   productivity/{calendar,communication,documents,email,project-management}/
+  finance/payments/                   Stripe's hosted server, filed the same way
   software/developer-tools/           vendors' hosted servers (Datadog, Heroku, Netlify, ...), filed the same way
   software/search/                    Google's other Workspace servers, filed the same way
 crates/kit/                           what every connector shares: transport and settings traits (with fakes), error bodies, queries
@@ -336,8 +380,8 @@ The rules, which `test/repository.test.mjs` checks:
 - Each category has one index, `mesher-manifest.json`, that lists everything
   filed there, connectors and remote servers alike, in path order. It lives in
   the category's `connectors/` folder, or in its `remote-connectors/` folder
-  when the category has only remote servers (as every `productivity` one
-  and `software/developer-tools` do today).
+  when the category has only remote servers (as every `productivity` one,
+  `finance/payments` and `software/developer-tools` do today).
 - The root `mesher-manifest.json` lists nothing itself: it links each
   category index and declares the bundles. A bundle names connectors and
   remote servers (by the `name` of their file) this repository lists.
