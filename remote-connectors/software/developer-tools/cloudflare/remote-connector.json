@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.cloudflare.com/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "cloudflare",
+  "title": "Cloudflare",
+  "description": "The whole Cloudflare API (DNS, Workers, Pages, R2, D1, KV, Zero Trust, load balancing and every other product) and Cloudflare's developer documentation, through Code Mode tools that search the API and call it. Cloudflare's own MCP server, signed in with OAuth. A connection starts with read access to your user and accounts only: at sign-in, choose a broader access preset or edit the scopes for what the agent should do.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/cloudflare/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}
