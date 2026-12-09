@@ -1,0 +1,26 @@
+{
+  "url": "https://mcp.railway.com",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "railway",
+  "title": "Railway",
+  "description": "Work on your Railway projects: services, deployments and redeploys, databases and backups, feature flags, RailQL observability queries, automations, and hand-offs to the Railway Agent and cloud agents. Railway's own hosted MCP server, signed in with your Railway account (on the consent screen you choose which workspaces and projects it can reach). Asks for offline access, so the connection stays signed in past the one-hour access token. Project tokens are not accepted.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/railway/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ],
+  "oauth": {
+    "scopes": [
+      "workspace:member",
+      "offline_access"
+    ],
+    "extraAuthParams": {
+      "prompt": "consent"
+    }
+  }
+}
