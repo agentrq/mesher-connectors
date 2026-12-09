@@ -279,7 +279,9 @@ function stepProblem(step, inputs, events, sent) {
  *
  * A box in a step's `events` is the vendor's name, or `{ name, sends }`: the
  * hook's events ticking it makes the vendor send. `sendsUnticked` names the
- * hook's events the vendor sends with no box ticked. Once either says
+ * hook's events no box sends: the vendor sends them from another of its
+ * settings (an alert rule, another kind of webhook), not with nothing set
+ * up. Once either says
  * anything, every event of the hook is sent by a box or named there, and
  * none is both.
  */
