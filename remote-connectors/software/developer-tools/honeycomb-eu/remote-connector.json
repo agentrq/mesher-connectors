@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.eu1.honeycomb.io/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "honeycomb-eu",
+  "title": "Honeycomb (EU)",
+  "description": "Lets AI agents query, explore, and iterate on telemetry data just like in Honeycomb's UI: investigate latency or error spikes, find performance outliers, and translate existing dashboards and alerts into Honeycomb's query language. Honeycomb's own MCP server. Your Honeycomb team must have Honeycomb Intelligence enabled (only Team Owners can enable it). This is the EU region (ui.eu1.honeycomb.io); US teams add Honeycomb (US) instead.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/honeycomb-eu/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}

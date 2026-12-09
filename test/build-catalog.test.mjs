@@ -1153,7 +1153,7 @@ test('buildCatalog lists a remote server once, on the more popular repository, a
       full_name: 'fan/docs',
       html_url: 'https://github.com/fan/docs',
       license: 'MIT',
-      reason: 'It serves only remote MCP servers a repository with more stars or a higher rank lists: https://MCP.acme.test/mcp/ (listed by acme/gmail).',
+      reason: 'It serves only remote MCP servers a repository with more stars or a higher rank lists: https://mcp.acme.test/mcp/ (listed by acme/gmail).',
     },
   ])
 })

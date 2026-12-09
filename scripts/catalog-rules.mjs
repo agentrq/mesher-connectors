@@ -170,6 +170,11 @@ export const ACCEPTED_LICENSES = new Set([
 
 const fail = (reason) => ({ ok: false, reason })
 const str = (value) => (typeof value === 'string' ? value.trim() : '')
+/**
+ * Trims as Rust's `str::trim` does (Unicode White_Space): unlike JS `trim()`,
+ * it keeps U+FEFF, which mesher's URL parser then refuses.
+ */
+const rustTrim = (value) => (typeof value === 'string' ? value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '') : '')
 const isPlainObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 const present = (value) => value !== undefined && value !== null
 /** Whether a list field lists something: an empty array, like none, does not. */
@@ -797,7 +802,8 @@ export function parseRemoteFile(source, { path = REMOTE_FILE } = {}) {
   }
   if (!isPlainObject(doc)) return fail(`${path} must be a JSON object.`)
 
-  const url = str(doc.url)
+  // Trimmed as mesher trims it before parsing, so the row's url is mesher's.
+  const url = rustTrim(doc.url)
   let parsed
   try {
     parsed = new URL(url)
@@ -837,6 +843,7 @@ export function parseRemoteFile(source, { path = REMOTE_FILE } = {}) {
   return {
     ok: true,
     warnings,
-    remote: { url, group: filed.group, category: filed.category, name, title: title.text, description: description.text },
+    // As mesher writes it once parsed (`https://host` → `https://host/`): the row's `remotes` must match.
+    remote: { url: parsed.href, group: filed.group, category: filed.category, name, title: title.text, description: description.text },
   }
 }

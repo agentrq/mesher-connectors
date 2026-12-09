@@ -560,6 +560,18 @@ test('a remote file needs an https url and its filing, and nothing else', () => 
   assert.deepEqual([...REMOTE_KEYS], ['url', 'group', 'category', 'name', 'title', 'description', 'icons', 'oauth'])
 })
 
+test('a remote file\'s url is written as mesher reads it, so the row offers it', () => {
+  // mesher parses the url, then looks it up in the row's `remotes`.
+  const url = (written) => parseRemoteFile(remoteDoc({ url: written })).remote.url
+  assert.equal(url('https://mcp.betterstack.com'), 'https://mcp.betterstack.com/')
+  assert.equal(url('https://MCP.Example.com:443/mcp'), 'https://mcp.example.com/mcp')
+  assert.equal(url('https://mcp.example.com/mcp/?toolsets=core'), 'https://mcp.example.com/mcp/?toolsets=core')
+  // Trimmed as Rust trims (White_Space), then parsed as the url crate parses.
+  assert.equal(url(' https://x.test/a\n'), 'https://x.test/a')
+  assert.equal(url('https://x.test/a﻿'), 'https://x.test/a%EF%BB%BF')
+  assert.equal(parseRemoteFile(remoteDoc({ url: '﻿https://x.test/a' })).ok, false)
+})
+
 test('a remote file may say how to sign in, as mesher reads its oauth', () => {
   const oauth = { scopes: ['mail.read', 'mail.send'], extraAuthParams: { access_type: 'offline' }, clientSecretRequired: true }
   const parsed = parseRemoteFile(remoteDoc({ oauth }))
@@ -662,7 +674,7 @@ test('a remote file holds remote_file.rs rules: no fragment, no empty name or te
   // Absent and null are the same: the field is optional.
   const nulls = parseRemoteFile(remoteDoc({ name: null, title: null, description: null }))
   assert.equal(nulls.ok, true)
-  assert.deepEqual(nulls.remote, { url: 'https://x.test', group: 'productivity', category: 'cloud-storage', name: '', title: '', description: '' })
+  assert.deepEqual(nulls.remote, { url: 'https://x.test/', group: 'productivity', category: 'cloud-storage', name: '', title: '', description: '' })
 
   // The limits count characters, as the server does, not UTF-16 units.
   assert.equal(parseRemoteFile(remoteDoc({ title: '😀'.repeat(128) })).ok, true)

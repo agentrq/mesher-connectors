@@ -3,8 +3,8 @@
   "group": "software",
   "category": "developer-tools",
   "name": "newrelic",
-  "title": "New Relic",
-  "description": "Query your New Relic observability data, run NRQL, and investigate alerts and deployments (trace tools are preview tools, behind the Preview Tools toggle). New Relic's own MCP server. Needs a paid New Relic plan (core tools; Advanced Compute for all tools), the New Relic MCP Server toggle on in the organization's feature control manager, and a group role that can read the MCP server. This is the US region; EU accounts use https://mcp.eu.newrelic.com/mcp/ and JP accounts https://mcp.jp.newrelic.com/mcp/.",
+  "title": "New Relic (US)",
+  "description": "Query your New Relic observability data, run NRQL, and investigate alerts and deployments (trace tools are preview tools, behind the Preview Tools toggle). New Relic's own MCP server. Needs a paid New Relic plan (core tools; Advanced Compute for all tools), the New Relic MCP Server toggle on in the organization's feature control manager, and a group role that can read the MCP server. This is the US region; EU accounts add New Relic (EU) instead, and JP accounts, in Advanced mode, add https://mcp.jp.newrelic.com/mcp/ by its URL.",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/newrelic/icon.png",
