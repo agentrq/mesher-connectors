@@ -102,9 +102,9 @@ and durable: add an entry only when a future session needs to know it.
   2048 printable ASCII, no spaces), `second` (optional;
   only `header`, `prefix`, `label`, `help`, same rules, its header unlike
   the first in any case).
-  A server whose OAuth mesher can use needs no key. Mesher hosts older than
-  the release that adds `apiKey` refuse such a file: add one only once that
-  release is out. A bundle may name remote servers too.
+  A server whose OAuth mesher can use needs no key. A mesher host older
+  than the one that reads `apiKey` (agentrq/mesher#80) refuses such a file
+  and leaves just that server out of its list. A bundle may name remote servers too.
 - The root `mesher-manifest.json` lists nothing itself: it links one category
   index per category under `categories` (`{ group, category, index }`, in
   index path order) and declares the `bundles`. A category's index is

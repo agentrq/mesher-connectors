@@ -1,0 +1,24 @@
+{
+  "url": "https://api.checklyhq.com/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "checkly",
+  "title": "Checkly",
+  "description": "Checks, check results, test sessions, status pages and their incidents, and error groups in Checkly, for AI tools and agents. Checkly's own hosted MCP server; connects with a Checkly API key and acts with that key's role. A service key works in its one account; with a user key, name the account in your prompt. Accounts that require mTLS can't use it.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/checkly/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ],
+  "apiKey": {
+    "header": "Authorization",
+    "prefix": "Bearer ",
+    "label": "Checkly API key",
+    "help": "Account Settings › API keys › Create service API key, with the Read Only role (Read & Run to trigger checks); Starter, Team and Enterprise plans. On other plans, a user key: User Settings › API keys › Create API key.",
+    "docsUrl": "https://app.checklyhq.com/settings/account/service-api-keys"
+  }
+}

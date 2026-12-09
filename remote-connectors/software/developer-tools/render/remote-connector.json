@@ -1,0 +1,24 @@
+{
+  "url": "https://mcp.render.com/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "render",
+  "title": "Render",
+  "description": "Services, deploys, logs, metrics, Postgres and Key Value in a Render workspace, for AI tools and agents. Render's own hosted MCP server; connects with a Render API key; a new key reaches only the workspace and permissions you grant it (a classic key, made before scoped keys, reaches every workspace you belong to with your role). It can create web services, static sites, cron jobs, Postgres and Key Value, trigger deploys, change environment variables and run read-only SQL queries.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/render/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ],
+  "apiKey": {
+    "header": "Authorization",
+    "prefix": "Bearer ",
+    "label": "Render API key",
+    "help": "In the Render Dashboard: Account Settings › Create API key. Pick the one workspace it may reach and grant only what you need (Read only is enough to look). Render shows the key once. Don't reuse a classic key from before scoped keys: it reaches every workspace you belong to.",
+    "docsUrl": "https://dashboard.render.com/u/settings?add-api-key"
+  }
+}
