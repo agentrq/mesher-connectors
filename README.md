@@ -114,8 +114,9 @@ other URLs (Rootly Code Mode and toolsets, Better Stack
 read-only, Grafana per-stack). Their icons are the vendors' own logos, 48x48.
 
 The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry`, `snyk-evo` and
-`supabase` servers are the vendors' own hosted MCP servers, and their authorization
-servers register clients on the fly, so they need no setup in mesher. GitHub
+`supabase` servers are the vendors' own hosted MCP servers, and their
+authorization servers register clients on the fly, so they need no setup in
+mesher. GitHub
 registers no OAuth clients on the fly: `github`'s `oauth` asks for a client
 and its secret (a GitHub OAuth App with `<your mesher address>/oauth/callback`
 as its Authorization callback URL) and only the `repo` and `read:org` scopes

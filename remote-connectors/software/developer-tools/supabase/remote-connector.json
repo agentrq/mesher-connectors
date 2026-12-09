@@ -4,7 +4,7 @@
   "category": "developer-tools",
   "name": "supabase",
   "title": "Supabase",
-  "description": "Tables, SQL and migrations, logs and advisors, Edge Functions, projects and organizations, preview branches, notebooks and the Supabase docs. Supabase's own MCP server, signed in with OAuth to your Supabase organization. Add it by URL in Advanced mode to narrow it: ?project_ref=<ref> for one project (no account tools), ?read_only=true for read-only SQL, ?features=database,docs for some tool groups.",
+  "description": "Tables, SQL and migrations, logs and advisors, Edge Functions, projects and organizations, preview branches, notebooks and the Supabase docs. Supabase's own MCP server, signed in with OAuth to your Supabase organization. Add it by URL in Advanced mode to narrow it: ?project_ref=<ref> for one project (no account tools), ?read_only=true for read-only SQL, ?features=database,docs for some tool groups. These narrow the tools only: the sign-in grants mesher your whole organization, since Supabase does not scope grants for clients registered on the fly.",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/supabase/icon.png",
