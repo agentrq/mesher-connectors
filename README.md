@@ -219,8 +219,11 @@ the key is made, with the least access that works:
   on plans without service keys a user key, which acts with your role.
 
 Render's server lists its tools for any key and refuses a wrong one only
-when a tool is called, so mesher's check when the key is saved cannot catch
-a mistyped Render key: the first call says "unauthorized". Their icons are
+when a tool is called, so its file names a key check: `list_workspaces`,
+which only reads (Render marks it neither read-only nor destructive, so
+mesher calls it). Saving a mistyped Render key then fails at once with
+Render's "unauthorized" instead of on the first call (mesher#84 and later;
+an older mesher refuses the file and leaves Render out). Their icons are
 the vendors' own marks (Render's and HashiCorp's brand kits, Checkly's site
 logo), 48x48.
 
