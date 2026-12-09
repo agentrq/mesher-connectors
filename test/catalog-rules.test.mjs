@@ -38,6 +38,14 @@ import {
   REMOTE_OAUTH_MAX_PARAMS,
   REMOTE_OAUTH_MAX_SCOPES,
   REMOTE_OAUTH_TEXT_MAX_CHARS,
+  REMOTE_API_KEY_DOCS_URL_MAX_CHARS,
+  REMOTE_API_KEY_HEADER_MAX_CHARS,
+  REMOTE_API_KEY_HELP_MAX_CHARS,
+  REMOTE_API_KEY_KEYS,
+  REMOTE_API_KEY_LABEL_MAX_CHARS,
+  REMOTE_API_KEY_PREFIX_MAX_CHARS,
+  REMOTE_API_KEY_RESERVED_HEADERS,
+  REMOTE_API_KEY_SECOND_KEYS,
   checkTogether,
   isAcceptedLicense,
   licenseReason,
@@ -47,6 +55,7 @@ import {
   parseIndex,
   parseManifest,
   parseRemoteFile,
+  remoteApiKey,
   REMOTE_ICON_KEYS,
   REMOTE_ICONS_MAX,
   REMOTE_ICON_SRC_MAX_CHARS,
@@ -557,7 +566,7 @@ test('a remote file needs an https url and its filing, and nothing else', () => 
   const bare = parseRemoteFile(remoteDoc({ url: 'https://mcp.example.com/mcp' }))
   assert.equal(bare.ok, true)
   assert.match(bare.warnings.join('\n'), /no "description"/)
-  assert.deepEqual([...REMOTE_KEYS], ['url', 'group', 'category', 'name', 'title', 'description', 'icons', 'oauth'])
+  assert.deepEqual([...REMOTE_KEYS], ['url', 'group', 'category', 'name', 'title', 'description', 'icons', 'oauth', 'apiKey'])
 })
 
 test('a remote file\'s url is written as mesher reads it, so the row offers it', () => {
@@ -603,6 +612,136 @@ test('a remote file may say how to sign in, as mesher reads its oauth', () => {
     [{ clientSecretRequired: 'yes' }, /"clientSecretRequired" must be true or false/],
   ]
   for (const [value, expected] of cases) assert.match(reason(value), expected, JSON.stringify(value))
+})
+
+/** A remote file's `apiKey`, as the README's example gives it. */
+const apiKeyDoc = (overrides = {}) => ({
+  header: 'X-Api-Key',
+  label: 'Monitor API key',
+  help: 'Organization Settings › API Keys.',
+  docsUrl: 'https://docs.monitor.example/account_management/api-app-keys/',
+  ...overrides,
+})
+
+test('a remote file may say how to send an API key, as mesher reads its apiKey', () => {
+  const apiKey = apiKeyDoc({ prefix: 'Bearer ', second: { header: 'X-App-Key', prefix: 'Key ', label: 'Monitor application key', help: 'Same page.' } })
+  const parsed = parseRemoteFile(remoteDoc({ apiKey }))
+  assert.equal(parsed.ok, true, parsed.reason)
+  assert.deepEqual(parsed.warnings.filter((w) => /refuses/.test(w)), [])
+  assert.equal('apiKey' in parsed.remote, false, 'the row keeps its shape')
+  assert.deepEqual(remoteApiKey(apiKey, 'x.json'), { ok: true })
+  assert.equal(parseRemoteFile(remoteDoc({ apiKey: null })).ok, true)
+  assert.equal(parseRemoteFile(remoteDoc({ apiKey: null, oauth: {} })).ok, true, 'a null apiKey is not given')
+  assert.equal(parseRemoteFile(remoteDoc({ apiKey, oauth: null })).ok, true, 'a null oauth is not given')
+  assert.deepEqual([...REMOTE_API_KEY_KEYS], ['header', 'prefix', 'label', 'help', 'docsUrl', 'second'])
+  assert.deepEqual([...REMOTE_API_KEY_SECOND_KEYS], ['header', 'prefix', 'label', 'help'])
+  assert.deepEqual(
+    [...REMOTE_API_KEY_RESERVED_HEADERS],
+    ['host', 'content-length', 'content-type', 'transfer-encoding', 'connection', 'upgrade', 'te', 'trailer', 'cookie', 'accept', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id'],
+  )
+
+  const ok = (overrides) => {
+    const result = parseRemoteFile(remoteDoc({ apiKey: apiKeyDoc(overrides) }))
+    assert.equal(result.ok, true, `${JSON.stringify(overrides).slice(0, 80)}: ${result.reason}`)
+  }
+  ok({ header: 'H'.repeat(REMOTE_API_KEY_HEADER_MAX_CHARS) })
+  ok({ header: "a!#$%&'*+-.^_`|~Z9" })
+  ok({ header: 'Authorization' })
+  ok({ prefix: 'p'.repeat(REMOTE_API_KEY_PREFIX_MAX_CHARS - 1) + '=' })
+  ok({ prefix: 'Token token=' })
+  ok({ prefix: '~' })
+  ok({ prefix: null })
+  ok({ label: '  ' + 'l'.repeat(REMOTE_API_KEY_LABEL_MAX_CHARS) + '  ' })
+  ok({ label: '€'.repeat(REMOTE_API_KEY_LABEL_MAX_CHARS) })
+  ok({ help: 'h'.repeat(REMOTE_API_KEY_HELP_MAX_CHARS) })
+  ok({ help: '😀'.repeat(REMOTE_API_KEY_HELP_MAX_CHARS) })
+  ok({ help: null })
+  ok({ help: undefined })
+  ok({ docsUrl: `https://a.test/${'d'.repeat(REMOTE_API_KEY_DOCS_URL_MAX_CHARS - 'https://a.test/'.length)}` })
+  ok({ docsUrl: 'https://docs.example.com/keys#create' })
+  ok({ second: null })
+  ok({ second: { header: 'X-Second', label: 'Second key' } })
+
+  const reason = (value) => parseRemoteFile(remoteDoc({ apiKey: value })).reason
+  const cases = [
+    ['x', /"apiKey" must be an object\.$/],
+    [[], /"apiKey" must be an object\.$/],
+    [apiKeyDoc({ headers: 'x', docs: 'y' }), /"apiKey" holds only "header", "prefix", "label", "help", "docsUrl" and "second", not "headers", "docs"\.$/],
+    [apiKeyDoc({ header: undefined }), /"apiKey" "header" is required: the name of the HTTP header the key is sent in\.$/],
+    [apiKeyDoc({ header: null }), /"apiKey" "header" is required/],
+    [apiKeyDoc({ header: 7 }), /"apiKey" "header" 7 is not a header name: 1 to 64 characters, each a letter, a digit or one of !#\$%&'\*\+-\.\^_`\|~\.$/],
+    [apiKeyDoc({ header: '' }), /"apiKey" "header" "" is not a header name/],
+    [apiKeyDoc({ header: 'H'.repeat(REMOTE_API_KEY_HEADER_MAX_CHARS + 1) }), /"apiKey" "header" "H+" is not a header name/],
+    [apiKeyDoc({ header: 'X Key' }), /"apiKey" "header" "X Key" is not a header name/],
+    [apiKeyDoc({ header: 'X-Key:' }), /"header" "X-Key:" is not a header name/],
+    [apiKeyDoc({ header: 'X-Key\r\nX-Other' }), /is not a header name/],
+    [apiKeyDoc({ header: 'X-Kéy' }), /"header" "X-Kéy" is not a header name/],
+    [apiKeyDoc({ prefix: '' }), /"apiKey" "prefix" must be 1 to 32 printable ASCII characters\.$/],
+    [apiKeyDoc({ prefix: 1 }), /"prefix" must be 1 to 32 printable ASCII/],
+    [apiKeyDoc({ prefix: 'p'.repeat(REMOTE_API_KEY_PREFIX_MAX_CHARS) + ' ' }), /"prefix" must be 1 to 32 printable ASCII/],
+    [apiKeyDoc({ prefix: 'Bearer\t' }), /"prefix" must be 1 to 32 printable ASCII/],
+    [apiKeyDoc({ prefix: 'Bearer\u007f' }), /"prefix" must be 1 to 32 printable ASCII/],
+    [apiKeyDoc({ prefix: 'Clé ' }), /"prefix" must be 1 to 32 printable ASCII/],
+    [apiKeyDoc({ prefix: ' Bearer ' }), /"apiKey" "prefix" may not start with a space\.$/],
+    [apiKeyDoc({ prefix: 'Bearer' }), /"apiKey" "prefix" may not end with a letter or a digit: is a space or "=" missing, as in "Bearer " or "Token token="\?$/],
+    [apiKeyDoc({ prefix: 'v2' }), /"prefix" may not end with a letter or a digit/],
+    [apiKeyDoc({ label: undefined }), /"apiKey" "label" is required: what the key is called, 1 to 64 characters\.$/],
+    [apiKeyDoc({ label: '   ' }), /"apiKey" "label" is required/],
+    [apiKeyDoc({ label: 3 }), /"apiKey" "label" is required/],
+    [apiKeyDoc({ label: 'l'.repeat(REMOTE_API_KEY_LABEL_MAX_CHARS + 1) }), /"apiKey" "label" is longer than 64 characters\.$/],
+    [apiKeyDoc({ label: 'Monitor\nAPI key' }), /"apiKey" "label" may not hold line breaks, tabs or other control characters\.$/],
+    [apiKeyDoc({ label: 'Monitor API key\n' }), /"label" may not hold line breaks/],
+    [apiKeyDoc({ label: 'Monitor\tkey' }), /"label" may not hold line breaks/],
+    [apiKeyDoc({ label: 'Monitor\u007fkey' }), /"label" may not hold line breaks/],
+    [apiKeyDoc({ label: 'Monitor\u0085key' }), /"label" may not hold line breaks/],
+    [apiKeyDoc({ label: 'Monitor API key\u202Eyek' }), /"label" may not hold line breaks/],
+    [apiKeyDoc({ help: '\u2066Settings\u2069' }), /"help" may not hold line breaks/],
+    [apiKeyDoc({ help: '' }), /"apiKey" "help" must be 1 to 512 characters, or left out\.$/],
+    [apiKeyDoc({ help: ' ' }), /"apiKey" "help" must be 1 to 512 characters/],
+    [apiKeyDoc({ help: false }), /"apiKey" "help" must be 1 to 512 characters/],
+    [apiKeyDoc({ help: 'h'.repeat(REMOTE_API_KEY_HELP_MAX_CHARS + 1) }), /"apiKey" "help" is longer than 512 characters\.$/],
+    [apiKeyDoc({ help: 'Settings.\r\nThen API Keys.' }), /"apiKey" "help" may not hold line breaks, tabs or other control characters\.$/],
+    [apiKeyDoc({ docsUrl: undefined }), /"apiKey" "docsUrl" is required: the https: page that says where to get the key\.$/],
+    [apiKeyDoc({ docsUrl: 3 }), /"apiKey" "docsUrl" must be an https: URL of at most 2048 printable ASCII characters, with no spaces: the page that says where to get the key\.$/],
+    [apiKeyDoc({ docsUrl: 'https://docs.example.com/keys\n' }), /"docsUrl" must be an https: URL/],
+    [apiKeyDoc({ docsUrl: ' https://docs.example.com/keys' }), /"docsUrl" must be an https: URL/],
+    [apiKeyDoc({ docsUrl: 'https://docs.example.com/api\tkeys' }), /"docsUrl" must be an https: URL/],
+    [apiKeyDoc({ docsUrl: 'https://docs.example.com/api keys' }), /"docsUrl" must be an https: URL/],
+    [apiKeyDoc({ docsUrl: 'https://docs.example.com/clés' }), /"docsUrl" must be an https: URL/],
+    [apiKeyDoc({ docsUrl: 'http://docs.example.com/keys' }), /"apiKey" "docsUrl" must be an https: URL/],
+    [apiKeyDoc({ docsUrl: 'not a url' }), /"apiKey" "docsUrl" must be an https: URL/],
+    [apiKeyDoc({ docsUrl: 'mailto:keys@example.com' }), /"apiKey" "docsUrl" must be an https: URL/],
+    [apiKeyDoc({ docsUrl: `https://a.test/${'d'.repeat(REMOTE_API_KEY_DOCS_URL_MAX_CHARS + 1 - 'https://a.test/'.length)}` }), /"apiKey" "docsUrl" must be an https: URL/],
+    [apiKeyDoc({ second: 'x' }), /"apiKey\.second" must be an object\.$/],
+    [apiKeyDoc({ second: { header: 'X-Second', label: 'Second', docsUrl: 'https://a.test' } }), /"apiKey\.second" holds only "header", "prefix", "label" and "help", not "docsUrl"\.$/],
+    [apiKeyDoc({ second: { label: 'Second' } }), /"apiKey\.second" "header" is required/],
+    [apiKeyDoc({ second: { header: 'X Second', label: 'Second' } }), /"apiKey\.second" "header" "X Second" is not a header name/],
+    [apiKeyDoc({ second: { header: 'Cookie', label: 'Second' } }), /"apiKey\.second" "header" may not be "Cookie": mesher sets that header itself\.$/],
+    [apiKeyDoc({ second: { header: 'X-Second', prefix: 'Bearer', label: 'Second' } }), /"apiKey\.second" "prefix" may not end with a letter or a digit/],
+    [apiKeyDoc({ second: { header: 'X-Second', label: '' } }), /"apiKey\.second" "label" is required/],
+    [apiKeyDoc({ second: { header: 'X-Second', label: 'Second', help: '' } }), /"apiKey\.second" "help" must be 1 to 512 characters/],
+    [apiKeyDoc({ second: { header: 'x-api-key', label: 'Second' } }), /"apiKey\.second" "header" must differ from "apiKey" "header": both are "X-Api-Key", ignoring case\.$/],
+  ]
+  for (const [value, expected] of cases) assert.match(reason(value), expected, JSON.stringify(value).slice(0, 120))
+
+  // The host owns these headers, in any case.
+  for (const header of REMOTE_API_KEY_RESERVED_HEADERS) {
+    const upper = header.toUpperCase()
+    const mixed = header.replace(/(^|-)([a-z])/g, (_, dash, letter) => dash + letter.toUpperCase())
+    for (const name of [header, upper, mixed]) {
+      assert.match(reason(apiKeyDoc({ header: name })), new RegExp(`"apiKey" "header" may not be "${name}": mesher sets that header itself\\.$`), name)
+    }
+  }
+})
+
+test('a remote file gives an apiKey or an oauth, not both', () => {
+  assert.match(
+    parseRemoteFile(remoteDoc({ apiKey: apiKeyDoc(), oauth: {} })).reason,
+    /^remote-connector\.json: "apiKey" and "oauth" cannot both be given\. Give one of them: "oauth" for a server that signs in with OAuth, "apiKey" for one that takes only a key\.$/,
+  )
+  // Each is checked on its own first.
+  assert.match(parseRemoteFile(remoteDoc({ apiKey: 'x', oauth: {} })).reason, /"apiKey" must be an object/)
+  assert.match(parseRemoteFile(remoteDoc({ apiKey: apiKeyDoc(), oauth: 'x' })).reason, /"oauth" must be an object/)
 })
 
 test('a remote file carries icons, as mesher reads them', () => {

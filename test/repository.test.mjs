@@ -28,7 +28,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { GROUPS, INDEX_FILE, checkTogether, parseCategoryIndex, parseIndex, remoteIcons, remoteOAuth } from '../scripts/catalog-rules.mjs'
+import { GROUPS, INDEX_FILE, checkTogether, parseCategoryIndex, parseIndex, remoteApiKey, remoteIcons, remoteOAuth } from '../scripts/catalog-rules.mjs'
 
 const root = new URL('..', import.meta.url).pathname
 const read = (path) => readFileSync(join(root, path), 'utf8')
@@ -172,9 +172,11 @@ for (const dir of remotes) {
   test(`${dir}: remote-connector.json is one the catalog lists`, () => {
     const [group, category, name] = dir.split('/')
     const file = json(remotePath(dir))
-    const keys = Object.keys(file).filter((key) => key !== 'oauth').sort()
+    const keys = Object.keys(file).filter((key) => key !== 'oauth' && key !== 'apiKey').sort()
     assert.deepEqual(keys, ['category', 'description', 'group', 'icons', 'name', 'title', 'url'])
     assert.deepEqual(remoteOAuth(file.oauth, remotePath(dir)), { ok: true }, 'oauth is one mesher takes')
+    assert.deepEqual(remoteApiKey(file.apiKey, remotePath(dir)), { ok: true }, 'apiKey is one mesher takes')
+    assert.ok(!(file.oauth && file.apiKey), 'oauth or apiKey, not both')
     assert.deepEqual(remoteIcons(file.icons, remotePath(dir)), { ok: true }, 'icons are ones mesher takes')
     // Most servers declare no icon of their own: the one beside the file, as
     // a connector's manifest points at its icon.svg.
@@ -193,6 +195,15 @@ for (const dir of remotes) {
     assert.ok(file.description.trim() && [...file.description.trim()].length <= 4096, 'description')
   })
 }
+
+test('the README\'s apiKey examples are files mesher takes', () => {
+  const blocks = [...read('README.md').matchAll(/```json\n("apiKey": \{[\s\S]*?\n\})\n```/g)].map((match) => match[1])
+  assert.equal(blocks.length, 2, 'a bearer token and a pair of keys')
+  const keys = blocks.map((block) => JSON.parse(`{${block}}`).apiKey)
+  for (const apiKey of keys) assert.deepEqual(remoteApiKey(apiKey, 'README.md'), { ok: true }, JSON.stringify(apiKey))
+  assert.deepEqual([keys[0].header, keys[0].prefix, keys[0].second], ['Authorization', 'Bearer ', undefined])
+  assert.deepEqual([keys[1].header, keys[1].prefix, keys[1].second.header], ['X-Api-Key', undefined, 'X-App-Key'])
+})
 
 test('remote server names are unique, and none is a connector name', () => {
   const names = remotes.map((dir) => dir.split('/')[2])
