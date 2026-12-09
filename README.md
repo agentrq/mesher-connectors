@@ -46,6 +46,7 @@ whose file has an `apiKey`: see below).
 | [`circleci`](remote-connectors/software/developer-tools/circleci/remote-connector.json) | software/developer-tools | `https://mcp.circleci.com/v1/mcp` | Pipeline runs, workflows, jobs, logs, test results and artifacts |
 | [`datadog-eu`](remote-connectors/software/developer-tools/datadog-eu/remote-connector.json) | software/developer-tools | `https://mcp.datadoghq.eu/v1/mcp` | Datadog (EU): the EU1 site |
 | [`datadog`](remote-connectors/software/developer-tools/datadog/remote-connector.json) | software/developer-tools | `https://mcp.datadoghq.com/v1/mcp` | Datadog (US1): metrics, logs, traces, monitors and dashboards (other sites in its description) |
+| [`fly-io`](remote-connectors/software/developer-tools/fly-io/remote-connector.json) | software/developer-tools | `https://mcp.fly.io` | Machines, volumes, app secrets, Managed Postgres and Sprites |
 | [`github`](remote-connectors/software/developer-tools/github/remote-connector.json) | software/developer-tools | `https://api.githubcopilot.com/mcp/` | Repositories, issues, pull requests, code search, users and teams |
 | [`gitlab`](remote-connectors/software/developer-tools/gitlab/remote-connector.json) | software/developer-tools | `https://gitlab.com/api/v4/mcp` | Projects, issues, merge requests, work items, CI |
 | [`grafana`](remote-connectors/software/developer-tools/grafana/remote-connector.json) | software/developer-tools | `https://mcp.grafana.com/mcp` | Metrics, logs, traces, alerts and incidents in a Grafana Cloud stack |
@@ -120,6 +121,14 @@ and its secret (a GitHub OAuth App with `<your mesher address>/oauth/callback`
 as its Authorization callback URL) and only the `repo` and `read:org` scopes
 its default toolsets use, not the ten GitHub's metadata lists. Their `icons` are
 the products' own logos, 48x48, in an `icon.png` beside each file.
+
+The `fly-io` server is Fly.io's own hosted MCP server
+([setup](https://docs.fly.io/model-context-protocol/setup-agent),
+[guide](https://mcp.fly.io/guide.md)), reached over Streamable HTTP at
+`https://mcp.fly.io`. Its authorization server (`https://fly.io/mcp/oauth`)
+registers mesher as a client on the fly, and Fly.io's consent screen chooses
+the organizations, apps, products and operations the connection gets, so its
+file has no `oauth`. Its icon is the Fly.io logo from Simple Icons, 48x48.
 
 #### Servers that take only an API key (`apiKey`)
 

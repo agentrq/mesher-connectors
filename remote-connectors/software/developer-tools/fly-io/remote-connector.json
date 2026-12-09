@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.fly.io",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "fly-io",
+  "title": "Fly.io",
+  "description": "Work on your Fly.io apps: Machines (start, stop, restart, exec, events), volumes and snapshots, app secrets (values never returned), IP addresses and certificates (read only), Managed Postgres clusters, backups and read-only SQL, and Sprites. Fly.io's own hosted MCP server, signed in with your Fly.io account: the consent screen picks the organizations, apps and products it can reach and which operations, so tick only what you need. Deployments, app creation and organization administration are not included.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/fly-io/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}

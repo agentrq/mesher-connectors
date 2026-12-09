@@ -10,6 +10,7 @@
     { "file": "remote-connectors/software/developer-tools/circleci/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/datadog-eu/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/datadog/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/fly-io/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/github/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/gitlab/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/grafana/remote-connector.json" },
