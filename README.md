@@ -29,6 +29,7 @@ whose file has an `apiKey`: see below).
 
 | Server | Filed under | URL | What it does |
 | --- | --- | --- | --- |
+| [`stripe`](remote-connectors/finance/payments/stripe/remote-connector.json) | finance/payments | `https://mcp.stripe.com` | Stripe API (payments, invoices, subscriptions, disputes), analytics, docs search |
 | [`google-calendar`](remote-connectors/productivity/calendar/google-calendar/remote-connector.json) | productivity/calendar | `https://calendarmcp.googleapis.com/mcp/v1self` | Calendars, events, free/busy |
 | [`google-drive`](remote-connectors/productivity/cloud-storage/google-drive/remote-connector.json) | productivity/cloud-storage | `https://drivemcp.googleapis.com/mcp/v1self` | Search, read, create and organise Drive files |
 | [`google-chat`](remote-connectors/productivity/communication/google-chat/remote-connector.json) | productivity/communication | `https://chatmcp.googleapis.com/mcp/v1self` | Chat spaces, members and messages |
@@ -112,8 +113,8 @@ enabled on the stack, Grafana Assistant, the stack URL at sign-in) and the
 other URLs (Rootly Code Mode and toolsets, Better Stack
 read-only, Grafana per-stack). Their icons are the vendors' own logos, 48x48.
 
-The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry` and `snyk-evo`
-servers are the vendors' own hosted MCP servers, and their authorization
+The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry`, `snyk-evo` and
+`stripe` servers are the vendors' own hosted MCP servers, and their authorization
 servers register clients on the fly, so they need no setup in mesher. GitHub
 registers no OAuth clients on the fly: `github`'s `oauth` asks for a client
 and its secret (a GitHub OAuth App with `<your mesher address>/oauth/callback`
@@ -301,6 +302,7 @@ remote-connectors/
       remote-connector.json           where it is, how to sign in
       icon.png                        its 48x48 icon, which remote-connector.json points at
   productivity/{calendar,communication,documents,email,project-management}/
+  finance/payments/                   Stripe's hosted server, filed the same way
   software/developer-tools/           vendors' hosted servers (Datadog, Heroku, Netlify, ...), filed the same way
   software/search/                    Google's other Workspace servers, filed the same way
 crates/kit/                           what every connector shares: transport and settings traits (with fakes), error bodies, queries
@@ -323,8 +325,8 @@ The rules, which `test/repository.test.mjs` checks:
 - Each category has one index, `mesher-manifest.json`, that lists everything
   filed there, connectors and remote servers alike, in path order. It lives in
   the category's `connectors/` folder, or in its `remote-connectors/` folder
-  when the category has only remote servers (as every `productivity` one
-  and `software/developer-tools` do today).
+  when the category has only remote servers (as every `productivity` one,
+  `finance/payments` and `software/developer-tools` do today).
 - The root `mesher-manifest.json` lists nothing itself: it links each
   category index and declares the bundles. A bundle names connectors and
   remote servers (by the `name` of their file) this repository lists.

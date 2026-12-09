@@ -3,6 +3,7 @@
   "manifestVersion": 1,
   "categories": [
     { "group": "ai", "category": "ai", "index": "connectors/ai/ai/mesher-manifest.json" },
+    { "group": "finance", "category": "payments", "index": "remote-connectors/finance/payments/mesher-manifest.json" },
     { "group": "productivity", "category": "calendar", "index": "remote-connectors/productivity/calendar/mesher-manifest.json" },
     { "group": "productivity", "category": "cloud-storage", "index": "remote-connectors/productivity/cloud-storage/mesher-manifest.json" },
     { "group": "productivity", "category": "communication", "index": "remote-connectors/productivity/communication/mesher-manifest.json" },
