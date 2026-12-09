@@ -42,15 +42,19 @@ signs in with the server's own OAuth.
 | [`betterstack`](remote-connectors/software/developer-tools/betterstack/remote-connector.json) | software/developer-tools | `https://mcp.betterstack.com` | Incidents, on-call, logs and telemetry |
 | [`buildkite`](remote-connectors/software/developer-tools/buildkite/remote-connector.json) | software/developer-tools | `https://mcp.buildkite.com/mcp` | Pipelines, builds, jobs, logs and Test Engine data |
 | [`circleci`](remote-connectors/software/developer-tools/circleci/remote-connector.json) | software/developer-tools | `https://mcp.circleci.com/v1/mcp` | Pipeline runs, workflows, jobs, logs, test results and artifacts |
+| [`datadog-eu`](remote-connectors/software/developer-tools/datadog-eu/remote-connector.json) | software/developer-tools | `https://mcp.datadoghq.eu/v1/mcp` | Datadog on the EU1 site |
 | [`datadog`](remote-connectors/software/developer-tools/datadog/remote-connector.json) | software/developer-tools | `https://mcp.datadoghq.com/v1/mcp` | Metrics, logs, traces, monitors and dashboards (US1; other sites in its description) |
 | [`github`](remote-connectors/software/developer-tools/github/remote-connector.json) | software/developer-tools | `https://api.githubcopilot.com/mcp/` | Repositories, issues, pull requests, code search, users and teams |
 | [`gitlab`](remote-connectors/software/developer-tools/gitlab/remote-connector.json) | software/developer-tools | `https://gitlab.com/api/v4/mcp` | Projects, issues, merge requests, work items, CI |
 | [`grafana`](remote-connectors/software/developer-tools/grafana/remote-connector.json) | software/developer-tools | `https://mcp.grafana.com/mcp` | Metrics, logs, traces, alerts and incidents in a Grafana Cloud stack |
 | [`heroku`](remote-connectors/software/developer-tools/heroku/remote-connector.json) | software/developer-tools | `https://mcp.heroku.com/mcp` | Work on the apps in your Heroku account |
-| [`honeycomb`](remote-connectors/software/developer-tools/honeycomb/remote-connector.json) | software/developer-tools | `https://mcp.honeycomb.io/mcp` | Query and explore telemetry (US; EU in its description) |
+| [`honeycomb-eu`](remote-connectors/software/developer-tools/honeycomb-eu/remote-connector.json) | software/developer-tools | `https://mcp.eu1.honeycomb.io/mcp` | Honeycomb in the EU region |
+| [`honeycomb`](remote-connectors/software/developer-tools/honeycomb/remote-connector.json) | software/developer-tools | `https://mcp.honeycomb.io/mcp` | Query and explore telemetry (US) |
 | [`incident-io`](remote-connectors/software/developer-tools/incident-io/remote-connector.json) | software/developer-tools | `https://mcp.incident.io/mcp` | Incidents, alerts and on-call |
 | [`netlify`](remote-connectors/software/developer-tools/netlify/remote-connector.json) | software/developer-tools | `https://mcp.netlify.com/mcp` | Netlify expertise and the Netlify CLI: deploys and projects |
-| [`newrelic`](remote-connectors/software/developer-tools/newrelic/remote-connector.json) | software/developer-tools | `https://mcp.newrelic.com/mcp/` | NRQL, alerts and deployments (US; EU and JP in its description) |
+| [`newrelic-eu`](remote-connectors/software/developer-tools/newrelic-eu/remote-connector.json) | software/developer-tools | `https://mcp.eu.newrelic.com/mcp/` | New Relic in the EU region |
+| [`newrelic`](remote-connectors/software/developer-tools/newrelic/remote-connector.json) | software/developer-tools | `https://mcp.newrelic.com/mcp/` | NRQL, alerts and deployments (US; JP in its description) |
+| [`pagerduty-eu`](remote-connectors/software/developer-tools/pagerduty-eu/remote-connector.json) | software/developer-tools | `https://mcp.eu.pagerduty.com/mcp` | PagerDuty in the EU service region |
 | [`pagerduty`](remote-connectors/software/developer-tools/pagerduty/remote-connector.json) | software/developer-tools | `https://mcp.pagerduty.com/mcp` | Incidents, on-call, services, escalation policies, change events |
 | [`rootly`](remote-connectors/software/developer-tools/rootly/remote-connector.json) | software/developer-tools | `https://mcp.rootly.com/mcp` | Incidents, alerts, on-call, workflows, status pages |
 | [`sentry`](remote-connectors/software/developer-tools/sentry/remote-connector.json) | software/developer-tools | `https://mcp.sentry.dev/mcp` | Errors, performance, issue triage, projects |
@@ -76,8 +80,11 @@ The `buildkite`, `datadog`, `heroku`, `honeycomb`, `netlify` and `newrelic`
 servers are each vendor's own hosted MCP server. They register mesher as an
 OAuth client on the fly, so they need no `oauth` key: adding one asks you to
 sign in with your account there. Datadog, Honeycomb and New Relic run one
-server per region or site: the files hold the default public URL, and each
-description names the others. Their `icons` are the logos the hooks in
+server per region or site: an account works only on its own, and a person
+in Simple mode cannot type a URL, so the EU ones (and PagerDuty's) are
+entries of their own (`datadog-eu`, `honeycomb-eu`, `newrelic-eu`,
+`pagerduty-eu`, titled "(EU)" or "(EU1)", with the same logo); the other
+sites are named in each description. Their `icons` are the logos the hooks in
 agentrq/mesher-hooks use (Netlify's from its own site, a white mark on a
 dark tile that stays visible on dark backgrounds), 48x48.
 

@@ -837,6 +837,7 @@ export function parseRemoteFile(source, { path = REMOTE_FILE } = {}) {
   return {
     ok: true,
     warnings,
-    remote: { url, group: filed.group, category: filed.category, name, title: title.text, description: description.text },
+    // As mesher writes it once parsed (`https://host` → `https://host/`): the row's `remotes` must match.
+    remote: { url: parsed.href, group: filed.group, category: filed.category, name, title: title.text, description: description.text },
   }
 }
