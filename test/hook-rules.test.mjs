@@ -189,7 +189,7 @@ test('a hook.json\'s setup is carried on the row as is, and left off without one
     docs: `https://${at(504)}`,
     // Every limit at once, within the 256 KiB a host reads of a hook.json.
     steps: [
-      { text: at(512), copy: at(512), events: Array(MAX_EVENTS).fill(at(512)), template: at(MAX_TEMPLATE), language: 'json' },
+      { text: at(512), copy: at(512), events: Array.from({ length: MAX_EVENTS }, (_, i) => String(i).padStart(512, 'x')), template: at(MAX_TEMPLATE), language: 'json' },
       ...Array.from({ length: MAX_STEPS - 1 }, () => ({ text: at(512), copy: at(512), template: at(MAX_TEMPLATE), language: 'json' })),
     ],
   })
@@ -240,12 +240,12 @@ test('a hook.json\'s setup is held to mesher-hooks\' setup::check, word for word
     [step({ copy: '' }), 'step 1: "copy" is 1 to 512 bytes'],
     [step({ copy: 1 }), 'step 1: "copy" is 1 to 512 bytes'],
     [step({ copy: 'x'.repeat(513) }), 'step 1: "copy" is 1 to 512 bytes'],
-    [step({ events: [] }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names'],
-    [step({ events: 'a' }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names'],
-    [step({ events: Array(MAX_EVENTS + 1).fill('a') }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names'],
-    [step({ events: ['a', ''] }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names'],
-    [step({ events: ['a', 1] }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names'],
-    [step({ events: ['x'.repeat(513)] }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names'],
+    [step({ events: [] }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names, each a name or {"name", "sends"}'],
+    [step({ events: 'a' }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names, each a name or {"name", "sends"}'],
+    [step({ events: Array(MAX_EVENTS + 1).fill('a') }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names, each a name or {"name", "sends"}'],
+    [step({ events: ['a', ''] }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names, each a name or {"name", "sends"}'],
+    [step({ events: ['a', 1] }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names, each a name or {"name", "sends"}'],
+    [step({ events: ['x'.repeat(513)] }), 'step 1: "events" lists 1 to 64 of the vendor\'s event names, each a name or {"name", "sends"}'],
     [step({ input: 'apiKey' }), 'step 1: "input" "apiKey" is not an input the hook declares'],
     [step({ input: 1 }), 'step 1: "input" "" is not an input the hook declares'],
     [step({ template: '{}' }), 'step 1: "template" and "language" go together'],
@@ -259,6 +259,56 @@ test('a hook.json\'s setup is held to mesher-hooks\' setup::check, word for word
     [step({ template: '{}', language: 1 }), 'step 1: "language" names the template\'s language, such as "json"'],
   ]
   for (const [value, expected] of cases) assert.equal(reason(value), `hooks/demo/hook.json: setup: ${expected}; listed without it.`, JSON.stringify(value)?.slice(0, 80))
+})
+
+const twoEvents = hookDoc({ events: [{ name: 'demo.happened', description: 'Something happened.' }, { name: 'demo.ended', description: 'Something ended.' }] })
+
+/** setup() whose step 3 ticks `boxes`, with `sendsUnticked` when given. */
+const ticks = (boxes, unticked) => {
+  const value = setup()
+  value.steps[2] = { ...value.steps[2], events: boxes }
+  return unticked === undefined ? value : { ...value, sendsUnticked: unticked }
+}
+
+test('a box may say which of the hook\'s events it sends, and the row carries it', () => {
+  const cases = [
+    // Every event sent by a box, beside a box that says nothing.
+    ticks([{ name: 'Demos', sends: ['demo.happened', 'demo.ended'] }, 'Other demos']),
+    // Two boxes send the same event; the other comes with none ticked.
+    ticks([{ name: 'Demos', sends: ['demo.happened'] }, { name: 'All demos', sends: ['demo.happened'] }], ['demo.ended']),
+    // Only names: what the boxes send is not said, so nothing is held.
+    ticks(['Demos']),
+  ]
+  for (const value of cases) {
+    const parsed = parseHookFile(JSON.stringify({ ...twoEvents, setup: value }))
+    assert.deepEqual(parsed.warnings, [], JSON.stringify(value))
+    assert.deepEqual(parsed.hook.setup, value)
+  }
+})
+
+test('what a box sends is held to mesher-hooks\' setup::check, word for word', () => {
+  const reason = (value) => parseHookFile(JSON.stringify({ ...twoEvents, setup: value }), { path: 'hooks/demo/hook.json' }).warnings[0]
+  const both = { name: 'Demos', sends: ['demo.happened', 'demo.ended'] }
+  const wrong = 'step 3: "events" lists 1 to 64 of the vendor\'s event names, each a name or {"name", "sends"}'
+  const cases = [
+    [ticks([{ name: 'Demos', sends: ['demo.happened'], at: 1 }]), 'step 3: a box holds no "at"'],
+    [ticks([{ sends: ['demo.happened'] }]), wrong],
+    [ticks([1]), wrong],
+    [ticks([null]), wrong],
+    [ticks(['Demos', { name: 'Demos', sends: ['demo.happened'] }]), 'step 3: "events" names the box "Demos" twice'],
+    [ticks([{ name: 'Demos' }]), 'step 3: the box "Demos": "sends" lists 1 to 64 of the hook\'s events'],
+    [ticks([{ name: 'Demos', sends: [] }]), 'step 3: the box "Demos": "sends" lists 1 to 64 of the hook\'s events'],
+    [ticks([{ name: 'Demos', sends: Array(MAX_EVENTS + 1).fill('demo.happened') }]), 'step 3: the box "Demos": "sends" lists 1 to 64 of the hook\'s events'],
+    [ticks([{ name: 'Demos', sends: ['demo.gone'] }]), 'step 3: the box "Demos": "sends" names "demo.gone", not one of the hook\'s events'],
+    [ticks([{ name: 'Demos', sends: [7] }]), 'step 3: the box "Demos": "sends" names 7, not one of the hook\'s events'],
+    [ticks([{ name: 'Demos', sends: ['demo.ended', 'demo.ended'] }]), 'step 3: the box "Demos": "sends" names "demo.ended" twice'],
+    [ticks([both], 'demo.ended'), '"sendsUnticked" lists 1 to 64 of the hook\'s events'],
+    [ticks([both], ['demo.gone']), '"sendsUnticked" names "demo.gone", not one of the hook\'s events'],
+    [ticks([both], ['demo.ended']), '"sendsUnticked" names "demo.ended", which the box "Demos" sends'],
+    [ticks([{ name: 'Demos', sends: ['demo.happened'] }, 'Ends']), 'no box sends the event "demo.ended": name it in a box\'s "sends", or in "sendsUnticked" if the vendor sends it with none ticked'],
+    [ticks(['Demos'], ['demo.ended']), 'no box sends the event "demo.happened": name it in a box\'s "sends", or in "sendsUnticked" if the vendor sends it with none ticked'],
+  ]
+  for (const [value, expected] of cases) assert.equal(reason(value), `hooks/demo/hook.json: setup: ${expected}; listed without it.`, JSON.stringify(value).slice(0, 120))
 })
 
 test('a setup fills in only inputs it may show, and leaves a vendor\'s own template syntax', () => {

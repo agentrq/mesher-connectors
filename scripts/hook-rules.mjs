@@ -58,8 +58,11 @@ export const HOOK_ICON_URI_MAX = 16 * 1024
 const ICON_URI_PREFIX = { 'image/svg+xml': 'data:image/svg+xml;base64,', 'image/png': 'data:image/png;base64,' }
 
 /** The keys of `setup`, and of one of its steps. */
-export const HOOK_SETUP_KEYS = new Set(['vendor', 'docs', 'steps'])
+export const HOOK_SETUP_KEYS = new Set(['vendor', 'docs', 'steps', 'sendsUnticked'])
 export const HOOK_STEP_KEYS = new Set(['text', 'copy', 'events', 'input', 'template', 'language'])
+
+/** The keys of a box in a step's `events` that says which of the hook's events it sends. */
+export const HOOK_BOX_KEYS = new Set(['name', 'sends'])
 
 /** `crates/hook-file/src/setup.rs` limits of agentrq/mesher-hooks. */
 export const MAX_VENDOR = 64
@@ -206,8 +209,27 @@ function fillsProblem(value, inputs) {
   return null
 }
 
-/** One step of `setup`: null, or why it is refused. */
-function stepProblem(step, inputs) {
+/**
+ * The names in `list`: 1 to MAX_EVENTS of the hook's `events`, each once.
+ * `{ names }`, or `{ problem }`.
+ */
+function hookEvents(list, events) {
+  const items = Array.isArray(list) ? list : []
+  if (items.length === 0 || items.length > MAX_EVENTS) return { problem: `lists 1 to ${MAX_EVENTS} of the hook's events` }
+  const names = []
+  for (const name of items) {
+    if (typeof name !== 'string' || !events.includes(name)) return { problem: `names ${JSON.stringify(name)}, not one of the hook's events` }
+    if (names.includes(name)) return { problem: `names ${JSON.stringify(name)} twice` }
+    names.push(name)
+  }
+  return { names }
+}
+
+/**
+ * One step of `setup`: null, or why it is refused. Adds to `sent` each
+ * event its boxes send, with the first box that sends it.
+ */
+function stepProblem(step, inputs, events, sent) {
   if (!isPlainObject(step)) return 'must be an object'
   const unknown = firstUnknown(step, HOOK_STEP_KEYS)
   if (unknown) return unknown
@@ -220,9 +242,24 @@ function stepProblem(step, inputs) {
     if (problem) return `${JSON.stringify(key)} ${problem}`
   }
   if (step.events !== undefined) {
-    const names = Array.isArray(step.events) ? step.events : []
-    if (names.length === 0 || names.length > MAX_EVENTS || !names.every((name) => sized(name, MAX_TEXT))) {
-      return `"events" lists 1 to ${MAX_EVENTS} of the vendor's event names`
+    const boxes = Array.isArray(step.events) ? step.events : []
+    const wrong = `"events" lists 1 to ${MAX_EVENTS} of the vendor's event names, each a name or {"name", "sends"}`
+    if (boxes.length === 0 || boxes.length > MAX_EVENTS) return wrong
+    const named = []
+    for (const box of boxes) {
+      const mapped = isPlainObject(box)
+      if (mapped) {
+        const unknown = firstUnknown(box, HOOK_BOX_KEYS)
+        if (unknown) return `a box ${unknown}`
+      }
+      const name = mapped ? box.name : box
+      if (!sized(name, MAX_TEXT)) return wrong
+      if (named.includes(name)) return `"events" names the box ${JSON.stringify(name)} twice`
+      named.push(name)
+      if (!mapped) continue
+      const { names, problem } = hookEvents(box.sends, events)
+      if (problem) return `the box ${JSON.stringify(name)}: "sends" ${problem}`
+      for (const event of names) if (!sent.has(event)) sent.set(event, name)
     }
   }
   if (step.input !== undefined && !inputs.some((input) => input.name === text(step.input))) {
@@ -237,9 +274,16 @@ function stepProblem(step, inputs) {
 
 /**
  * agentrq/mesher-hooks' `setup::check` (`crates/hook-file/src/setup.rs`):
- * null, or why `setup` is refused, given the hook's inputs (`{ name, secret }`).
+ * null, or why `setup` is refused, given the hook's inputs (`{ name, secret }`)
+ * and the names of its events.
+ *
+ * A box in a step's `events` is the vendor's name, or `{ name, sends }`: the
+ * hook's events ticking it makes the vendor send. `sendsUnticked` names the
+ * hook's events the vendor sends with no box ticked. Once either says
+ * anything, every event of the hook is sent by a box or named there, and
+ * none is both.
  */
-export function setupProblem(setup, inputs) {
+export function setupProblem(setup, inputs, events) {
   if (!isPlainObject(setup)) return 'must be an object'
   const unknown = firstUnknown(setup, HOOK_SETUP_KEYS)
   if (unknown) return unknown
@@ -250,9 +294,23 @@ export function setupProblem(setup, inputs) {
   }
   const steps = Array.isArray(setup.steps) ? setup.steps : []
   if (steps.length === 0 || steps.length > MAX_STEPS) return `"steps" lists 1 to ${MAX_STEPS} steps`
+  const sent = new Map()
   for (const [i, step] of steps.entries()) {
-    const problem = stepProblem(step, inputs)
+    const problem = stepProblem(step, inputs, events, sent)
     if (problem) return `step ${i + 1}: ${problem}`
+  }
+  let unticked = []
+  if (setup.sendsUnticked !== undefined) {
+    const { names, problem } = hookEvents(setup.sendsUnticked, events)
+    if (problem) return `"sendsUnticked" ${problem}`
+    unticked = names
+  }
+  const both = unticked.find((event) => sent.has(event))
+  if (both) return `"sendsUnticked" names ${JSON.stringify(both)}, which the box ${JSON.stringify(sent.get(both))} sends`
+  if (sent.size === 0 && unticked.length === 0) return null
+  const missing = events.find((event) => !sent.has(event) && !unticked.includes(event))
+  if (missing) {
+    return `no box sends the event ${JSON.stringify(missing)}: name it in a box's "sends", or in "sendsUnticked" if the vendor sends it with none ticked`
   }
   return null
 }
@@ -283,7 +341,7 @@ export function parseHookFile(source, { path = HOOK_FILE } = {}) {
   // A setup that breaks a rule is left off the row, with a warning: it only
   // shows how to set the vendor up, so the hook is still listed (a host
   // reading a setup it cannot check drops it the same way).
-  const why = doc.setup === undefined ? null : setupProblem(doc.setup, doc.inputs ?? [])
+  const why = doc.setup === undefined ? null : setupProblem(doc.setup, doc.inputs ?? [], doc.events.map((event) => event.name))
   const setup = why ? undefined : doc.setup
   const dir = path.slice(0, path.length - HOOK_FILE.length)
   return {
@@ -308,7 +366,16 @@ export function parseHookFile(source, { path = HOOK_FILE } = {}) {
         ...(input.required ? { required: true } : {}),
       })),
       events: doc.events.map((event) => ({ name: event.name, ...(event.description ? { description: event.description } : {}) })),
-      ...(setup === undefined ? {} : { setup: { vendor: setup.vendor, docs: setup.docs, steps: setup.steps.map((step) => ({ ...step })) } }),
+      ...(setup === undefined
+        ? {}
+        : {
+            setup: {
+              vendor: setup.vendor,
+              docs: setup.docs,
+              steps: setup.steps.map((step) => ({ ...step })),
+              ...(setup.sendsUnticked === undefined ? {} : { sendsUnticked: setup.sendsUnticked }),
+            },
+          }),
     },
   }
 }
