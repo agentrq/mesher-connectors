@@ -1,0 +1,20 @@
+{
+  "url": "https://mcp.eu.pagerduty.com/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "pagerduty-eu",
+  "title": "PagerDuty (EU)",
+  "description": "PagerDuty's hosted MCP server: list and triage incidents, check who is on call, look up services, teams and escalation policies, review change events, and take actions such as acknowledging, resolving or adding notes to incidents, as the PagerDuty user who signs in. PagerDuty does not support Dynamic Client Registration, so register an OAuth app first, in your EU account: a Manager, Global Admin or Account Owner opens Integrations → Developer Tools → App Registration → New App, then on the OAuth card clicks Add, picks Scoped OAuth, adds the redirect URL mesher shows for this connector (your mesher URL followed by /oauth/callback), and chooses the scopes your agents need (include pd_advance.write for the ai-agents tools). Then give mesher the app's client ID and client secret. mesher asks for every scope the server lists, as the apps PagerDuty publishes itself do. This is the EU service region; US accounts add PagerDuty (US) instead.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/pagerduty-eu/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ],
+  "oauth": {
+    "clientSecretRequired": true
+  }
+}
