@@ -171,6 +171,25 @@ A server that takes two keys, each in a header of its own, with no prefix:
 - `second` (optional): a second key for servers that take two. It holds
   `header`, `prefix`, `label` and `help`, with the same rules. Its header
   must differ from the first one (ignoring case).
+- `check` (optional, only in this repository's own files): a tool mesher
+  calls with a new key when it is saved, for a server that lists its tools
+  for any key and refuses a wrong one only at a tool call:
+
+  ```json
+  "check": { "tool": "list_monitors" }
+  ```
+
+  `tool` is its name on the server, 1 to 128 letters, digits, `_`, `-` or
+  `.`; `arguments` (optional) an object of at most 4096 bytes as JSON. Name
+  a tool that changes nothing in the account. mesher calls it only when the
+  server lists it and doesn't mark it destructive; a result marked
+  `isError`, or a 401 or 403, refuses the key. Since it chooses which tool
+  is called with a user's key, the catalog takes `check` only in files
+  reviewed in agentrq/mesher-connectors. mesher reads a listed server's file
+  itself, not a copy in `catalog.json`, so the catalog cannot drop a
+  `check`: a file in any other repository that has one is left out of the
+  catalog, with the reason. A mesher host older than the one that reads it
+  (agentrq/mesher#84) refuses a file that has one.
 - No other key, in `apiKey` or in `second`.
 
 A file gives `apiKey` or `oauth`, never both. A server whose OAuth mesher

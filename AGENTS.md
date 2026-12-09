@@ -101,7 +101,18 @@ and durable: add an entry only when a future session needs to know it.
   512; neither with control characters), `docsUrl` (required, https, at most
   2048 printable ASCII, no spaces), `second` (optional;
   only `header`, `prefix`, `label`, `help`, same rules, its header unlike
-  the first in any case).
+  the first in any case), `check` (optional; `{tool, arguments?}`: a tool
+  that only reads, 1 to 128 letters, digits, `_`, `-` or `.`, arguments an
+  object of at most 4096 bytes as JSON; for a server that lists its tools
+  for any key). `catalog-rules.mjs` `remoteApiKey` takes `check` only in
+  files in agentrq/mesher-connectors itself: mesher reads each listed file
+  live, not a copy in `catalog.json`, so the catalog cannot drop a `check`;
+  a file in any other repository with one is left out of the catalog.
+  This keeps third-party files out only at build time: a file changed after
+  the build is read as it is now, until mesher itself drops `check` from
+  other repositories. Review a `check` here like code:
+  the tool must read, never write. A mesher host older than
+  agentrq/mesher#84 refuses a file with `check`.
   A server whose OAuth mesher can use needs no key. A mesher host older
   than the one that reads `apiKey` (agentrq/mesher#80) refuses such a file
   and leaves just that server out of its list. A bundle may name remote servers too.
