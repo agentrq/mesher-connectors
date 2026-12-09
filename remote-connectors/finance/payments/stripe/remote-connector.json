@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.stripe.com",
+  "group": "finance",
+  "category": "payments",
+  "name": "stripe",
+  "title": "Stripe",
+  "description": "Read and write the Stripe API (customers, payments, invoices, subscriptions, refunds, disputes), account info, analytics and Stripe documentation search. Stripe's own MCP server, signed in with OAuth: at sign-in you grant access to one or more live mode accounts or sandboxes, with permissions per environment; some actions wait for approval in the Dashboard. Sessions last 14 days, then sign in again.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/finance/payments/stripe/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}
