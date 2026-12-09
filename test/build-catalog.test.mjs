@@ -601,7 +601,7 @@ test('readConnectors reads every remote server file the index lists', async () =
   assert.match(read.warnings.join('\n'), /remote\/b\.json has no "description"/, 'a remote file\'s warnings ride along')
 })
 
-test('a remote file keeps its apiKey.check only in agentrq/mesher-connectors, by index or at the root', async () => {
+test('a remote file with an apiKey.check is listed only from agentrq/mesher-connectors, by index or at the root', async () => {
   const apiKey = {
     header: 'Authorization',
     prefix: 'Bearer ',
@@ -609,12 +609,13 @@ test('a remote file keeps its apiKey.check only in agentrq/mesher-connectors, by
     docsUrl: 'https://docs.acme.test/keys',
     check: { tool: 'list_workspaces' },
   }
-  const dropped = /remote\/a\.json: "apiKey\.check" is dropped: mesher calls a key check with a user's key/
-  // Listed by a third party's index: kept out, and its author told.
+  const refused = /remote\/a\.json: "apiKey\.check" is allowed only in files reviewed in agentrq\/mesher-connectors/
+  // Listed by a third party's index: that server is left out, its author told.
   const theirs = suiteWithRemotes(['remote/a.json'], { 'remote/a.json': remoteFile({ apiKey }) })
   const read = await readConnectors(repoOf(), theirs.fetchText)
   assert.equal(read.ok, true)
-  assert.match(read.warnings.join('\n'), dropped)
+  assert.deepEqual(read.remotes, [])
+  assert.match(read.warnings.join('\n'), refused)
   // Listed by this repository's index: kept, nothing to say.
   const ours = 'agentrq/mesher-connectors'
   const reviewed = fakeGitHub({
@@ -622,12 +623,13 @@ test('a remote file keeps its apiKey.check only in agentrq/mesher-connectors, by
   })
   const own = await readConnectors(repoOf({ full_name: ours }), reviewed.fetchText)
   assert.equal(own.ok, true)
+  assert.equal(own.remotes.length, 1)
   assert.doesNotMatch(own.warnings.join('\n'), /apiKey\.check/)
-  // A repository with the remote topic, its file at the root.
+  // A repository with the remote topic, its file at the root: left out.
   const root = fakeGitHub({ files: { [fileAt('acme/gmail', REMOTE_FILE)]: remoteFile({ apiKey }) } })
   const entry = await toEntry(repoOf({ topics: [REMOTE_TOPIC] }), root)
-  assert.equal(entry.ok, true)
-  assert.match(entry.warnings.join('\n'), new RegExp(`${REMOTE_FILE.replace('.', '\\.')}: "apiKey\\.check" is dropped`))
+  assert.equal(entry.ok, false)
+  assert.match(entry.reason, new RegExp(`^${REMOTE_FILE.replace('.', '\\.')}: "apiKey\\.check" is allowed only`))
 })
 
 test('readConnectors reads no remote server when the index lists none', async () => {

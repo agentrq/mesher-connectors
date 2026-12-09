@@ -178,6 +178,7 @@ export const REMOTE_API_KEY_CHECK_ARGUMENTS_MAX_BYTES = 4096
 /**
  * The one repository whose remote files may name an `apiKey.check`: mesher
  * calls that tool with a user's key, so only a file reviewed here chooses it.
+ * A file elsewhere with one is left out of the catalog.
  */
 export const KEY_CHECK_REPO = 'agentrq/mesher-connectors'
 export const REMOTE_API_KEY_RESERVED_HEADERS = new Set([
@@ -880,13 +881,13 @@ function apiKeyCheck(raw, path) {
  * that takes two, and a `check`, a read-only tool mesher calls when a key is
  * saved. A broken one makes the server refuse the whole file.
  *
- * `apiKey` is the copy the catalog keeps: `check` only from a file in
- * `repo` = {@link KEY_CHECK_REPO}, reviewed there; from any other repository
- * it is dropped with a warning, so a third-party file cannot choose which
- * tool is called with a user's key.
+ * A `check` is refused unless the file is in `repo` = {@link KEY_CHECK_REPO},
+ * reviewed there: it chooses which tool mesher calls with a user's key, and
+ * mesher reads it from the file, not from the catalog, so dropping it here
+ * would protect no one. The file is left out instead.
  */
 export function remoteApiKey(raw, path, { repo = '' } = {}) {
-  if (!present(raw)) return { ok: true, warnings: [] }
+  if (!present(raw)) return { ok: true }
   const bad = (why) => fail(`${path}: "apiKey" ${why}`)
   if (!isPlainObject(raw)) return bad('must be an object.')
   const unknown = Object.keys(raw).filter((key) => !REMOTE_API_KEY_KEYS.has(key))
@@ -924,20 +925,15 @@ export function remoteApiKey(raw, path, { repo = '' } = {}) {
       return badSecond(`"header" must differ from "apiKey" "header": both are ${JSON.stringify(raw.header)}, ignoring case.`)
     }
   }
-  const { check, ...apiKey } = raw
-  if (!present(check)) return { ok: true, apiKey, warnings: [] }
-  const checked = apiKeyCheck(check, path)
+  if (!present(raw.check)) return { ok: true }
+  const checked = apiKeyCheck(raw.check, path)
   if (!checked.ok) return checked
   // GitHub names are case-insensitive.
-  if (repo.toLowerCase() === KEY_CHECK_REPO) return { ok: true, apiKey: { ...apiKey, check }, warnings: [] }
-  return {
-    ok: true,
-    apiKey,
-    warnings: [
-      `${path}: "apiKey.check" is dropped: mesher calls a key check with a user's key, so only a file reviewed in ` +
-        `${KEY_CHECK_REPO} may name one. Ask there to add it.`,
-    ],
-  }
+  if (repo.toLowerCase() === KEY_CHECK_REPO) return { ok: true }
+  return fail(
+    `${path}: "apiKey.check" is allowed only in files reviewed in ${KEY_CHECK_REPO}: mesher calls that tool with ` +
+      'a user\'s key and reads it from the file itself, so the catalog cannot drop it. Remove "check", or ask there to add it.',
+  )
 }
 
 /**
@@ -1037,7 +1033,7 @@ export function parseRemoteFile(source, { path = REMOTE_FILE, repo = '' } = {}) 
     )
   }
 
-  const warnings = [...apiKey.warnings]
+  const warnings = []
   const unknown = Object.keys(doc).filter((key) => !REMOTE_KEYS.has(key))
   if (unknown.length > 0) {
     warnings.push(`${path} has ${unknown.length > 1 ? 'keys' : 'a key'} the server refuses: ${quoted(unknown)}.`)
@@ -1049,7 +1045,5 @@ export function parseRemoteFile(source, { path = REMOTE_FILE, repo = '' } = {}) 
     warnings,
     // As mesher writes it once parsed (`https://host` → `https://host/`): the row's `remotes` must match.
     remote: { url: parsed.href, group: filed.group, category: filed.category, name, title: title.text, description: description.text },
-    // Beside the row, which keeps its shape: `check` only from KEY_CHECK_REPO.
-    ...(apiKey.apiKey ? { apiKey: apiKey.apiKey } : {}),
   }
 }
