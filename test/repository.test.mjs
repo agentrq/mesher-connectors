@@ -196,6 +196,15 @@ for (const dir of remotes) {
   })
 }
 
+test('the README\'s apiKey examples are files mesher takes', () => {
+  const blocks = [...read('README.md').matchAll(/```json\n("apiKey": \{[\s\S]*?\n\})\n```/g)].map((match) => match[1])
+  assert.equal(blocks.length, 2, 'a bearer token and a pair of keys')
+  const keys = blocks.map((block) => JSON.parse(`{${block}}`).apiKey)
+  for (const apiKey of keys) assert.deepEqual(remoteApiKey(apiKey, 'README.md'), { ok: true }, JSON.stringify(apiKey))
+  assert.deepEqual([keys[0].header, keys[0].prefix, keys[0].second], ['Authorization', 'Bearer ', undefined])
+  assert.deepEqual([keys[1].header, keys[1].prefix, keys[1].second.header], ['X-Api-Key', undefined, 'X-App-Key'])
+})
+
 test('remote server names are unique, and none is a connector name', () => {
   const names = remotes.map((dir) => dir.split('/')[2])
   assert.equal(new Set(names).size, names.length)

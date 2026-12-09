@@ -109,16 +109,31 @@ the products' own logos, 48x48, in an `icon.png` beside each file.
 #### Servers that take only an API key (`apiKey`)
 
 Some hosted servers have no OAuth and take only an API key. Their file says
-how to send it, in `apiKey`:
+how to send it, in `apiKey`. A server that takes a bearer token:
+
+```json
+"apiKey": {
+  "header": "Authorization",
+  "prefix": "Bearer ",
+  "label": "Monitor API token",
+  "help": "Account Settings › API Tokens. A read-only token is enough.",
+  "docsUrl": "https://docs.monitor.example/api/tokens/"
+}
+```
+
+A server that takes two keys, each in a header of its own, with no prefix:
 
 ```json
 "apiKey": {
   "header": "X-Api-Key",
-  "prefix": "Bearer ",
   "label": "Monitor API key",
-  "help": "Organization Settings › API Keys.",
-  "docsUrl": "https://docs.monitor.example/account_management/api-app-keys/",
-  "second": { "header": "X-App-Key", "prefix": "…", "label": "Monitor application key", "help": "…" }
+  "help": "Organization Settings › API Keys. Any key of the organization works.",
+  "docsUrl": "https://docs.monitor.example/account/api-keys/",
+  "second": {
+    "header": "X-App-Key",
+    "label": "Monitor application key",
+    "help": "Personal Settings › Application Keys. It acts with your permissions."
+  }
 }
 ```
 
@@ -129,11 +144,15 @@ how to send it, in `apiKey`:
   `Mcp-Protocol-Version`, `Last-Event-ID`.
 - `prefix` (optional): text sent before the key, as is. 1 to 32 printable
   ASCII characters. It may not start with a space, and may not end with a
-  letter or digit: write `"Bearer "`, not `"Bearer"`.
-- `label` (required): what the key is called, 1 to 64 characters.
-- `help` (optional): where to find it, 1 to 512 characters.
-- `docsUrl` (required): an https: page about the key, at most 2048
-  characters. A `#fragment` is fine.
+  letter or digit: write `"Bearer "` or `"Token token="`, not `"Bearer"`.
+- `label` (required): what the key is called, 1 to 64 characters on one
+  line.
+- `help` (optional): where in the product the key is made, and what it
+  needs, 1 to 512 characters on one line.
+- `label` and `help` may not hold line breaks, tabs or other control
+  characters.
+- `docsUrl` (required): the https: page that says where to get the key, at
+  most 2048 printable ASCII characters with no spaces. A `#fragment` is fine.
 - `second` (optional): a second key for servers that take two. It holds
   `header`, `prefix`, `label` and `help`, with the same rules. Its header
   must differ from the first one (ignoring case).

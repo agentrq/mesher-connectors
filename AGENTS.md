@@ -98,7 +98,8 @@ and durable: add an entry only when a future session needs to know it.
   `Cookie`, `Accept` or `Mcp-Session-Id`, in any case), `prefix` (optional;
   1 to 32 printable ASCII, no leading space, must not end with a letter or
   digit: `"Bearer "`), `label` (required, 1 to 64), `help` (optional, 1 to
-  512), `docsUrl` (required, https, at most 2048), `second` (optional;
+  512; neither with control characters), `docsUrl` (required, https, at most
+  2048 printable ASCII, no spaces), `second` (optional;
   only `header`, `prefix`, `label`, `help`, same rules, its header unlike
   the first in any case).
   A server whose OAuth mesher can use needs no key. Mesher hosts older than

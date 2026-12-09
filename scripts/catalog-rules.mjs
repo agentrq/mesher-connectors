@@ -778,10 +778,11 @@ const HEADER_TOKEN_RE = /^[A-Za-z0-9!#$%&'*+\-.^_`|~]+$/
 function apiKeyHeader(raw, where, path) {
   const bad = (why) => fail(`${path}: "${where}" ${why}`)
   const header = raw.header
-  if (typeof header !== 'string' || header.length === 0 || header.length > REMOTE_API_KEY_HEADER_MAX_CHARS || !HEADER_TOKEN_RE.test(header)) {
+  if (!present(header)) return bad('"header" is required: the name of the HTTP header the key is sent in.')
+  if (typeof header !== 'string' || header.length > REMOTE_API_KEY_HEADER_MAX_CHARS || !HEADER_TOKEN_RE.test(header)) {
     return bad(
-      `"header" is required: the name of the HTTP header the key is sent in, 1 to ${REMOTE_API_KEY_HEADER_MAX_CHARS} ` +
-        "characters, each a letter, a digit or one of !#$%&'*+-.^_`|~.",
+      `"header" ${JSON.stringify(header)} is not a header name: 1 to ${REMOTE_API_KEY_HEADER_MAX_CHARS} characters, ` +
+        "each a letter, a digit or one of !#$%&'*+-.^_`|~.",
     )
   }
   if (REMOTE_API_KEY_RESERVED_HEADERS.has(header.toLowerCase())) {
@@ -789,25 +790,43 @@ function apiKeyHeader(raw, where, path) {
   }
   const prefix = raw.prefix
   if (present(prefix)) {
-    if (typeof prefix !== 'string' || prefix.length === 0 || prefix.length > REMOTE_API_KEY_PREFIX_MAX_CHARS || !/^[\x20-\x7E]+$/.test(prefix)) {
+    if (typeof prefix !== 'string' || prefix.length > REMOTE_API_KEY_PREFIX_MAX_CHARS || !/^[\x20-\x7E]+$/.test(prefix)) {
       return bad(`"prefix" must be 1 to ${REMOTE_API_KEY_PREFIX_MAX_CHARS} printable ASCII characters.`)
     }
     if (prefix.startsWith(' ')) return bad('"prefix" may not start with a space.')
     if (/[A-Za-z0-9]$/.test(prefix)) {
-      return bad(`"prefix" may not end with a letter or a digit: end it with a space, e.g. "${prefix} ".`)
+      return bad('"prefix" may not end with a letter or a digit: is a space or "=" missing, as in "Bearer " or "Token token="?')
     }
   }
-  const label = typeof raw.label === 'string' ? raw.label.trim() : ''
-  if (label === '' || [...label].length > REMOTE_API_KEY_LABEL_MAX_CHARS) {
-    return bad(`"label" is required: what the key is called, 1 to ${REMOTE_API_KEY_LABEL_MAX_CHARS} characters.`)
-  }
+  const label = apiKeyText(raw.label, REMOTE_API_KEY_LABEL_MAX_CHARS)
+  if (label === 'missing') return bad(`"label" is required: what the key is called, 1 to ${REMOTE_API_KEY_LABEL_MAX_CHARS} characters.`)
+  if (label) return bad(`"label" ${label}`)
   if (present(raw.help)) {
-    const help = typeof raw.help === 'string' ? raw.help.trim() : ''
-    if (help === '' || [...help].length > REMOTE_API_KEY_HELP_MAX_CHARS) {
-      return bad(`"help" must be 1 to ${REMOTE_API_KEY_HELP_MAX_CHARS} characters.`)
-    }
+    const help = apiKeyText(raw.help, REMOTE_API_KEY_HELP_MAX_CHARS)
+    if (help === 'missing') return bad(`"help" must be 1 to ${REMOTE_API_KEY_HELP_MAX_CHARS} characters, or left out.`)
+    if (help) return bad(`"help" ${help}`)
   }
   return { ok: true }
+}
+
+/**
+ * C0 and C1 control characters (line breaks and tabs included), and the
+ * bidirectional overrides and isolates that could reorder the words of the
+ * prompt that asks for a key.
+ */
+const CONTROL_RE = /[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/
+
+/**
+ * What is wrong with a key's `label` or `help`, a line of plain text of 1 to
+ * `max` characters once trimmed: `'missing'` when it is not text or blank, a
+ * reason when it is too long or holds a control character, else `null`.
+ */
+function apiKeyText(raw, max) {
+  const text = typeof raw === 'string' ? raw.trim() : ''
+  if (text === '') return 'missing'
+  if (CONTROL_RE.test(raw)) return 'may not hold line breaks, tabs or other control characters.'
+  if ([...text].length > max) return `is longer than ${max} characters.`
+  return null
 }
 
 /**
@@ -824,15 +843,22 @@ export function remoteApiKey(raw, path) {
   if (unknown.length > 0) return bad(`holds only "header", "prefix", "label", "help", "docsUrl" and "second", not ${quoted(unknown)}.`)
   const first = apiKeyHeader(raw, 'apiKey', path)
   if (!first.ok) return first
+  if (!present(raw.docsUrl)) return bad('"docsUrl" is required: the https: page that says where to get the key.')
+  // As mesher-sdks checks `auth.keyUrl`, which it becomes: the raw string, as
+  // the URL parser trims spaces, drops tabs and line breaks and escapes
+  // non-ASCII, so a URL it accepts could still be refused there.
   const docsUrl = typeof raw.docsUrl === 'string' ? raw.docsUrl : ''
-  let parsed = null
+  let https = false
   try {
-    parsed = new URL(docsUrl)
+    https = new URL(docsUrl).protocol === 'https:'
   } catch {
     // Not a URL: refused below.
   }
-  if (!parsed || parsed.protocol !== 'https:' || !parsed.hostname || [...docsUrl].length > REMOTE_API_KEY_DOCS_URL_MAX_CHARS) {
-    return bad(`"docsUrl" is required: an https: URL of at most ${REMOTE_API_KEY_DOCS_URL_MAX_CHARS} characters, the page that says where to get the key.`)
+  if (!https || docsUrl.length > REMOTE_API_KEY_DOCS_URL_MAX_CHARS || !/^[\x21-\x7E]+$/.test(docsUrl)) {
+    return bad(
+      `"docsUrl" must be an https: URL of at most ${REMOTE_API_KEY_DOCS_URL_MAX_CHARS} printable ASCII characters, ` +
+        'with no spaces: the page that says where to get the key.',
+    )
   }
   const second = raw.second
   if (!present(second)) return { ok: true }
