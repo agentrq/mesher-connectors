@@ -6,12 +6,14 @@
   "remotes": [
     { "file": "remote-connectors/software/developer-tools/betterstack/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/buildkite/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/checkly/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/circleci/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/datadog-eu/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/datadog/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/github/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/gitlab/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/grafana/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/hcp-terraform/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/heroku/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/honeycomb-eu/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/honeycomb/remote-connector.json" },
@@ -21,6 +23,7 @@
     { "file": "remote-connectors/software/developer-tools/newrelic/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/pagerduty-eu/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/pagerduty/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/render/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/rootly/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/sentry/remote-connector.json" }
   ]

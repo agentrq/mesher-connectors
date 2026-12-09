@@ -1,0 +1,24 @@
+{
+  "url": "https://mcp.terraform.io/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "hcp-terraform",
+  "title": "HCP Terraform",
+  "description": "Workspaces, runs, variables and private registry modules in HCP Terraform, plus providers and modules from the public Terraform Registry, for AI tools and agents. HashiCorp's hosted Terraform MCP server (beta); connects with an HCP Terraform API token, offers no destructive operations, and serves only HCP Terraform organizations in the United States. HCP Europe and Terraform Enterprise organizations need HashiCorp's self-hosted Terraform MCP server instead.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/hcp-terraform/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ],
+  "apiKey": {
+    "header": "Authorization",
+    "prefix": "Bearer ",
+    "label": "HCP Terraform API token",
+    "help": "A team token reaches only its team's workspaces: Organization Settings › API Tokens › Team Tokens. A user token acts as you in all your organizations: user icon › Account settings › Tokens › Create an API token. An organization token can't start runs.",
+    "docsUrl": "https://developer.hashicorp.com/terraform/cloud-docs/users-teams-organizations/api-tokens#team-api-tokens"
+  }
+}

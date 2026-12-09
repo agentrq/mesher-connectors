@@ -42,12 +42,14 @@ whose file has an `apiKey`: see below).
 | [`linear`](remote-connectors/productivity/project-management/linear/remote-connector.json) | productivity/project-management | `https://mcp.linear.app/mcp` | Issues, projects and comments |
 | [`betterstack`](remote-connectors/software/developer-tools/betterstack/remote-connector.json) | software/developer-tools | `https://mcp.betterstack.com` | Incidents, on-call, logs and telemetry |
 | [`buildkite`](remote-connectors/software/developer-tools/buildkite/remote-connector.json) | software/developer-tools | `https://mcp.buildkite.com/mcp` | Pipelines, builds, jobs, logs and Test Engine data |
+| [`checkly`](remote-connectors/software/developer-tools/checkly/remote-connector.json) | software/developer-tools | `https://api.checklyhq.com/mcp` | Checks, results, test sessions, incidents and status pages (API key) |
 | [`circleci`](remote-connectors/software/developer-tools/circleci/remote-connector.json) | software/developer-tools | `https://mcp.circleci.com/v1/mcp` | Pipeline runs, workflows, jobs, logs, test results and artifacts |
 | [`datadog-eu`](remote-connectors/software/developer-tools/datadog-eu/remote-connector.json) | software/developer-tools | `https://mcp.datadoghq.eu/v1/mcp` | Datadog (EU): the EU1 site |
 | [`datadog`](remote-connectors/software/developer-tools/datadog/remote-connector.json) | software/developer-tools | `https://mcp.datadoghq.com/v1/mcp` | Datadog (US1): metrics, logs, traces, monitors and dashboards (other sites in its description) |
 | [`github`](remote-connectors/software/developer-tools/github/remote-connector.json) | software/developer-tools | `https://api.githubcopilot.com/mcp/` | Repositories, issues, pull requests, code search, users and teams |
 | [`gitlab`](remote-connectors/software/developer-tools/gitlab/remote-connector.json) | software/developer-tools | `https://gitlab.com/api/v4/mcp` | Projects, issues, merge requests, work items, CI |
 | [`grafana`](remote-connectors/software/developer-tools/grafana/remote-connector.json) | software/developer-tools | `https://mcp.grafana.com/mcp` | Metrics, logs, traces, alerts and incidents in a Grafana Cloud stack |
+| [`hcp-terraform`](remote-connectors/software/developer-tools/hcp-terraform/remote-connector.json) | software/developer-tools | `https://mcp.terraform.io/mcp` | HCP Terraform workspaces, runs and variables, Terraform Registry (US organizations; API token) |
 | [`heroku`](remote-connectors/software/developer-tools/heroku/remote-connector.json) | software/developer-tools | `https://mcp.heroku.com/mcp` | Work on the apps in your Heroku account |
 | [`honeycomb-eu`](remote-connectors/software/developer-tools/honeycomb-eu/remote-connector.json) | software/developer-tools | `https://mcp.eu1.honeycomb.io/mcp` | Honeycomb (EU): the EU region |
 | [`honeycomb`](remote-connectors/software/developer-tools/honeycomb/remote-connector.json) | software/developer-tools | `https://mcp.honeycomb.io/mcp` | Honeycomb (US): query and explore telemetry |
@@ -57,6 +59,7 @@ whose file has an `apiKey`: see below).
 | [`newrelic`](remote-connectors/software/developer-tools/newrelic/remote-connector.json) | software/developer-tools | `https://mcp.newrelic.com/mcp/` | New Relic (US): NRQL, alerts and deployments (JP in its description) |
 | [`pagerduty-eu`](remote-connectors/software/developer-tools/pagerduty-eu/remote-connector.json) | software/developer-tools | `https://mcp.eu.pagerduty.com/mcp` | PagerDuty (EU): the EU service region |
 | [`pagerduty`](remote-connectors/software/developer-tools/pagerduty/remote-connector.json) | software/developer-tools | `https://mcp.pagerduty.com/mcp` | PagerDuty (US): incidents, on-call, services, escalation policies, change events |
+| [`render`](remote-connectors/software/developer-tools/render/remote-connector.json) | software/developer-tools | `https://mcp.render.com/mcp` | Services, deploys, logs, metrics, Postgres and Key Value (API key) |
 | [`rootly`](remote-connectors/software/developer-tools/rootly/remote-connector.json) | software/developer-tools | `https://mcp.rootly.com/mcp` | Incidents, alerts, on-call, workflows, status pages |
 | [`sentry`](remote-connectors/software/developer-tools/sentry/remote-connector.json) | software/developer-tools | `https://mcp.sentry.dev/mcp` | Errors, performance, issue triage, projects |
 | [`google-workspace-search`](remote-connectors/software/search/google-workspace-search/remote-connector.json) | software/search | `https://workspacemcp.googleapis.com/mcp/v1self` | Search across Gmail, Drive, Calendar and Chat (Developer Preview) |
@@ -172,8 +175,38 @@ A server that takes two keys, each in a header of its own, with no prefix:
 
 A file gives `apiKey` or `oauth`, never both. A server whose OAuth mesher
 can use needs no key: leave `apiKey` out. A mesher host older than the
-release that adds `apiKey` refuses a file that has one, so files with
-`apiKey` are added here once that mesher release is out.
+one that reads `apiKey` (agentrq/mesher#80) refuses a file that has one and
+leaves just that server out of its list.
+
+The `checkly`, `hcp-terraform` and `render` servers take only a key. Each is
+the vendor's own hosted server, and none registers mesher as an OAuth client:
+Render and Checkly sign in only the AI clients they list (Checkly also
+takes client ID metadata documents, which mesher does not send), and HCP
+Terraform has no OAuth at all. Each sends the key as
+`Authorization: Bearer <key>`, and each file's link opens the page where
+the key is made, with the least access that works:
+
+- Render ([MCP server](https://render.com/docs/mcp-server),
+  [API keys](https://render.com/docs/api-keys)): a key scoped to one
+  workspace, with only the permissions you grant (Read only is enough to
+  look).
+- HCP Terraform
+  ([remote MCP server](https://developer.hashicorp.com/terraform/mcp-server/deploy/remote-mcp),
+  [API tokens](https://developer.hashicorp.com/terraform/cloud-docs/users-teams-organizations/api-tokens)):
+  a team token reaches only its team's workspaces, a user token acts as you
+  in all your organizations, and an organization token can't start runs.
+  The hosted server serves only organizations in the United States: HCP
+  Europe and Terraform Enterprise need HashiCorp's self-hosted server.
+- Checkly ([MCP setup](https://www.checklyhq.com/docs/ai/mcp-server/setup/),
+  [API keys](https://www.checklyhq.com/docs/admin/creating-api-key/)): a
+  service API key with the Read Only role (Read & Run to trigger checks), or
+  on plans without service keys a user key, which acts with your role.
+
+Render's server lists its tools for any key and refuses a wrong one only
+when a tool is called, so mesher's check when the key is saved cannot catch
+a mistyped Render key: the first call says "unauthorized". Their icons are
+the vendors' own marks (Render's and HashiCorp's brand kits, Checkly's site
+logo), 48x48.
 
 Every tool comes with:
 
