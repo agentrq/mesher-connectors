@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.launchdarkly.com/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "launchdarkly",
+  "title": "LaunchDarkly",
+  "description": "Manage feature flags and their targeting, approvals, AgentControl configs, experiments and releases, and read observability data (logs, traces, sessions, alerts) in LaunchDarkly. LaunchDarkly's own hosted MCP server, signed in with OAuth: it acts with the permissions of the member who signs in (a Writer base role or the Project developer role is recommended), and asks to sign in again every 90 days. Not available for accounts on the EU instance or in federal environments. Fewer tools: add it by URL in Advanced mode with toolsets and writes, such as https://mcp.launchdarkly.com/mcp?toolsets=flags,observability&writes=none (this narrows the tools only, not access).",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/launchdarkly/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}
