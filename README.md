@@ -41,6 +41,7 @@ whose file has an `apiKey`: see below).
 | [`google-tasks`](remote-connectors/productivity/project-management/google-tasks/remote-connector.json) | productivity/project-management | `https://tasksmcp.googleapis.com/mcp/v1self` | Task lists and tasks |
 | [`linear`](remote-connectors/productivity/project-management/linear/remote-connector.json) | productivity/project-management | `https://mcp.linear.app/mcp` | Issues, projects and comments |
 | [`betterstack`](remote-connectors/software/developer-tools/betterstack/remote-connector.json) | software/developer-tools | `https://mcp.betterstack.com` | Incidents, on-call, logs and telemetry |
+| [`bugsnag`](remote-connectors/software/developer-tools/bugsnag/remote-connector.json) | software/developer-tools | `https://bugsnag.mcp.smartbear.com/mcp` | Errors, events, stack traces, performance traces and releases |
 | [`buildkite`](remote-connectors/software/developer-tools/buildkite/remote-connector.json) | software/developer-tools | `https://mcp.buildkite.com/mcp` | Pipelines, builds, jobs, logs and Test Engine data |
 | [`checkly`](remote-connectors/software/developer-tools/checkly/remote-connector.json) | software/developer-tools | `https://api.checklyhq.com/mcp` | Checks, results, test sessions, status pages and their incidents (API key) |
 | [`circleci`](remote-connectors/software/developer-tools/circleci/remote-connector.json) | software/developer-tools | `https://mcp.circleci.com/v1/mcp` | Pipeline runs, workflows, jobs, logs, test results and artifacts |
@@ -112,9 +113,10 @@ enabled on the stack, Grafana Assistant, the stack URL at sign-in) and the
 other URLs (Rootly Code Mode and toolsets, Better Stack
 read-only, Grafana per-stack). Their icons are the vendors' own logos, 48x48.
 
-The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry` and `snyk-evo`
-servers are the vendors' own hosted MCP servers, and their authorization
-servers register clients on the fly, so they need no setup in mesher. GitHub
+The `atlassian`, `bugsnag`, `circleci`, `gitlab`, `linear`, `sentry` and
+`snyk-evo` servers are the vendors' own hosted MCP servers (`bugsnag` is
+SmartBear's, for BugSnag), and their authorization servers register clients
+on the fly, so they need no setup in mesher. GitHub
 registers no OAuth clients on the fly: `github`'s `oauth` asks for a client
 and its secret (a GitHub OAuth App with `<your mesher address>/oauth/callback`
 as its Authorization callback URL) and only the `repo` and `read:org` scopes
