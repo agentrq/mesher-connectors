@@ -633,10 +633,9 @@ test('a remote file may say how to send an API key, as mesher reads its apiKey',
   assert.equal(parsed.ok, true, parsed.reason)
   assert.deepEqual(parsed.warnings.filter((w) => /refuses/.test(w)), [])
   assert.equal('apiKey' in parsed.remote, false, 'the row keeps its shape')
-  assert.deepEqual(remoteApiKey(apiKey, 'x.json'), { ok: true, apiKey, warnings: [] })
-  assert.deepEqual(remoteApiKey(undefined, 'x.json'), { ok: true, warnings: [] })
-  assert.deepEqual(parsed.apiKey, apiKey, 'the copy sits beside the row')
-  assert.equal('apiKey' in parseRemoteFile(remoteDoc()), false)
+  assert.deepEqual(remoteApiKey(apiKey, 'x.json'), { ok: true })
+  assert.deepEqual(remoteApiKey(undefined, 'x.json'), { ok: true })
+  assert.equal('apiKey' in parsed, false, 'mesher reads the file itself: the catalog keeps no copy')
   assert.equal(parseRemoteFile(remoteDoc({ apiKey: null })).ok, true)
   assert.equal(parseRemoteFile(remoteDoc({ apiKey: null, oauth: {} })).ok, true, 'a null apiKey is not given')
   assert.equal(parseRemoteFile(remoteDoc({ apiKey, oauth: null })).ok, true, 'a null oauth is not given')
@@ -741,48 +740,37 @@ test('a remote file may say how to send an API key, as mesher reads its apiKey',
   }
 })
 
-test('an apiKey.check is kept only from a file reviewed in agentrq/mesher-connectors', () => {
+test('an apiKey.check is taken only in a file reviewed in agentrq/mesher-connectors', () => {
   const check = { tool: 'list_workspaces', arguments: { limit: 1 } }
   const apiKey = apiKeyDoc({ prefix: 'Bearer ', check })
   const own = parseRemoteFile(remoteDoc({ apiKey }), { repo: KEY_CHECK_REPO })
   assert.equal(own.ok, true, own.reason)
-  assert.deepEqual(own.apiKey, apiKey, 'the check is copied')
   assert.deepEqual(own.warnings.filter((w) => /check/.test(w)), [])
-  assert.equal('apiKey' in own.remote, false, 'the row keeps its shape')
   // GitHub names are case-insensitive.
-  assert.deepEqual(remoteApiKey(apiKey, 'x.json', { repo: 'AgentRQ/Mesher-Connectors' }).apiKey.check, check)
+  assert.deepEqual(remoteApiKey(apiKey, 'x.json', { repo: 'AgentRQ/Mesher-Connectors' }), { ok: true })
   assert.equal(KEY_CHECK_REPO, 'agentrq/mesher-connectors')
 
-  const { check: _, ...withoutCheck } = apiKey
-  for (const repo of ['someone/their-servers', 'agentrq/mesher-connectors-fork', 'agentrq/mesher', '']) {
+  // mesher reads the file itself, so a check the catalog dropped would still
+  // be called: a third party's file with one is left out.
+  for (const repo of ['someone/their-servers', 'agentrq/mesher-connectors-fork', 'someone/agentrq/mesher-connectors', 'agentrq/mesher', '']) {
     const other = parseRemoteFile(remoteDoc({ apiKey }), { path: 'servers/x.json', repo })
-    assert.equal(other.ok, true, `${repo}: ${other.reason}`)
-    assert.deepEqual(other.apiKey, withoutCheck, `${repo}: the check is dropped`)
-    assert.deepEqual(
-      other.warnings.filter((w) => /check/.test(w)),
-      [
-        'servers/x.json: "apiKey.check" is dropped: mesher calls a key check with a user\'s key, so only a file reviewed in ' +
-          'agentrq/mesher-connectors may name one. Ask there to add it.',
-      ],
+    assert.equal(other.ok, false, repo)
+    assert.equal(
+      other.reason,
+      'servers/x.json: "apiKey.check" is allowed only in files reviewed in agentrq/mesher-connectors: mesher calls that ' +
+        'tool with a user\'s key and reads it from the file itself, so the catalog cannot drop it. Remove "check", or ask there to add it.',
       repo,
     )
   }
+  assert.equal(parseRemoteFile(remoteDoc({ apiKey })).ok, false, 'no repository named: refused')
   // A null check is no check, anywhere.
-  const none = remoteApiKey(apiKeyDoc({ check: null }), 'x.json', { repo: 'someone/else' })
-  assert.deepEqual(none, { ok: true, apiKey: withoutCheckOf(apiKeyDoc({ check: null })), warnings: [] })
+  assert.deepEqual(remoteApiKey(apiKeyDoc({ check: null }), 'x.json', { repo: 'someone/else' }), { ok: true })
 })
-
-/** `apiKey` without its `check`. */
-function withoutCheckOf({ check: _, ...rest }) {
-  return rest
-}
 
 test('an apiKey.check follows mesher-sdks\' key-check limits, in any repository', () => {
   const ok = (check) => {
-    for (const repo of [KEY_CHECK_REPO, 'someone/else']) {
-      const result = remoteApiKey(apiKeyDoc({ check }), 'x.json', { repo })
-      assert.equal(result.ok, true, `${JSON.stringify(check).slice(0, 80)}: ${result.reason}`)
-    }
+    const result = remoteApiKey(apiKeyDoc({ check }), 'x.json', { repo: KEY_CHECK_REPO })
+    assert.equal(result.ok, true, `${JSON.stringify(check).slice(0, 80)}: ${result.reason}`)
   }
   ok({ tool: 't'.repeat(REMOTE_API_KEY_CHECK_TOOL_MAX_CHARS) })
   ok({ tool: 'Aa0_.-' })
