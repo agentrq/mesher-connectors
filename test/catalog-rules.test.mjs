@@ -566,6 +566,10 @@ test('a remote file\'s url is written as mesher reads it, so the row offers it',
   assert.equal(url('https://mcp.betterstack.com'), 'https://mcp.betterstack.com/')
   assert.equal(url('https://MCP.Example.com:443/mcp'), 'https://mcp.example.com/mcp')
   assert.equal(url('https://mcp.example.com/mcp/?toolsets=core'), 'https://mcp.example.com/mcp/?toolsets=core')
+  // Trimmed as Rust trims (White_Space), then parsed as the url crate parses.
+  assert.equal(url(' https://x.test/a\n'), 'https://x.test/a')
+  assert.equal(url('https://x.test/a﻿'), 'https://x.test/a%EF%BB%BF')
+  assert.equal(parseRemoteFile(remoteDoc({ url: '﻿https://x.test/a' })).ok, false)
 })
 
 test('a remote file may say how to sign in, as mesher reads its oauth', () => {
