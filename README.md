@@ -68,6 +68,7 @@ whose file has an `apiKey`: see below).
 | [`sentry`](remote-connectors/software/developer-tools/sentry/remote-connector.json) | software/developer-tools | `https://mcp.sentry.dev/mcp` | Errors, performance, issue triage, projects |
 | [`sonarqube-cloud-us`](remote-connectors/software/developer-tools/sonarqube-cloud-us/remote-connector.json) | software/developer-tools | `https://api.sonarqube.us/mcp` | SonarQube Cloud (US): the US region (API key) |
 | [`sonarqube-cloud`](remote-connectors/software/developer-tools/sonarqube-cloud/remote-connector.json) | software/developer-tools | `https://api.sonarcloud.io/mcp` | SonarQube Cloud (EU): projects, issues, quality gates, measures, security hotspots (API key; the AU region in its description) |
+| [`supabase`](remote-connectors/software/developer-tools/supabase/remote-connector.json) | software/developer-tools | `https://mcp.supabase.com/mcp` | Tables, SQL, migrations, logs, Edge Functions, projects and branches |
 | [`google-workspace-search`](remote-connectors/software/search/google-workspace-search/remote-connector.json) | software/search | `https://workspacemcp.googleapis.com/mcp/v1self` | Search across Gmail, Drive, Calendar and Chat (Developer Preview) |
 | [`snyk-evo`](remote-connectors/software/security/snyk-evo/remote-connector.json) | software/security | `https://evo.snyk.io/mcp` | Evo by Snyk AI governance: read data, change policies |
 
@@ -119,6 +120,10 @@ other URLs (Rootly Code Mode and toolsets, Better Stack
 read-only, Grafana per-stack). Their icons are the vendors' own logos, 48x48.
 
 The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry`, `snyk-evo` and
+`supabase` servers are the vendors' own hosted MCP servers, and their
+authorization servers register clients on the fly, so they need no setup in
+mesher. GitHub
+
 `stripe` servers are the vendors' own hosted MCP servers, and their authorization
 
 The `atlassian`, `circleci`, `cloudflare`, `gitlab`, `linear`, `sentry` and `snyk-evo`
