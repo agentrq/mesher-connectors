@@ -27,6 +27,7 @@
     { "file": "remote-connectors/software/developer-tools/newrelic/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/pagerduty-eu/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/pagerduty/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/railway/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/render/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/rootly/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/sentry/remote-connector.json" },

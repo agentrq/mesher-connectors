@@ -64,6 +64,7 @@ whose file has an `apiKey`: see below).
 | [`newrelic`](remote-connectors/software/developer-tools/newrelic/remote-connector.json) | software/developer-tools | `https://mcp.newrelic.com/mcp/` | New Relic (US): NRQL, alerts and deployments (JP in its description) |
 | [`pagerduty-eu`](remote-connectors/software/developer-tools/pagerduty-eu/remote-connector.json) | software/developer-tools | `https://mcp.eu.pagerduty.com/mcp` | PagerDuty (EU): the EU service region |
 | [`pagerduty`](remote-connectors/software/developer-tools/pagerduty/remote-connector.json) | software/developer-tools | `https://mcp.pagerduty.com/mcp` | PagerDuty (US): incidents, on-call, services, escalation policies, change events |
+| [`railway`](remote-connectors/software/developer-tools/railway/remote-connector.json) | software/developer-tools | `https://mcp.railway.com` | Projects, services, deployments, databases, feature flags, observability and automations |
 | [`render`](remote-connectors/software/developer-tools/render/remote-connector.json) | software/developer-tools | `https://mcp.render.com/mcp` | Services, deploys, logs, metrics, Postgres and Key Value (API key) |
 | [`rootly`](remote-connectors/software/developer-tools/rootly/remote-connector.json) | software/developer-tools | `https://mcp.rootly.com/mcp` | Incidents, alerts, on-call, workflows, status pages |
 | [`sentry`](remote-connectors/software/developer-tools/sentry/remote-connector.json) | software/developer-tools | `https://mcp.sentry.dev/mcp` | Errors, performance, issue triage, projects |
@@ -160,6 +161,18 @@ The `fly-io` server is Fly.io's own hosted MCP server
 registers mesher as a client on the fly, and Fly.io's consent screen chooses
 the organizations, apps, products and operations the connection gets, so its
 file has no `oauth`. Its icon is the Fly.io logo from Simple Icons, 48x48.
+
+The `railway` server is Railway's own hosted MCP server
+([MCP server](https://docs.railway.com/ai/mcp-server)), which OAuth clients
+reach directly at `https://mcp.railway.com` over Streamable HTTP. Its
+authorization server registers mesher as a client on the fly, and the
+consent screen lets you pick the workspaces and projects it reaches. Its
+access tokens last an hour, and Railway issues a refresh token only when the
+sign-in asks for `offline_access` with `prompt=consent`
+([Login & tokens](https://docs.railway.com/integrations/oauth/login-and-tokens)),
+so its `oauth` asks for `workspace:member` (the scope the server names) and
+`offline_access`, with `prompt=consent`. Its icon is the logo of the
+`railway` hook in agentrq/mesher-hooks, 48x48.
 
 #### Servers that take only an API key (`apiKey`)
 
