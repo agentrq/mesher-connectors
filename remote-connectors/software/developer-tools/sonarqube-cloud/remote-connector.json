@@ -1,0 +1,24 @@
+{
+  "url": "https://api.sonarcloud.io/mcp",
+  "group": "software",
+  "category": "developer-tools",
+  "name": "sonarqube-cloud",
+  "title": "SonarQube Cloud (EU)",
+  "description": "Projects, issues, quality gates, measures, coverage, duplications, security hotspots, dependency risks and rules in SonarQube Cloud, for AI tools and agents. Sonar's own SonarQube Cloud-hosted MCP server, with its fixed subset of tools (no Sonar Vortex or SonarQube for IDE tools). This is the EU region (sonarcloud.io); organizations in the US region add SonarQube Cloud (US) instead, and those in the Australian region, in Advanced mode, add https://api.sonarqube.au/mcp. Connects with a SonarQube Cloud user token and acts with your permissions in each organization you belong to (name the organization in your prompt); it can change an issue's status. Its OAuth sign-in admits only the clients Sonar approves, by client ID metadata document, which mesher does not send.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/sonarqube-cloud/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ],
+  "apiKey": {
+    "header": "Authorization",
+    "prefix": "Bearer ",
+    "label": "SonarQube Cloud user token",
+    "help": "In SonarQube Cloud: My account › Access Tokens › Personal Tokens › Generate Token, with an expiry; Sonar shows the token once. The Personal Tokens tab is only for users signed in with GitHub. A token works only in its own region, and one without an expiry is removed after 60 days unused.",
+    "docsUrl": "https://sonarcloud.io/account/access-tokens"
+  }
+}
