@@ -62,6 +62,7 @@ whose file has an `apiKey`: see below).
 | [`render`](remote-connectors/software/developer-tools/render/remote-connector.json) | software/developer-tools | `https://mcp.render.com/mcp` | Services, deploys, logs, metrics, Postgres and Key Value (API key) |
 | [`rootly`](remote-connectors/software/developer-tools/rootly/remote-connector.json) | software/developer-tools | `https://mcp.rootly.com/mcp` | Incidents, alerts, on-call, workflows, status pages |
 | [`sentry`](remote-connectors/software/developer-tools/sentry/remote-connector.json) | software/developer-tools | `https://mcp.sentry.dev/mcp` | Errors, performance, issue triage, projects |
+| [`supabase`](remote-connectors/software/developer-tools/supabase/remote-connector.json) | software/developer-tools | `https://mcp.supabase.com/mcp` | Tables, SQL, migrations, logs, Edge Functions, projects and branches |
 | [`google-workspace-search`](remote-connectors/software/search/google-workspace-search/remote-connector.json) | software/search | `https://workspacemcp.googleapis.com/mcp/v1self` | Search across Gmail, Drive, Calendar and Chat (Developer Preview) |
 | [`snyk-evo`](remote-connectors/software/security/snyk-evo/remote-connector.json) | software/security | `https://evo.snyk.io/mcp` | Evo by Snyk AI governance: read data, change policies |
 
@@ -112,8 +113,8 @@ enabled on the stack, Grafana Assistant, the stack URL at sign-in) and the
 other URLs (Rootly Code Mode and toolsets, Better Stack
 read-only, Grafana per-stack). Their icons are the vendors' own logos, 48x48.
 
-The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry` and `snyk-evo`
-servers are the vendors' own hosted MCP servers, and their authorization
+The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry`, `snyk-evo` and
+`supabase` servers are the vendors' own hosted MCP servers, and their authorization
 servers register clients on the fly, so they need no setup in mesher. GitHub
 registers no OAuth clients on the fly: `github`'s `oauth` asks for a client
 and its secret (a GitHub OAuth App with `<your mesher address>/oauth/callback`
