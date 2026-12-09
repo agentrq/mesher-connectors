@@ -9,6 +9,7 @@
     { "file": "remote-connectors/software/developer-tools/buildkite/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/checkly/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/circleci/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/cloudflare/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/datadog-eu/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/datadog/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/github/remote-connector.json" },
