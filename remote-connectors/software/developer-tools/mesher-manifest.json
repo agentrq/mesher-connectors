@@ -25,6 +25,8 @@
     { "file": "remote-connectors/software/developer-tools/pagerduty/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/render/remote-connector.json" },
     { "file": "remote-connectors/software/developer-tools/rootly/remote-connector.json" },
-    { "file": "remote-connectors/software/developer-tools/sentry/remote-connector.json" }
+    { "file": "remote-connectors/software/developer-tools/sentry/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/sonarqube-cloud-us/remote-connector.json" },
+    { "file": "remote-connectors/software/developer-tools/sonarqube-cloud/remote-connector.json" }
   ]
 }

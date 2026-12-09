@@ -62,6 +62,8 @@ whose file has an `apiKey`: see below).
 | [`render`](remote-connectors/software/developer-tools/render/remote-connector.json) | software/developer-tools | `https://mcp.render.com/mcp` | Services, deploys, logs, metrics, Postgres and Key Value (API key) |
 | [`rootly`](remote-connectors/software/developer-tools/rootly/remote-connector.json) | software/developer-tools | `https://mcp.rootly.com/mcp` | Incidents, alerts, on-call, workflows, status pages |
 | [`sentry`](remote-connectors/software/developer-tools/sentry/remote-connector.json) | software/developer-tools | `https://mcp.sentry.dev/mcp` | Errors, performance, issue triage, projects |
+| [`sonarqube-cloud-us`](remote-connectors/software/developer-tools/sonarqube-cloud-us/remote-connector.json) | software/developer-tools | `https://api.sonarqube.us/mcp` | SonarQube Cloud (US): the US region (API key) |
+| [`sonarqube-cloud`](remote-connectors/software/developer-tools/sonarqube-cloud/remote-connector.json) | software/developer-tools | `https://api.sonarcloud.io/mcp` | SonarQube Cloud (EU): projects, issues, quality gates, measures, security hotspots (API key; the AU region in its description) |
 | [`google-workspace-search`](remote-connectors/software/search/google-workspace-search/remote-connector.json) | software/search | `https://workspacemcp.googleapis.com/mcp/v1self` | Search across Gmail, Drive, Calendar and Chat (Developer Preview) |
 | [`snyk-evo`](remote-connectors/software/security/snyk-evo/remote-connector.json) | software/security | `https://evo.snyk.io/mcp` | Evo by Snyk AI governance: read data, change policies |
 
@@ -197,10 +199,12 @@ can use needs no key: leave `apiKey` out. A mesher host older than the
 one that reads `apiKey` (agentrq/mesher#80) refuses a file that has one and
 leaves just that server out of its list.
 
-The `checkly`, `hcp-terraform` and `render` servers take only a key. Each is
+The `checkly`, `hcp-terraform`, `render`, `sonarqube-cloud` and
+`sonarqube-cloud-us` servers take only a key. Each is
 the vendor's own hosted server, and none registers mesher as an OAuth client:
 Render and Checkly sign in only the AI clients they list (Checkly also
-takes client ID metadata documents, which mesher does not send), and HCP
+takes client ID metadata documents, which mesher does not send), SonarQube
+Cloud only clients Sonar approves by client ID metadata document, and HCP
 Terraform has no OAuth at all. Each sends the key as
 `Authorization: Bearer <key>`, and each file's link opens the page where
 the key is made, with the least access that works:
@@ -222,6 +226,15 @@ the key is made, with the least access that works:
   [API keys](https://www.checklyhq.com/docs/admin/creating-api-key/)): a
   service API key with the Read Only role (Read & Run to trigger checks), or
   on plans without service keys a user key, which acts with your role.
+- SonarQube Cloud
+  ([Cloud-hosted MCP server](https://docs.sonarsource.com/sonarqube-mcp-server/setup/sonarqube-cloud-hosted/),
+  [personal access tokens](https://docs.sonarsource.com/sonarqube-cloud/managing-your-account/managing-tokens/)):
+  a user token, which acts with your permissions; it belongs to one
+  region, so the EU (`sonarcloud.io`) and US (`sonarqube.us`) servers are
+  entries of their own, titled by region, and the Australian one
+  (`https://api.sonarqube.au/mcp`) is named in their descriptions, to add
+  by URL in Advanced mode. A wrong token is refused at `initialize` (403),
+  so the files need no key check.
 
 Render's server lists its tools for any key and refuses a wrong one only
 when a tool is called, so its file names a key check: `list_workspaces`,
@@ -233,7 +246,8 @@ key then fails at once with Render's "unauthorized" instead of on the
 first call (mesher#84 and later; an older mesher refuses the file and
 leaves Render out). Their icons are
 the vendors' own marks (Render's and HashiCorp's brand kits, Checkly's site
-logo), 48x48.
+logo; SonarQube Cloud's, from Simple Icons, as its hook in
+agentrq/mesher-hooks uses), 48x48.
 
 Every tool comes with:
 
