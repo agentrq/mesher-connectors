@@ -3,8 +3,8 @@
   "group": "software",
   "category": "developer-tools",
   "name": "datadog-eu",
-  "title": "Datadog (EU1)",
-  "description": "Query and retrieve observability insights from Datadog: metrics, logs, traces, monitors, dashboards, security signals and more. Datadog's own MCP Server, with its core tools; for product-specific tools, add the server by its URL with a toolsets query parameter (?toolsets=all for all generally available toolsets). This is the EU1 site (app.datadoghq.eu); US1 adds Datadog, and other sites add their own URL, as Datadog's description lists. Signs in with your Datadog account. An organization administrator must enable MCP Access in Organization Settings, and your role needs the MCP Read permission (MCP Write for tools that create or modify resources), which the Datadog Standard Role has by default, plus the permissions for the data you query.",
+  "title": "Datadog (EU)",
+  "description": "Query and retrieve observability insights from Datadog: metrics, logs, traces, monitors, dashboards, security signals and more. Datadog's own MCP Server, with its core tools; for product-specific tools, add the server by its URL with a toolsets query parameter (?toolsets=all for all generally available toolsets). This is the EU1 site (app.datadoghq.eu); US1 accounts add Datadog (US1) instead, and other sites, in Advanced mode, add their own URL, as Datadog (US1)'s description lists. Signs in with your Datadog account. An organization administrator must enable MCP Access in Organization Settings, and your role needs the MCP Read permission (MCP Write for tools that create or modify resources), which the Datadog Standard Role has by default, plus the permissions for the data you query.",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/datadog-eu/icon.png",
