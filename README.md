@@ -42,7 +42,7 @@ whose file has an `apiKey`: see below).
 | [`linear`](remote-connectors/productivity/project-management/linear/remote-connector.json) | productivity/project-management | `https://mcp.linear.app/mcp` | Issues, projects and comments |
 | [`betterstack`](remote-connectors/software/developer-tools/betterstack/remote-connector.json) | software/developer-tools | `https://mcp.betterstack.com` | Incidents, on-call, logs and telemetry |
 | [`buildkite`](remote-connectors/software/developer-tools/buildkite/remote-connector.json) | software/developer-tools | `https://mcp.buildkite.com/mcp` | Pipelines, builds, jobs, logs and Test Engine data |
-| [`checkly`](remote-connectors/software/developer-tools/checkly/remote-connector.json) | software/developer-tools | `https://api.checklyhq.com/mcp` | Checks, results, test sessions, incidents and status pages (API key) |
+| [`checkly`](remote-connectors/software/developer-tools/checkly/remote-connector.json) | software/developer-tools | `https://api.checklyhq.com/mcp` | Checks, results, test sessions, status pages and their incidents (API key) |
 | [`circleci`](remote-connectors/software/developer-tools/circleci/remote-connector.json) | software/developer-tools | `https://mcp.circleci.com/v1/mcp` | Pipeline runs, workflows, jobs, logs, test results and artifacts |
 | [`datadog-eu`](remote-connectors/software/developer-tools/datadog-eu/remote-connector.json) | software/developer-tools | `https://mcp.datadoghq.eu/v1/mcp` | Datadog (EU): the EU1 site |
 | [`datadog`](remote-connectors/software/developer-tools/datadog/remote-connector.json) | software/developer-tools | `https://mcp.datadoghq.com/v1/mcp` | Datadog (US1): metrics, logs, traces, monitors and dashboards (other sites in its description) |
@@ -187,16 +187,18 @@ Terraform has no OAuth at all. Each sends the key as
 the key is made, with the least access that works:
 
 - Render ([MCP server](https://render.com/docs/mcp-server),
-  [API keys](https://render.com/docs/api-keys)): a key scoped to one
-  workspace, with only the permissions you grant (Read only is enough to
-  look).
+  [API keys](https://render.com/docs/api-keys)): a new key, scoped to
+  one workspace, with only the permissions you grant (Read only is enough
+  to look); a classic key, made before scoped keys, reaches every
+  workspace you belong to with your role.
 - HCP Terraform
   ([remote MCP server](https://developer.hashicorp.com/terraform/mcp-server/deploy/remote-mcp),
   [API tokens](https://developer.hashicorp.com/terraform/cloud-docs/users-teams-organizations/api-tokens)):
   a team token reaches only its team's workspaces, a user token acts as you
   in all your organizations, and an organization token can't start runs.
-  The hosted server serves only organizations in the United States: HCP
-  Europe and Terraform Enterprise need HashiCorp's self-hosted server.
+  The hosted server serves only organizations in the United States, not
+  HCP Europe or Terraform Enterprise ones; for Terraform Enterprise,
+  HashiCorp points to its self-hosted server.
 - Checkly ([MCP setup](https://www.checklyhq.com/docs/ai/mcp-server/setup/),
   [API keys](https://www.checklyhq.com/docs/admin/creating-api-key/)): a
   service API key with the Read Only role (Read & Run to trigger checks), or

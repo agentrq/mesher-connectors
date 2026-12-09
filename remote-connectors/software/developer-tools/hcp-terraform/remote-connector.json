@@ -4,7 +4,7 @@
   "category": "developer-tools",
   "name": "hcp-terraform",
   "title": "HCP Terraform",
-  "description": "Workspaces, runs, variables and private registry modules in HCP Terraform, plus providers and modules from the public Terraform Registry, for AI tools and agents. HashiCorp's hosted Terraform MCP server (beta); connects with an HCP Terraform API token, offers no destructive operations, and serves only HCP Terraform organizations in the United States. HCP Europe and Terraform Enterprise organizations need HashiCorp's self-hosted Terraform MCP server instead.",
+  "description": "Workspaces, runs, variables and private registry modules in HCP Terraform, plus providers and modules from the public Terraform Registry, for AI tools and agents. HashiCorp's hosted Terraform MCP server (beta); connects with an HCP Terraform API token, offers no destructive operations, and serves only HCP Terraform organizations in the United States: it does not support HCP Europe or Terraform Enterprise organizations. For Terraform Enterprise, use HashiCorp's self-hosted Terraform MCP server.",
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/developer-tools/hcp-terraform/icon.png",
