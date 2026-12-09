@@ -54,6 +54,7 @@ whose file has an `apiKey`: see below).
 | [`honeycomb-eu`](remote-connectors/software/developer-tools/honeycomb-eu/remote-connector.json) | software/developer-tools | `https://mcp.eu1.honeycomb.io/mcp` | Honeycomb (EU): the EU region |
 | [`honeycomb`](remote-connectors/software/developer-tools/honeycomb/remote-connector.json) | software/developer-tools | `https://mcp.honeycomb.io/mcp` | Honeycomb (US): query and explore telemetry |
 | [`incident-io`](remote-connectors/software/developer-tools/incident-io/remote-connector.json) | software/developer-tools | `https://mcp.incident.io/mcp` | Incidents, alerts and on-call |
+| [`launchdarkly`](remote-connectors/software/developer-tools/launchdarkly/remote-connector.json) | software/developer-tools | `https://mcp.launchdarkly.com/mcp` | Feature flags, approvals, AgentControl configs, experiments, releases and observability |
 | [`netlify`](remote-connectors/software/developer-tools/netlify/remote-connector.json) | software/developer-tools | `https://mcp.netlify.com/mcp` | Netlify expertise and the Netlify CLI: deploys and projects |
 | [`newrelic-eu`](remote-connectors/software/developer-tools/newrelic-eu/remote-connector.json) | software/developer-tools | `https://mcp.eu.newrelic.com/mcp/` | New Relic (EU): the EU region |
 | [`newrelic`](remote-connectors/software/developer-tools/newrelic/remote-connector.json) | software/developer-tools | `https://mcp.newrelic.com/mcp/` | New Relic (US): NRQL, alerts and deployments (JP in its description) |
@@ -111,6 +112,13 @@ MCP and allows mesher's redirect domain; Grafana Cloud: the MCP server
 enabled on the stack, Grafana Assistant, the stack URL at sign-in) and the
 other URLs (Rootly Code Mode and toolsets, Better Stack
 read-only, Grafana per-stack). Their icons are the vendors' own logos, 48x48.
+
+The `launchdarkly` server is LaunchDarkly's own hosted MCP server
+([docs](https://launchdarkly.com/docs/home/getting-started/mcp-hosted)). Its authorization
+server registers clients on the fly, so the file needs no `oauth` key; it acts with the
+permissions of the member who signs in. It is not available on LaunchDarkly's EU instance or in
+federal environments, which LaunchDarkly points to its local server instead. Its icon is the
+LaunchDarkly mark from its documentation site, 48x48.
 
 The `atlassian`, `circleci`, `gitlab`, `linear`, `sentry` and `snyk-evo`
 servers are the vendors' own hosted MCP servers, and their authorization
