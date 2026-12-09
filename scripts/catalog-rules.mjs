@@ -160,13 +160,26 @@ export const REMOTE_OAUTH_TEXT_MAX_CHARS = 256
  * key, their limits, and the headers the host sets itself, so a key may not
  * be sent in them (compared ignoring case).
  */
-export const REMOTE_API_KEY_KEYS = new Set(['header', 'prefix', 'label', 'help', 'docsUrl', 'second'])
+export const REMOTE_API_KEY_KEYS = new Set(['header', 'prefix', 'label', 'help', 'docsUrl', 'second', 'check'])
 export const REMOTE_API_KEY_SECOND_KEYS = new Set(['header', 'prefix', 'label', 'help'])
 export const REMOTE_API_KEY_HEADER_MAX_CHARS = 64
 export const REMOTE_API_KEY_PREFIX_MAX_CHARS = 32
 export const REMOTE_API_KEY_LABEL_MAX_CHARS = 64
 export const REMOTE_API_KEY_HELP_MAX_CHARS = 512
 export const REMOTE_API_KEY_DOCS_URL_MAX_CHARS = 2048
+/**
+ * `remote_key.rs` and mesher-sdks' `key-check` rule: the keys of an
+ * `apiKey.check`, the longest tool name, and the most bytes its `arguments`
+ * take as JSON.
+ */
+export const REMOTE_API_KEY_CHECK_KEYS = new Set(['tool', 'arguments'])
+export const REMOTE_API_KEY_CHECK_TOOL_MAX_CHARS = 128
+export const REMOTE_API_KEY_CHECK_ARGUMENTS_MAX_BYTES = 4096
+/**
+ * The one repository whose remote files may name an `apiKey.check`: mesher
+ * calls that tool with a user's key, so only a file reviewed here chooses it.
+ */
+export const KEY_CHECK_REPO = 'agentrq/mesher-connectors'
 export const REMOTE_API_KEY_RESERVED_HEADERS = new Set([
   'host',
   'content-length',
@@ -835,17 +848,51 @@ function apiKeyText(raw, max) {
 }
 
 /**
+ * An `apiKey.check`, as `remote_key.rs` and mesher-sdks' `key-check` rule
+ * check it: a `tool` named as MCP recommends and optional `arguments`, an
+ * object short enough as JSON. A broken one makes the server refuse the whole
+ * file, whichever repository it is in.
+ */
+function apiKeyCheck(raw, path) {
+  const bad = (why) => fail(`${path}: "apiKey.check" ${why}`)
+  if (!isPlainObject(raw)) return bad('must be an object: {"tool": "<a read-only tool>"}.')
+  const unknown = Object.keys(raw).filter((key) => !REMOTE_API_KEY_CHECK_KEYS.has(key))
+  if (unknown.length > 0) return bad(`holds only "tool" and "arguments", not ${quoted(unknown)}.`)
+  const tool = raw.tool
+  if (typeof tool !== 'string' || tool.length > REMOTE_API_KEY_CHECK_TOOL_MAX_CHARS || !/^[A-Za-z0-9_.-]+$/.test(tool)) {
+    return bad(
+      `"tool" must be the tool's name on the server: 1 to ${REMOTE_API_KEY_CHECK_TOOL_MAX_CHARS} letters, digits, '_', '-' or '.'.`,
+    )
+  }
+  if (raw.arguments === undefined) return { ok: true }
+  if (!isPlainObject(raw.arguments)) return bad('"arguments" must be an object, or left out.')
+  const bytes = Buffer.byteLength(JSON.stringify(raw.arguments), 'utf8')
+  if (bytes > REMOTE_API_KEY_CHECK_ARGUMENTS_MAX_BYTES) {
+    return bad(`"arguments" take ${bytes} bytes as JSON, at most ${REMOTE_API_KEY_CHECK_ARGUMENTS_MAX_BYTES} are allowed.`)
+  }
+  return { ok: true }
+}
+
+/**
  * A remote file's optional `apiKey`, as `remote_file.rs` checks it: how to
  * send an API key in a header, for a hosted server that takes only a key and
  * no OAuth. It may name a `second` key, sent in another header, for a server
- * that takes two. A broken one makes the server refuse the whole file.
+ * that takes two, and a `check`, a read-only tool mesher calls when a key is
+ * saved. A broken one makes the server refuse the whole file.
+ *
+ * `apiKey` is the copy the catalog keeps: `check` only from a file in
+ * `repo` = {@link KEY_CHECK_REPO}, reviewed there; from any other repository
+ * it is dropped with a warning, so a third-party file cannot choose which
+ * tool is called with a user's key.
  */
-export function remoteApiKey(raw, path) {
-  if (!present(raw)) return { ok: true }
+export function remoteApiKey(raw, path, { repo = '' } = {}) {
+  if (!present(raw)) return { ok: true, warnings: [] }
   const bad = (why) => fail(`${path}: "apiKey" ${why}`)
   if (!isPlainObject(raw)) return bad('must be an object.')
   const unknown = Object.keys(raw).filter((key) => !REMOTE_API_KEY_KEYS.has(key))
-  if (unknown.length > 0) return bad(`holds only "header", "prefix", "label", "help", "docsUrl" and "second", not ${quoted(unknown)}.`)
+  if (unknown.length > 0) {
+    return bad(`holds only "header", "prefix", "label", "help", "docsUrl", "second" and "check", not ${quoted(unknown)}.`)
+  }
   const first = apiKeyHeader(raw, 'apiKey', path)
   if (!first.ok) return first
   if (!present(raw.docsUrl)) return bad('"docsUrl" is required: the https: page that says where to get the key.')
@@ -866,17 +913,31 @@ export function remoteApiKey(raw, path) {
     )
   }
   const second = raw.second
-  if (!present(second)) return { ok: true }
-  const badSecond = (why) => fail(`${path}: "apiKey.second" ${why}`)
-  if (!isPlainObject(second)) return badSecond('must be an object.')
-  const unknownSecond = Object.keys(second).filter((key) => !REMOTE_API_KEY_SECOND_KEYS.has(key))
-  if (unknownSecond.length > 0) return badSecond(`holds only "header", "prefix", "label" and "help", not ${quoted(unknownSecond)}.`)
-  const checked = apiKeyHeader(second, 'apiKey.second', path)
-  if (!checked.ok) return checked
-  if (second.header.toLowerCase() === raw.header.toLowerCase()) {
-    return badSecond(`"header" must differ from "apiKey" "header": both are ${JSON.stringify(raw.header)}, ignoring case.`)
+  if (present(second)) {
+    const badSecond = (why) => fail(`${path}: "apiKey.second" ${why}`)
+    if (!isPlainObject(second)) return badSecond('must be an object.')
+    const unknownSecond = Object.keys(second).filter((key) => !REMOTE_API_KEY_SECOND_KEYS.has(key))
+    if (unknownSecond.length > 0) return badSecond(`holds only "header", "prefix", "label" and "help", not ${quoted(unknownSecond)}.`)
+    const checked = apiKeyHeader(second, 'apiKey.second', path)
+    if (!checked.ok) return checked
+    if (second.header.toLowerCase() === raw.header.toLowerCase()) {
+      return badSecond(`"header" must differ from "apiKey" "header": both are ${JSON.stringify(raw.header)}, ignoring case.`)
+    }
   }
-  return { ok: true }
+  const { check, ...apiKey } = raw
+  if (!present(check)) return { ok: true, apiKey, warnings: [] }
+  const checked = apiKeyCheck(check, path)
+  if (!checked.ok) return checked
+  // GitHub names are case-insensitive.
+  if (repo.toLowerCase() === KEY_CHECK_REPO) return { ok: true, apiKey: { ...apiKey, check }, warnings: [] }
+  return {
+    ok: true,
+    apiKey,
+    warnings: [
+      `${path}: "apiKey.check" is dropped: mesher calls a key check with a user's key, so only a file reviewed in ` +
+        `${KEY_CHECK_REPO} may name one. Ask there to add it.`,
+    ],
+  }
 }
 
 /**
@@ -926,7 +987,7 @@ export function remoteIcons(raw, path) {
  * repository with the remote topic, or a file an index lists in `remotes`,
  * which has the same shape and rules.
  */
-export function parseRemoteFile(source, { path = REMOTE_FILE } = {}) {
+export function parseRemoteFile(source, { path = REMOTE_FILE, repo = '' } = {}) {
   if (source === null || source === undefined) return fail(`No ${path} in this repository.`)
 
   let doc
@@ -967,7 +1028,7 @@ export function parseRemoteFile(source, { path = REMOTE_FILE } = {}) {
   if (!icons.ok) return icons
   const oauth = remoteOAuth(doc.oauth, path)
   if (!oauth.ok) return oauth
-  const apiKey = remoteApiKey(doc.apiKey, path)
+  const apiKey = remoteApiKey(doc.apiKey, path, { repo })
   if (!apiKey.ok) return apiKey
   if (present(doc.oauth) && present(doc.apiKey)) {
     return fail(
@@ -976,7 +1037,7 @@ export function parseRemoteFile(source, { path = REMOTE_FILE } = {}) {
     )
   }
 
-  const warnings = []
+  const warnings = [...apiKey.warnings]
   const unknown = Object.keys(doc).filter((key) => !REMOTE_KEYS.has(key))
   if (unknown.length > 0) {
     warnings.push(`${path} has ${unknown.length > 1 ? 'keys' : 'a key'} the server refuses: ${quoted(unknown)}.`)
@@ -988,5 +1049,7 @@ export function parseRemoteFile(source, { path = REMOTE_FILE } = {}) {
     warnings,
     // As mesher writes it once parsed (`https://host` → `https://host/`): the row's `remotes` must match.
     remote: { url: parsed.href, group: filed.group, category: filed.category, name, title: title.text, description: description.text },
+    // Beside the row, which keeps its shape: `check` only from KEY_CHECK_REPO.
+    ...(apiKey.apiKey ? { apiKey: apiKey.apiKey } : {}),
   }
 }

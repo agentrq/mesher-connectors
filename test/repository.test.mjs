@@ -175,7 +175,11 @@ for (const dir of remotes) {
     const keys = Object.keys(file).filter((key) => key !== 'oauth' && key !== 'apiKey').sort()
     assert.deepEqual(keys, ['category', 'description', 'group', 'icons', 'name', 'title', 'url'])
     assert.deepEqual(remoteOAuth(file.oauth, remotePath(dir)), { ok: true }, 'oauth is one mesher takes')
-    assert.deepEqual(remoteApiKey(file.apiKey, remotePath(dir)), { ok: true }, 'apiKey is one mesher takes')
+    // Read as the catalog reads this repository's files: a `check` is kept.
+    const apiKey = remoteApiKey(file.apiKey, remotePath(dir), { repo: 'agentrq/mesher-connectors' })
+    assert.equal(apiKey.ok, true, apiKey.reason)
+    assert.deepEqual(apiKey.warnings, [], 'apiKey is one mesher takes')
+    assert.deepEqual(apiKey.apiKey, file.apiKey ?? undefined, 'apiKey is kept whole, check included')
     assert.ok(!(file.oauth && file.apiKey), 'oauth or apiKey, not both')
     assert.deepEqual(remoteIcons(file.icons, remotePath(dir)), { ok: true }, 'icons are ones mesher takes')
     // Most servers declare no icon of their own: the one beside the file, as
@@ -200,8 +204,16 @@ test('the README\'s apiKey examples are files mesher takes', () => {
   const blocks = [...read('README.md').matchAll(/```json\n("apiKey": \{[\s\S]*?\n\})\n```/g)].map((match) => match[1])
   assert.equal(blocks.length, 2, 'a bearer token and a pair of keys')
   const keys = blocks.map((block) => JSON.parse(`{${block}}`).apiKey)
-  for (const apiKey of keys) assert.deepEqual(remoteApiKey(apiKey, 'README.md'), { ok: true }, JSON.stringify(apiKey))
+  for (const apiKey of keys) {
+    const read = remoteApiKey(apiKey, 'README.md', { repo: 'agentrq/mesher-connectors' })
+    assert.deepEqual(read, { ok: true, apiKey, warnings: [] }, JSON.stringify(apiKey))
+  }
   assert.deepEqual([keys[0].header, keys[0].prefix, keys[0].second], ['Authorization', 'Bearer ', undefined])
+  assert.deepEqual(keys[0].check, { tool: 'list_monitors' }, 'the bearer example shows a key check')
+  // Elsewhere the same file loses its check, with a warning.
+  const elsewhere = remoteApiKey(keys[0], 'README.md', { repo: 'someone/servers' })
+  assert.equal(elsewhere.apiKey.check, undefined)
+  assert.equal(elsewhere.warnings.length, 1)
   assert.deepEqual([keys[1].header, keys[1].prefix, keys[1].second.header], ['X-Api-Key', undefined, 'X-App-Key'])
 })
 

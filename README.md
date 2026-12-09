@@ -132,7 +132,8 @@ how to send it, in `apiKey`. A server that takes a bearer token:
   "prefix": "Bearer ",
   "label": "Monitor API token",
   "help": "Account Settings › API Tokens. A read-only token is enough.",
-  "docsUrl": "https://docs.monitor.example/api/tokens/"
+  "docsUrl": "https://docs.monitor.example/api/tokens/",
+  "check": { "tool": "list_monitors" }
 }
 ```
 
@@ -171,6 +172,19 @@ A server that takes two keys, each in a header of its own, with no prefix:
 - `second` (optional): a second key for servers that take two. It holds
   `header`, `prefix`, `label` and `help`, with the same rules. Its header
   must differ from the first one (ignoring case).
+- `check` (optional, kept only in this repository's own files): a tool
+  mesher calls with a new key when it is saved, for a server that lists its
+  tools for any key and refuses a wrong one only at a tool call. `tool` is
+  its name on the server, 1 to 128 letters, digits, `_`, `-` or `.`;
+  `arguments` (optional) an object of at most 4096 bytes as JSON. Name a tool
+  that only reads. mesher calls it only when the server lists it and doesn't
+  mark it destructive; a result marked `isError`, or a 401 or 403, refuses
+  the key. Since it chooses which tool is called with a user's key, the
+  catalog keeps `check` only from files reviewed in
+  agentrq/mesher-connectors: in any other repository it is checked like the
+  rest (a broken one refuses the file) and then dropped, with a warning.
+  A mesher host older than the one that reads it (agentrq/mesher#84)
+  refuses a file that has one.
 - No other key, in `apiKey` or in `second`.
 
 A file gives `apiKey` or `oauth`, never both. A server whose OAuth mesher

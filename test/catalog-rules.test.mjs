@@ -38,6 +38,9 @@ import {
   REMOTE_OAUTH_MAX_PARAMS,
   REMOTE_OAUTH_MAX_SCOPES,
   REMOTE_OAUTH_TEXT_MAX_CHARS,
+  REMOTE_API_KEY_CHECK_ARGUMENTS_MAX_BYTES,
+  REMOTE_API_KEY_CHECK_KEYS,
+  REMOTE_API_KEY_CHECK_TOOL_MAX_CHARS,
   REMOTE_API_KEY_DOCS_URL_MAX_CHARS,
   REMOTE_API_KEY_HEADER_MAX_CHARS,
   REMOTE_API_KEY_HELP_MAX_CHARS,
@@ -56,6 +59,7 @@ import {
   parseManifest,
   parseRemoteFile,
   remoteApiKey,
+  KEY_CHECK_REPO,
   REMOTE_ICON_KEYS,
   REMOTE_ICONS_MAX,
   REMOTE_ICON_SRC_MAX_CHARS,
@@ -629,11 +633,14 @@ test('a remote file may say how to send an API key, as mesher reads its apiKey',
   assert.equal(parsed.ok, true, parsed.reason)
   assert.deepEqual(parsed.warnings.filter((w) => /refuses/.test(w)), [])
   assert.equal('apiKey' in parsed.remote, false, 'the row keeps its shape')
-  assert.deepEqual(remoteApiKey(apiKey, 'x.json'), { ok: true })
+  assert.deepEqual(remoteApiKey(apiKey, 'x.json'), { ok: true, apiKey, warnings: [] })
+  assert.deepEqual(remoteApiKey(undefined, 'x.json'), { ok: true, warnings: [] })
+  assert.deepEqual(parsed.apiKey, apiKey, 'the copy sits beside the row')
+  assert.equal('apiKey' in parseRemoteFile(remoteDoc()), false)
   assert.equal(parseRemoteFile(remoteDoc({ apiKey: null })).ok, true)
   assert.equal(parseRemoteFile(remoteDoc({ apiKey: null, oauth: {} })).ok, true, 'a null apiKey is not given')
   assert.equal(parseRemoteFile(remoteDoc({ apiKey, oauth: null })).ok, true, 'a null oauth is not given')
-  assert.deepEqual([...REMOTE_API_KEY_KEYS], ['header', 'prefix', 'label', 'help', 'docsUrl', 'second'])
+  assert.deepEqual([...REMOTE_API_KEY_KEYS], ['header', 'prefix', 'label', 'help', 'docsUrl', 'second', 'check'])
   assert.deepEqual([...REMOTE_API_KEY_SECOND_KEYS], ['header', 'prefix', 'label', 'help'])
   assert.deepEqual(
     [...REMOTE_API_KEY_RESERVED_HEADERS],
@@ -666,7 +673,7 @@ test('a remote file may say how to send an API key, as mesher reads its apiKey',
   const cases = [
     ['x', /"apiKey" must be an object\.$/],
     [[], /"apiKey" must be an object\.$/],
-    [apiKeyDoc({ headers: 'x', docs: 'y' }), /"apiKey" holds only "header", "prefix", "label", "help", "docsUrl" and "second", not "headers", "docs"\.$/],
+    [apiKeyDoc({ headers: 'x', docs: 'y' }), /"apiKey" holds only "header", "prefix", "label", "help", "docsUrl", "second" and "check", not "headers", "docs"\.$/],
     [apiKeyDoc({ header: undefined }), /"apiKey" "header" is required: the name of the HTTP header the key is sent in\.$/],
     [apiKeyDoc({ header: null }), /"apiKey" "header" is required/],
     [apiKeyDoc({ header: 7 }), /"apiKey" "header" 7 is not a header name: 1 to 64 characters, each a letter, a digit or one of !#\$%&'\*\+-\.\^_`\|~\.$/],
@@ -732,6 +739,87 @@ test('a remote file may say how to send an API key, as mesher reads its apiKey',
       assert.match(reason(apiKeyDoc({ header: name })), new RegExp(`"apiKey" "header" may not be "${name}": mesher sets that header itself\\.$`), name)
     }
   }
+})
+
+test('an apiKey.check is kept only from a file reviewed in agentrq/mesher-connectors', () => {
+  const check = { tool: 'list_workspaces', arguments: { limit: 1 } }
+  const apiKey = apiKeyDoc({ prefix: 'Bearer ', check })
+  const own = parseRemoteFile(remoteDoc({ apiKey }), { repo: KEY_CHECK_REPO })
+  assert.equal(own.ok, true, own.reason)
+  assert.deepEqual(own.apiKey, apiKey, 'the check is copied')
+  assert.deepEqual(own.warnings.filter((w) => /check/.test(w)), [])
+  assert.equal('apiKey' in own.remote, false, 'the row keeps its shape')
+  // GitHub names are case-insensitive.
+  assert.deepEqual(remoteApiKey(apiKey, 'x.json', { repo: 'AgentRQ/Mesher-Connectors' }).apiKey.check, check)
+  assert.equal(KEY_CHECK_REPO, 'agentrq/mesher-connectors')
+
+  const { check: _, ...withoutCheck } = apiKey
+  for (const repo of ['someone/their-servers', 'agentrq/mesher-connectors-fork', 'agentrq/mesher', '']) {
+    const other = parseRemoteFile(remoteDoc({ apiKey }), { path: 'servers/x.json', repo })
+    assert.equal(other.ok, true, `${repo}: ${other.reason}`)
+    assert.deepEqual(other.apiKey, withoutCheck, `${repo}: the check is dropped`)
+    assert.deepEqual(
+      other.warnings.filter((w) => /check/.test(w)),
+      [
+        'servers/x.json: "apiKey.check" is dropped: mesher calls a key check with a user\'s key, so only a file reviewed in ' +
+          'agentrq/mesher-connectors may name one. Ask there to add it.',
+      ],
+      repo,
+    )
+  }
+  // A null check is no check, anywhere.
+  const none = remoteApiKey(apiKeyDoc({ check: null }), 'x.json', { repo: 'someone/else' })
+  assert.deepEqual(none, { ok: true, apiKey: withoutCheckOf(apiKeyDoc({ check: null })), warnings: [] })
+})
+
+/** `apiKey` without its `check`. */
+function withoutCheckOf({ check: _, ...rest }) {
+  return rest
+}
+
+test('an apiKey.check follows mesher-sdks\' key-check limits, in any repository', () => {
+  const ok = (check) => {
+    for (const repo of [KEY_CHECK_REPO, 'someone/else']) {
+      const result = remoteApiKey(apiKeyDoc({ check }), 'x.json', { repo })
+      assert.equal(result.ok, true, `${JSON.stringify(check).slice(0, 80)}: ${result.reason}`)
+    }
+  }
+  ok({ tool: 't'.repeat(REMOTE_API_KEY_CHECK_TOOL_MAX_CHARS) })
+  ok({ tool: 'Aa0_.-' })
+  ok({ tool: 'whoami', arguments: {} })
+  // 4096 bytes exactly: {"a":"…"} is 8 bytes around the value.
+  ok({ tool: 'whoami', arguments: { a: 'x'.repeat(REMOTE_API_KEY_CHECK_ARGUMENTS_MAX_BYTES - 8) } })
+  assert.deepEqual([...REMOTE_API_KEY_CHECK_KEYS], ['tool', 'arguments'])
+  assert.equal(REMOTE_API_KEY_CHECK_TOOL_MAX_CHARS, 128)
+  assert.equal(REMOTE_API_KEY_CHECK_ARGUMENTS_MAX_BYTES, 4096)
+
+  const reason = (check, repo = 'someone/else') => remoteApiKey(apiKeyDoc({ check }), 'x.json', { repo }).reason
+  const tool = /"apiKey\.check" "tool" must be the tool's name on the server: 1 to 128 letters, digits, '_', '-' or '\.'\.$/
+  const cases = [
+    ['list_workspaces', /"apiKey\.check" must be an object: \{"tool": "<a read-only tool>"\}\.$/],
+    [[], /"apiKey\.check" must be an object/],
+    [{ tool: 'a', args: {} }, /"apiKey\.check" holds only "tool" and "arguments", not "args"\.$/],
+    [{}, tool],
+    [{ tool: '' }, tool],
+    [{ tool: 7 }, tool],
+    [{ tool: 't'.repeat(REMOTE_API_KEY_CHECK_TOOL_MAX_CHARS + 1) }, tool],
+    [{ tool: 'list workspaces' }, tool],
+    [{ tool: 'list/workspaces' }, tool],
+    [{ tool: 'liste_é' }, tool],
+    [{ tool: 'a', arguments: null }, /"apiKey\.check" "arguments" must be an object, or left out\.$/],
+    [{ tool: 'a', arguments: [1] }, /"arguments" must be an object/],
+    [{ tool: 'a', arguments: 'x' }, /"arguments" must be an object/],
+    [{ tool: 'a', arguments: { a: 'x'.repeat(REMOTE_API_KEY_CHECK_ARGUMENTS_MAX_BYTES - 7) } }, /"apiKey\.check" "arguments" take 4097 bytes as JSON, at most 4096 are allowed\.$/],
+    // Bytes, not characters: é is two.
+    [{ tool: 'a', arguments: { a: 'é'.repeat(2045) } }, /take 4098 bytes/],
+  ]
+  for (const [check, expected] of cases) {
+    assert.match(reason(check), expected, JSON.stringify(check).slice(0, 80))
+    assert.match(reason(check, KEY_CHECK_REPO), expected, 'refused in this repository too')
+  }
+  // The whole file is refused, as mesher refuses it.
+  const parsed = parseRemoteFile(remoteDoc({ apiKey: apiKeyDoc({ check: { tool: '' } }) }), { repo: KEY_CHECK_REPO })
+  assert.equal(parsed.ok, false)
 })
 
 test('a remote file gives an apiKey or an oauth, not both', () => {

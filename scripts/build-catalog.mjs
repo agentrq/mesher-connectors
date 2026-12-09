@@ -369,7 +369,7 @@ export async function readConnectors(repo, fetchText) {
   const remoteSources = await fetchAll(remoteFiles)
   const remotes = []
   remoteFiles.forEach(({ path, filed }, i) => {
-    const parsed = parseRemoteFile(remoteSources[i], { path })
+    const parsed = parseRemoteFile(remoteSources[i], { path, repo: repo.fullName })
     const { name } = parsed.remote ?? {}
     const reason = !parsed.ok
       ? parsed.reason
@@ -568,7 +568,7 @@ export async function toEntry(repo, { fetchJson, fetchText }) {
   }
 
   if (repo.isRemote) {
-    const parsed = parseRemoteFile(await fetchText(rawUrl(repo, REMOTE_FILE)))
+    const parsed = parseRemoteFile(await fetchText(rawUrl(repo, REMOTE_FILE)), { repo: repo.fullName })
     if (!parsed.ok) return { ...repo, ok: false, warnings: [], reason: parsed.reason }
     return { ...repo, ok: true, remote: parsed.remote, connectors: [], bundles: [], warnings: [...parsed.warnings, ...repoWarnings(repo)] }
   }
