@@ -14,11 +14,13 @@ which adds it to each request after the request leaves the component.
 | [`google-vertex`](connectors/ai/ai/google-vertex) | Google sign-in (OAuth 2.0) | `generateContent`, `countTokens` (Gemini or Claude, token lists), `embed`, `generateImage` (Gemini or Imagen), `editImage`, `upscaleImage`, `speak` (Gemini TTS), `generateVideo` + `getVideo` (Veo), `chatCompletions` (partner and open models), `createClaudeMessage`, `models`, `batches`, `caches`, `tunings` |
 | [`google-vertex-key`](connectors/ai/ai/google-vertex-key) | `x-goog-api-key` | `generateContent` (Gemini on Vertex AI: text, or JSON matching a schema; files by `gs://` URI or base64, Google Search grounding, code execution, function calling, thinking), `countTokens`, `generateImage` (Gemini image models) |
 | [`openai`](connectors/ai/ai/openai) | `Authorization: Bearer` | `createResponse` (Responses API: text, or JSON matching a schema; reasoning effort), `createEmbeddings`, `moderate`, `listModels` |
+| [`openai-decisions`](connectors/ai/ai/openai-decisions) | `Authorization: Bearer` | OpenAI's Decisions API: `check` (probability a statement is true), `classify` (pick one choice), `score` (rate on ordered levels), `ask` (up to 400 typed questions in one call); text, conversations, JSON and images as input |
 | [`typesafe-jev`](connectors/ai/ai/typesafe-jev) | `Authorization: Bearer` | `check` (yes/no probability), `classify` (pick one option), `score` (grade on a rubric), `ask` (several typed questions in one call), `listModels` |
 
 The `aimodels` bundle in [mesher-manifest.json](mesher-manifest.json)
-installs the four API-key connectors at once (all but `google-vertex`, which
-signs in with Google).
+installs four API-key connectors at once: `anthropic`, `google-vertex-key`,
+`openai` and `typesafe-jev` (not `google-vertex`, which signs in with Google,
+nor `openai-decisions`).
 
 ### Remote MCP servers (`remote-connectors/`)
 
@@ -336,12 +338,12 @@ mesher anthropic tools createMessage -b '{"prompt":"Say hi"}'
 Inputs that every connector takes:
 
 - `default_model`: the model used when a call names none. If it is empty,
-  `anthropic` picks the newest Sonnet, `openai` picks the newest `gpt-N`, and
-  `typesafe-jev` uses `jev-latest`.
+  `anthropic` picks the newest Sonnet, `openai` picks the newest `gpt-N`,
+  `openai-decisions` uses `gpt-6-luna` and `typesafe-jev` uses `jev-latest`.
 - `base_url`: for a proxy or gateway. It must also be allowed in the
   manifest's `permissions.http.allow`.
 
-`openai` also takes `organization` and `project`.
+`openai` and `openai-decisions` also take `organization` and `project`.
 
 OpenAI is API-key only for now. "Sign in with ChatGPT" registers a client for
 each user and works only on its own local callback, so manifest OAuth can't
@@ -358,6 +360,7 @@ connectors/
     google-vertex/
     google-vertex-key/
     openai/
+    openai-decisions/
     typesafe-jev/
 remote-connectors/
   productivity/cloud-storage/         group productivity, category cloud-storage
