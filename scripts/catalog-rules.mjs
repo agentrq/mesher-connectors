@@ -98,7 +98,7 @@ export const GROUPS = new Map([
   ['sales-marketing', ['crm', 'marketing']],
   ['finance', ['payments', 'finance', 'crypto']],
   ['commerce', ['ecommerce', 'local-business', 'real-estate']],
-  ['ai', ['ai', 'video-audio', 'design', 'machine-learning']],
+  ['ai', ['ai', 'agent-orchestration', 'video-audio', 'design', 'machine-learning']],
   ['software', ['developer-tools', 'cloud-platforms', 'databases', 'security', 'search', 'iot']],
   ['data', ['government-legal', 'health', 'education', 'news']],
   ['travel', ['travel', 'entertainment']],
