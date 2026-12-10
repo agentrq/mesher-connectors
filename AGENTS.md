@@ -91,9 +91,10 @@ and durable: add an entry only when a future session needs to know it.
   RFC 9728 metadata at `/.well-known/oauth-protected-resource<path>`). Give
   it `oauth` (`scopes`, `extraAuthParams`, `clientSecretRequired`) when its
   authorization server registers no clients (Google) or its metadata lists
-  far more scopes than its tools need. A server with no OAuth that takes
-  only an API key can be added too, with `apiKey` (README, "Servers that
-  take only an API key"): `header` (required; 1 to 64 RFC 9110 token
+  far more scopes than its tools need. A server that takes an API key, with
+  no OAuth or beside it (`oauth` + `apiKey`: the user picks one way, OAuth
+  first; mesher#104 and later), gets `apiKey` (README, "Servers that take
+  an API key"): `header` (required; 1 to 64 RFC 9110 token
   characters; not a header mesher sets, such as `Host`, `Content-Type`,
   `Cookie`, `Accept` or `Mcp-Session-Id`, in any case), `prefix` (optional;
   1 to 32 printable ASCII, no leading space, must not end with a letter or

@@ -177,7 +177,6 @@ for (const dir of remotes) {
     assert.deepEqual(remoteOAuth(file.oauth, remotePath(dir)), { ok: true }, 'oauth is one mesher takes')
     // Read as the catalog reads this repository's files: a `check` is taken.
     assert.deepEqual(remoteApiKey(file.apiKey, remotePath(dir), { repo: 'agentrq/mesher-connectors' }), { ok: true }, 'apiKey is one mesher takes')
-    assert.ok(!(file.oauth && file.apiKey), 'oauth or apiKey, not both')
     assert.deepEqual(remoteIcons(file.icons, remotePath(dir)), { ok: true }, 'icons are ones mesher takes')
     // Most servers declare no icon of their own: the one beside the file, as
     // a connector's manifest points at its icon.svg.

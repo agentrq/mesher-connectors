@@ -150,7 +150,11 @@ servers register clients on the fly, so they need no setup in mesher. GitHub
 registers no OAuth clients on the fly: `github`'s `oauth` asks for a client
 and its secret (a GitHub OAuth App with `<your mesher address>/oauth/callback`
 as its Authorization callback URL) and only the `repo` and `read:org` scopes
-its default toolsets use, not the ten GitHub's metadata lists. Cloudflare's
+its default toolsets use, not the ten GitHub's metadata lists. `github`
+also takes a key: a classic or fine-grained personal access token, sent as
+`Authorization: Bearer <token>`, for those who would rather not make an
+OAuth App (a wrong token is refused at `initialize`, so no key check).
+Cloudflare's
 server asks only for read access to your user and accounts (`user:read
 account:read`, its sign-in challenge); its consent screen lets you pick a
 broader access preset or edit the scopes. Their `icons` are
@@ -176,10 +180,11 @@ so its `oauth` asks for `workspace:member` (the scope the server names) and
 `offline_access`, with `prompt=consent`. Its icon is the logo of the
 `railway` hook in agentrq/mesher-hooks, 48x48.
 
-#### Servers that take only an API key (`apiKey`)
+#### Servers that take an API key (`apiKey`)
 
-Some hosted servers have no OAuth and take only an API key. Their file says
-how to send it, in `apiKey`. A server that takes a bearer token:
+Some hosted servers have no OAuth and take only an API key; others take a
+key beside their OAuth sign-in. Their file says how to send it, in `apiKey`.
+A server that takes a bearer token:
 
 ```json
 "apiKey": {
@@ -247,10 +252,13 @@ A server that takes two keys, each in a header of its own, with no prefix:
   (agentrq/mesher#84) refuses a file that has one.
 - No other key, in `apiKey` or in `second`.
 
-A file gives `apiKey` or `oauth`, never both. A server whose OAuth mesher
-can use needs no key: leave `apiKey` out. A mesher host older than the
-one that reads `apiKey` (agentrq/mesher#80) refuses a file that has one and
-leaves just that server out of its list.
+A file may give `apiKey` beside `oauth`, for a server that takes either: the
+user picks how to connect, the OAuth sign-in first, and each profile keeps
+one credential. Give a key only where it helps: a server whose OAuth mesher
+can use with no setup needs none. A mesher host older than the one that
+reads `apiKey` (agentrq/mesher#80) refuses a file that has one, and one
+older than the one that takes both (agentrq/mesher#104) refuses a file with
+`apiKey` and `oauth`; either leaves just that server out of its list.
 
 The `checkly`, `hcp-terraform`, `render`, `sonarqube-cloud` and
 `sonarqube-cloud-us` servers take only a key. Each is
@@ -492,9 +500,9 @@ A repository is listed when:
   `icons` (at least one a `data:` icon) and `instructions`; each remote file
   (`url` over https, `group`, `category`, `icons` (1 to 8, each an https: URL
   or a `data:image/` URI of at most 64 KiB), optional `name`, `title`,
-  `description`, and either `oauth` with `scopes`, `extraAuthParams` and
-  `clientSecretRequired` or `apiKey` as described under "Remote MCP
-  servers", not both) is filed as its index says. Every `data:` icon must
+  `description`, `oauth` with `scopes`, `extraAuthParams` and
+  `clientSecretRequired`, and `apiKey` as described under "Remote MCP
+  servers", either or both) is filed as its index says. Every `data:` icon must
   be a safe PNG or SVG, as the SDK checks it (`scripts/icon-rules.mjs`): at
   most 64 KiB; a PNG of 16 to 1024 pixels a side with correct CRCs and only
   drawing chunks; an SVG of plain XML shapes, with no scripts, event handlers,

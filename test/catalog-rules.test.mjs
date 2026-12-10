@@ -810,12 +810,12 @@ test('an apiKey.check follows mesher-sdks\' key-check limits, in any repository'
   assert.equal(parsed.ok, false)
 })
 
-test('a remote file gives an apiKey or an oauth, not both', () => {
-  assert.match(
-    parseRemoteFile(remoteDoc({ apiKey: apiKeyDoc(), oauth: {} })).reason,
-    /^remote-connector\.json: "apiKey" and "oauth" cannot both be given\. Give one of them: "oauth" for a server that signs in with OAuth, "apiKey" for one that takes only a key\.$/,
-  )
-  // Each is checked on its own first.
+test('a remote file may give an apiKey beside its oauth: the server takes either', () => {
+  // As mesher#104 reads it: the OAuth sign-in, preferred, or the key.
+  const both = parseRemoteFile(remoteDoc({ apiKey: apiKeyDoc(), oauth: { clientSecretRequired: true } }))
+  assert.equal(both.ok, true, both.reason)
+  assert.deepEqual(both.warnings.filter((w) => /refuses/.test(w)), [])
+  // Each is still checked on its own.
   assert.match(parseRemoteFile(remoteDoc({ apiKey: 'x', oauth: {} })).reason, /"apiKey" must be an object/)
   assert.match(parseRemoteFile(remoteDoc({ apiKey: apiKeyDoc(), oauth: 'x' })).reason, /"oauth" must be an object/)
 })
