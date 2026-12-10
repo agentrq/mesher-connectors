@@ -251,6 +251,7 @@ pub struct Check {
     model: Option<String>,
     prompt_cache_key: Option<String>,
     safety_identifier: Option<String>,
+    prompt_cache_mode: Option<CacheMode>,
 }
 
 #[derive(Debug, Serialize)]
@@ -279,7 +280,7 @@ pub fn check(
         model: input.model,
         prompt_cache_key: input.prompt_cache_key,
         safety_identifier: input.safety_identifier,
-        cache_mode: None,
+        cache_mode: input.prompt_cache_mode,
     };
     let question = Question::Predicate {
         instructions: input.question,
@@ -316,6 +317,7 @@ pub struct Classify {
     model: Option<String>,
     prompt_cache_key: Option<String>,
     safety_identifier: Option<String>,
+    prompt_cache_mode: Option<CacheMode>,
 }
 
 /// A choice as a bare value or as `{value, description}`.
@@ -368,7 +370,7 @@ pub fn classify(
         model: input.model,
         prompt_cache_key: input.prompt_cache_key,
         safety_identifier: input.safety_identifier,
-        cache_mode: None,
+        cache_mode: input.prompt_cache_mode,
     };
     let question = Question::Choice {
         instructions: input.question,
@@ -412,6 +414,7 @@ pub struct Score {
     model: Option<String>,
     prompt_cache_key: Option<String>,
     safety_identifier: Option<String>,
+    prompt_cache_mode: Option<CacheMode>,
 }
 
 /// A level as a bare label or as `{label, description}`.
@@ -465,7 +468,7 @@ pub fn score(
         model: input.model,
         prompt_cache_key: input.prompt_cache_key,
         safety_identifier: input.safety_identifier,
-        cache_mode: None,
+        cache_mode: input.prompt_cache_mode,
     };
     let question = Question::Score {
         instructions: input.question,

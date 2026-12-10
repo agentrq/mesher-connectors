@@ -18,8 +18,9 @@ which adds it to each request after the request leaves the component.
 | [`typesafe-jev`](connectors/ai/ai/typesafe-jev) | `Authorization: Bearer` | `check` (yes/no probability), `classify` (pick one option), `score` (grade on a rubric), `ask` (several typed questions in one call), `listModels` |
 
 The `aimodels` bundle in [mesher-manifest.json](mesher-manifest.json)
-installs the four API-key connectors at once (all but `google-vertex`, which
-signs in with Google).
+installs four API-key connectors at once: `anthropic`, `google-vertex-key`,
+`openai` and `typesafe-jev` (not `google-vertex`, which signs in with Google,
+nor `openai-decisions`).
 
 ### Remote MCP servers (`remote-connectors/`)
 

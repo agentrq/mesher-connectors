@@ -63,7 +63,7 @@ Every tool also returns `model` and `usage` (`inputTokens`, of which
   data.
 - **Images:** `image`, one image as base64 PNG, JPEG, WEBP or GIF (on the
   CLI `-f image=photo.png` reads the file); `imageUrls`, publicly reachable
-  `https://` URLs or `data:` URLs. No file ids. `detail` (`low`, `high`,
+  `http://` or `https://` URLs, or `data:` URLs. No file ids. `detail` (`low`, `high`,
   `auto`, `original`) applies to all of them.
 
 `json`, `image` and `imageUrls` go in one user message: after the text of a
@@ -80,10 +80,11 @@ own instructions.
 A repeated identical start of the input (at least 1,024 tokens, questions
 not counted) is read from cache at a discount; by default the cache ends at
 the end of the input. Keep the shared part first and identical, and set
-`promptCacheKey` (≤ 64 characters) to group calls. In `ask`, mark your own
-boundaries with `"prompt_cache_breakpoint": {"mode": "explicit"}` on text or
-image parts of input items and set `promptCacheMode` to `explicit` to use
-only those (no marks then means no caching). `usage.cachedTokens` shows
+`promptCacheKey` (≤ 64 characters) to group calls. To choose the boundary
+yourself, give `input` as items, mark text or image parts of them with
+`"prompt_cache_breakpoint": {"mode": "explicit"}` and set `promptCacheMode`
+to `explicit` (every tool takes it) to use only those marks (no marks then
+means no caching). `usage.cachedTokens` shows
 cache reads, `usage.cacheWriteTokens` writes.
 
 `safetyIdentifier` (≤ 128 characters) is an opaque id of your end user, such
@@ -120,8 +121,8 @@ mesher openai-decisions tools check -b '{"input":"Inspect the product in this ph
 ```
 
 ```json
-{"choice": "billing", "confidence": 0.97,
- "probabilities": [{"value": "billing", "probability": 0.97}, {"value": "technical", "probability": 0.01}, {"value": "shipping", "probability": 0.01}, {"value": "other", "probability": 0.01}],
+{"choice": "billing", "confidence": 0.93,
+ "probabilities": [{"value": "billing", "probability": 0.95}, {"value": "technical", "probability": 0.02}, {"value": "shipping", "probability": 0.01}, {"value": "other", "probability": 0.02}],
  "refused": false, "model": "gpt-6-luna",
  "usage": {"inputTokens": 88, "cachedTokens": 0, "cacheWriteTokens": 0, "outputTokens": 0, "reasoningTokens": 0, "totalTokens": 88}}
 ```
@@ -134,14 +135,14 @@ Bare values work too: `"choices": ["billing", "technical", "other"]`.
 {"input": "Export fails in Safari but works in Chrome.",
  "question": "How severe is this issue?",
  "levels": [
-   {"label": "cosmetic", "description": "Visual issue; the task can still be completed."},
-   {"label": "workaround", "description": "The task fails, but a workaround exists."},
-   {"label": "blocked", "description": "The task cannot be completed."}]}
+   {"label": "Cosmetic", "description": "Appearance only; no lost functionality."},
+   {"label": "Workaround available", "description": "A task fails, but another way works."},
+   {"label": "Fully blocked", "description": "A task fails with no workaround."}]}
 ```
 
 ```json
-{"score": 1.1, "confidence": 0.7,
- "probabilities": [{"label": "cosmetic", "value": 0, "probability": 0.1}, {"label": "workaround", "value": 1, "probability": 0.7}, {"label": "blocked", "value": 2, "probability": 0.2}],
+{"score": 1.1, "confidence": 0.55,
+ "probabilities": [{"label": "Cosmetic", "value": 0, "probability": 0.1}, {"label": "Workaround available", "value": 1, "probability": 0.7}, {"label": "Fully blocked", "value": 2, "probability": 0.2}],
  "refused": false, "model": "gpt-6-luna",
  "usage": {"inputTokens": 70, "cachedTokens": 0, "cacheWriteTokens": 0, "outputTokens": 0, "reasoningTokens": 0, "totalTokens": 70}}
 ```
@@ -167,7 +168,9 @@ Bare values work too: `"choices": ["billing", "technical", "other"]`.
  "usage": {"inputTokens": 131, "cachedTokens": 0, "cacheWriteTokens": 0, "outputTokens": 0, "reasoningTokens": 0, "totalTokens": 131}}
 ```
 
-The answers above are illustrations of the shape, not real model output.
+The `check`, `classify` and `score` answers are the ones OpenAI's guide and
+API reference show for these requests; the `ask` answers illustrate the
+shape. `confidence` is a field of its own, not the top probability.
 
 ## Errors
 

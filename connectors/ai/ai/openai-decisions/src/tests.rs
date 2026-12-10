@@ -786,6 +786,177 @@ fn unknown_fields_are_refused() {
 // ---- every tool ----
 
 #[test]
+fn every_tool_sends_the_prompt_cache_mode() {
+    let predicate = json!({ "type": "predicate", "name": null, "probability": 0.5 });
+    let choice = json!({ "type": "choice", "name": null, "choice": "a", "confidence": 0.5, "probabilities": [] });
+    let score = json!({ "type": "score", "name": null, "score": 0.5, "confidence": 0.5, "probabilities": [] });
+    let input = json!([{ "role": "user", "content": [
+        { "type": "input_text", "text": "Long policy…", "prompt_cache_breakpoint": { "mode": "explicit" } }
+    ] }]);
+    for (tool, base, answer) in [
+        ("check", json!({ "question": "q" }), &predicate),
+        (
+            "classify",
+            json!({ "question": "q", "choices": ["a", "b"] }),
+            &choice,
+        ),
+        (
+            "score",
+            json!({ "question": "q", "levels": ["lo", "hi"] }),
+            &score,
+        ),
+        (
+            "ask",
+            json!({ "questions": [{ "type": "predicate", "instructions": "q" }] }),
+            &predicate,
+        ),
+    ] {
+        for mode in ["implicit", "explicit"] {
+            let mut body = base.clone();
+            body["input"] = input.clone();
+            body["promptCacheMode"] = json!(mode);
+            let api_answer = decided(&json!([answer]));
+            let mut transport = FakeTransport::answering([(200, api_answer.as_str())]);
+            call(tool, &body, &mut transport).unwrap();
+            let sent = transport.body(0);
+            assert_eq!(
+                sent["prompt_cache_options"],
+                json!({ "mode": mode }),
+                "{tool}"
+            );
+            assert_eq!(sent["input"], input, "{tool}");
+        }
+    }
+}
+
+/// The API answer that `tool` turns into `output` (an answer, not a
+/// refusal): the answers as OpenAI sends them, and the usage nested again.
+fn api_answer_for(tool: &str, output: &Value) -> String {
+    let answers = if tool == "ask" {
+        output["answers"].clone()
+    } else {
+        let mut answer = output.as_object().unwrap().clone();
+        for field in ["refused", "model", "usage"] {
+            answer.remove(field);
+        }
+        let kind = match tool {
+            "check" => "predicate",
+            "classify" => "choice",
+            _ => "score",
+        };
+        answer.insert("type".into(), json!(kind));
+        answer.insert("name".into(), Value::Null);
+        json!([answer])
+    };
+    let usage = &output["usage"];
+    json!({
+        "model": output["model"],
+        "answers": answers,
+        "usage": {
+            "input_tokens": usage["inputTokens"],
+            "input_tokens_details": {
+                "cached_tokens": usage["cachedTokens"],
+                "cache_write_tokens": usage["cacheWriteTokens"]
+            },
+            "output_tokens": usage["outputTokens"],
+            "output_tokens_details": { "reasoning_tokens": usage["reasoningTokens"] },
+            "total_tokens": usage["totalTokens"]
+        }
+    })
+    .to_string()
+}
+
+/// Calls `tool` with `request`, OpenAI answering what makes `output`, and
+/// checks the tool returns exactly `output`.
+fn returns(tool: &str, request: &Value, output: &Value) {
+    let api_answer = api_answer_for(tool, output);
+    let mut transport = FakeTransport::answering([(200, api_answer.as_str())]);
+    let result = call(tool, request, &mut transport).unwrap();
+    assert_eq!(structured_of(&result), *output, "{tool}: {request}");
+}
+
+/// The manifest entry of `tool`.
+fn manifest_tool(tool: &str) -> Value {
+    let manifest: Value = serde_json::from_str(MANIFEST).unwrap();
+    manifest["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["name"] == tool)
+        .unwrap()
+        .clone()
+}
+
+/// The JSON blocks of the skill's `## <tool>` section: the request, then
+/// the response.
+fn skill_examples(tool: &str) -> Vec<Value> {
+    let contents: Value = serde_json::from_str(
+        &OpenAiDecisions::skills()
+            .read("skill://openai-decisions/SKILL.md")
+            .expect("the skill"),
+    )
+    .unwrap();
+    let skill = contents[0]["text"].as_str().unwrap();
+    let section = skill
+        .split("\n## ")
+        .find(|section| section.starts_with(&format!("{tool}\n")))
+        .unwrap();
+    section
+        .split("```json\n")
+        .skip(1)
+        .map(|block| serde_json::from_str(block.split("```").next().unwrap()).unwrap())
+        .collect()
+}
+
+#[test]
+fn the_skill_and_manifest_examples_are_what_the_tools_take_and_give() {
+    for tool in ["check", "classify", "score", "ask"] {
+        let entry = manifest_tool(tool);
+        returns(
+            tool,
+            &entry["inputSchema"]["examples"][0],
+            &entry["outputSchema"]["examples"][0],
+        );
+        let [request, response] = skill_examples(tool).try_into().unwrap();
+        returns(tool, &request, &response);
+    }
+}
+
+/// OpenAI's Decisions guide answers the classify ("I was charged twice for
+/// my order.") and score ("Export fails in Safari but works in Chrome.")
+/// requests the examples use with these numbers; `confidence` is its own
+/// field, not the top probability.
+#[test]
+fn the_classify_and_score_examples_are_openais_documented_answers() {
+    let classify = json!({
+        "choice": "billing", "confidence": 0.93,
+        "probabilities": [
+            { "value": "billing", "probability": 0.95 },
+            { "value": "technical", "probability": 0.02 },
+            { "value": "shipping", "probability": 0.01 },
+            { "value": "other", "probability": 0.02 }
+        ]
+    });
+    let score = json!({
+        "score": 1.1, "confidence": 0.55,
+        "probabilities": [
+            { "label": "Cosmetic", "value": 0, "probability": 0.1 },
+            { "label": "Workaround available", "value": 1, "probability": 0.7 },
+            { "label": "Fully blocked", "value": 2, "probability": 0.2 }
+        ]
+    });
+    for (tool, documented) in [("classify", classify), ("score", score)] {
+        let manifest = manifest_tool(tool)["outputSchema"]["examples"][0].clone();
+        let skill = skill_examples(tool)[1].clone();
+        for example in [manifest, skill] {
+            for (field, value) in documented.as_object().unwrap() {
+                assert_eq!(&example[field], value, "{tool}.{field}");
+            }
+        }
+    }
+}
+
+#[test]
 fn a_body_that_does_not_fit_is_refused() {
     for tool in ["check", "classify", "score", "ask"] {
         let message = refused(tool, &json!({ "input": "x", "extra": 1 }));
@@ -871,6 +1042,11 @@ fn ships_its_skill_and_a_complete_manifest() {
         assert!(name.parse::<Tool>().is_ok(), "{name}");
         assert!(tool["outputSchema"]["examples"].is_array(), "{name}");
         assert_eq!(tool["annotations"]["readOnlyHint"], true, "{name}");
+        assert_eq!(
+            tool["inputSchema"]["properties"]["promptCacheMode"]["enum"],
+            json!(["implicit", "explicit"]),
+            "{name}"
+        );
         assert!(skill.contains(&format!("## {name}")), "{name}");
     }
 }

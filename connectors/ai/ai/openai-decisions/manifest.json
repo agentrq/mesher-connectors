@@ -195,6 +195,14 @@
             "examples": [
               "user-7f3a9c"
             ]
+          },
+          "promptCacheMode": {
+            "type": "string",
+            "enum": [
+              "implicit",
+              "explicit"
+            ],
+            "description": "implicit (default): OpenAI caches up to the end of the shared input; explicit: only at the prompt_cache_breakpoint {mode: explicit} parts you put in input items"
           }
         },
         "required": [
@@ -460,6 +468,14 @@
             "examples": [
               "user-7f3a9c"
             ]
+          },
+          "promptCacheMode": {
+            "type": "string",
+            "enum": [
+              "implicit",
+              "explicit"
+            ],
+            "description": "implicit (default): OpenAI caches up to the end of the shared input; explicit: only at the prompt_cache_breakpoint {mode: explicit} parts you put in input items"
           }
         },
         "required": [
@@ -581,15 +597,15 @@
         "examples": [
           {
             "choice": "billing",
-            "confidence": 0.97,
+            "confidence": 0.93,
             "probabilities": [
               {
                 "value": "billing",
-                "probability": 0.97
+                "probability": 0.95
               },
               {
                 "value": "technical",
-                "probability": 0.01
+                "probability": 0.02
               },
               {
                 "value": "shipping",
@@ -597,7 +613,7 @@
               },
               {
                 "value": "other",
-                "probability": 0.01
+                "probability": 0.02
               }
             ],
             "refused": false,
@@ -781,6 +797,14 @@
             "examples": [
               "user-7f3a9c"
             ]
+          },
+          "promptCacheMode": {
+            "type": "string",
+            "enum": [
+              "implicit",
+              "explicit"
+            ],
+            "description": "implicit (default): OpenAI caches up to the end of the shared input; explicit: only at the prompt_cache_breakpoint {mode: explicit} parts you put in input items"
           }
         },
         "required": [
@@ -794,16 +818,16 @@
             "question": "How severe is this issue?",
             "levels": [
               {
-                "label": "cosmetic",
-                "description": "Visual issue; the task can still be completed."
+                "label": "Cosmetic",
+                "description": "Appearance only; no lost functionality."
               },
               {
-                "label": "workaround",
-                "description": "The task fails, but a workaround exists."
+                "label": "Workaround available",
+                "description": "A task fails, but another way works."
               },
               {
-                "label": "blocked",
-                "description": "The task cannot be completed."
+                "label": "Fully blocked",
+                "description": "A task fails with no workaround."
               }
             ]
           }
@@ -898,20 +922,20 @@
         "examples": [
           {
             "score": 1.1,
-            "confidence": 0.7,
+            "confidence": 0.55,
             "probabilities": [
               {
-                "label": "cosmetic",
+                "label": "Cosmetic",
                 "value": 0,
                 "probability": 0.1
               },
               {
-                "label": "workaround",
+                "label": "Workaround available",
                 "value": 1,
                 "probability": 0.7
               },
               {
-                "label": "blocked",
+                "label": "Fully blocked",
                 "value": 2,
                 "probability": 0.2
               }
