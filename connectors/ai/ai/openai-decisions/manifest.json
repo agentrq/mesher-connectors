@@ -1,0 +1,1328 @@
+{
+  "$schema": "https://mesher.sh/schemas/manifest/v1.json",
+  "manifestVersion": 1,
+  "mcpVersion": "2026-07-28",
+  "name": "openai-decisions",
+  "group": "ai",
+  "category": "ai",
+  "title": "OpenAI Decisions",
+  "version": "0.1.0",
+  "description": "OpenAI's Decisions API through your API key: typed answers about text, JSON, images and conversations, as the probability that a statement is true, a pick among your choices, or a score on your levels.",
+  "websiteUrl": "https://developers.openai.com/api/docs/guides/decisions",
+  "instructions": "The Decisions API answers typed questions about an input with numbers, not prose, about 10x faster than the Responses API. check gives the probability that a statement is true; classify picks one of your choices with each choice's probability; score rates on 2 to 10 ordered levels; ask sends up to 400 of these questions about one input in a single call. The input is text, or messages and tool calls with their outputs; json adds structured data and image or imageUrls add pictures (http(s) or data: URLs; CLI: -f image=photo.png). Decide with thresholds you set from labelled examples (for example, act when probability > 0.8); a refused answer has refused true. Keep a long shared input identical across calls (and set promptCacheKey) to get prompt-cache discounts. Every tool returns structured JSON matching its outputSchema, so a workflow can branch on it. Worked examples, request and response for every tool, are in the skill skill://openai-decisions/openai-decisions/SKILL.md (MCP skills/get or resources/read; CLI: mesher skills export openai-decisions); read it before the first call.",
+  "icons": [
+    {
+      "src": "data:image/svg+xml;base64,PHN2ZyByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+T3BlbkFJPC90aXRsZT48cGF0aCBmaWxsPSIjNDEyOTkxIiBkPSJNMjIuMjgxOSA5LjgyMTFhNS45ODQ3IDUuOTg0NyAwIDAgMC0uNTE1Ny00LjkxMDggNi4wNDYyIDYuMDQ2MiAwIDAgMC02LjUwOTgtMi45QTYuMDY1MSA2LjA2NTEgMCAwIDAgNC45ODA3IDQuMTgxOGE1Ljk4NDcgNS45ODQ3IDAgMCAwLTMuOTk3NyAyLjkgNi4wNDYyIDYuMDQ2MiAwIDAgMCAuNzQyNyA3LjA5NjYgNS45OCA1Ljk4IDAgMCAwIC41MTEgNC45MTA3IDYuMDUxIDYuMDUxIDAgMCAwIDYuNTE0NiAyLjkwMDFBNS45ODQ3IDUuOTg0NyAwIDAgMCAxMy4yNTk5IDI0YTYuMDU1NyA2LjA1NTcgMCAwIDAgNS43NzE4LTQuMjA1OCA1Ljk4OTQgNS45ODk0IDAgMCAwIDMuOTk3Ny0yLjkwMDEgNi4wNTU3IDYuMDU1NyAwIDAgMC0uNzQ3NS03LjA3Mjl6bS05LjAyMiAxMi42MDgxYTQuNDc1NSA0LjQ3NTUgMCAwIDEtMi44NzY0LTEuMDQwOGwuMTQxOS0uMDgwNCA0Ljc3ODMtMi43NTgyYS43OTQ4Ljc5NDggMCAwIDAgLjM5MjctLjY4MTN2LTYuNzM2OWwyLjAyIDEuMTY4NmEuMDcxLjA3MSAwIDAgMSAuMDM4LjA1MnY1LjU4MjZhNC41MDQgNC41MDQgMCAwIDEtNC40OTQ1IDQuNDk0NHptLTkuNjYwNy00LjEyNTRhNC40NzA4IDQuNDcwOCAwIDAgMS0uNTM0Ni0zLjAxMzdsLjE0Mi4wODUyIDQuNzgzIDIuNzU4MmEuNzcxMi43NzEyIDAgMCAwIC43ODA2IDBsNS44NDI4LTMuMzY4NXYyLjMzMjRhLjA4MDQuMDgwNCAwIDAgMS0uMDMzMi4wNjE1TDkuNzQgMTkuOTUwMmE0LjQ5OTIgNC40OTkyIDAgMCAxLTYuMTQwOC0xLjY0NjR6TTIuMzQwOCA3Ljg5NTZhNC40ODUgNC40ODUgMCAwIDEgMi4zNjU1LTEuOTcyOFYxMS42YS43NjY0Ljc2NjQgMCAwIDAgLjM4NzkuNjc2NWw1LjgxNDQgMy4zNTQzLTIuMDIwMSAxLjE2ODVhLjA3NTcuMDc1NyAwIDAgMS0uMDcxIDBsLTQuODMwMy0yLjc4NjVBNC41MDQgNC41MDQgMCAwIDEgMi4zNDA4IDcuODcyem0xNi41OTYzIDMuODU1OEwxMy4xMDM4IDguMzY0IDE1LjExOTIgNy4yYS4wNzU3LjA3NTcgMCAwIDEgLjA3MSAwbDQuODMwMyAyLjc5MTNhNC40OTQ0IDQuNDk0NCAwIDAgMS0uNjc2NSA4LjEwNDJ2LTUuNjc3MmEuNzkuNzkgMCAwIDAtLjQwNy0uNjY3em0yLjAxMDctMy4wMjMxbC0uMTQyLS4wODUyLTQuNzczNS0yLjc4MThhLjc3NTkuNzc1OSAwIDAgMC0uNzg1NCAwTDkuNDA5IDkuMjI5N1Y2Ljg5NzRhLjA2NjIuMDY2MiAwIDAgMSAuMDI4NC0uMDYxNWw0LjgzMDMtMi43ODY2YTQuNDk5MiA0LjQ5OTIgMCAwIDEgNi42ODAyIDQuNjZ6TTguMzA2NSAxMi44NjNsLTIuMDItMS4xNjM4YS4wODA0LjA4MDQgMCAwIDEtLjAzOC0uMDU2N1Y2LjA3NDJhNC40OTkyIDQuNDk5MiAwIDAgMSA3LjM3NTctMy40NTM3bC0uMTQyLjA4MDVMOC43MDQgNS40NTlhLjc5NDguNzk0OCAwIDAgMC0uMzkyNy42ODEzem0xLjA5NzYtMi4zNjU0bDIuNjAyLTEuNDk5OCAyLjYwNjkgMS40OTk4djIuOTk5NGwtMi41OTc0IDEuNDk5Ny0yLjYwNjctMS40OTk3WiIvPjwvc3ZnPg==",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
+  "skills": true,
+  "auth": {
+    "required": true,
+    "schemes": [
+      {
+        "type": "bearer"
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "name": "default_model",
+      "title": "Default model",
+      "description": "Model used when a call names none; empty: gpt-6-luna",
+      "type": "string"
+    },
+    {
+      "name": "organization",
+      "title": "Organization",
+      "description": "OpenAI organization id (org-…), when your key belongs to several",
+      "type": "string"
+    },
+    {
+      "name": "project",
+      "title": "Project",
+      "description": "OpenAI project id (proj_…), to bill a project",
+      "type": "string"
+    },
+    {
+      "name": "base_url",
+      "title": "API base URL",
+      "description": "Where the API is; it must be allowed below",
+      "type": "string",
+      "default": "https://api.openai.com/v1"
+    }
+  ],
+  "permissions": {
+    "http": {
+      "allow": [
+        "https://api.openai.com"
+      ]
+    }
+  },
+  "limits": {
+    "timeoutMs": 120000,
+    "cli": {
+      "timeoutMs": 120000
+    }
+  },
+  "tools": [
+    {
+      "name": "check",
+      "title": "Check a statement",
+      "description": "The probability (0 to 1) that a statement about the input is true (a predicate question).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": [
+              "string",
+              "array"
+            ],
+            "description": "The condition to check, stated about the input; text, or 1–16,384 parts to give this question its own images or JSON",
+            "items": {
+              "type": "object",
+              "description": "{type: input_text, text}, {type: input_image, image_url, detail?} or {type: input_json, data}",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "input_text",
+                    "input_image",
+                    "input_json"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "minItems": 1,
+            "examples": [
+              "Does the customer report a damaged item?"
+            ]
+          },
+          "input": {
+            "type": [
+              "string",
+              "array"
+            ],
+            "description": "The evidence: text, or an ordered array of messages ({role: user|developer|system|assistant, content}), function_call / function_call_output and custom_tool_call / custom_tool_call_output items, as the Decisions API takes them",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              "The package arrived with a broken screen."
+            ]
+          },
+          "json": {
+            "type": [
+              "object",
+              "array"
+            ],
+            "description": "Structured evidence (a JSON object or an array of objects, up to 256 KiB), sent as an input_json part of a user message",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              {
+                "ticket": {
+                  "body": "Please refund the duplicate charge."
+                },
+                "order": {
+                  "charges": [
+                    49,
+                    49
+                  ]
+                }
+              }
+            ]
+          },
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "contentEncoding": "base64",
+            "description": "One image as base64 PNG, JPEG, WEBP or GIF (or a data: URL), sent as an input_image part (CLI: -f image=photo.png)",
+            "examples": [
+              "iVBORw0KGgoAAAANSUhEUgAAAoAAAAHgCAIAAAC6s0uz…"
+            ]
+          },
+          "imageUrls": {
+            "type": "array",
+            "description": "Images by publicly reachable http(s) URL or base64 data: URL (file ids are not taken)",
+            "items": {
+              "type": "string",
+              "pattern": "^(data:|https?://)"
+            },
+            "examples": [
+              [
+                "https://example.com/photos/package.jpg"
+              ]
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "low",
+              "high",
+              "auto",
+              "original"
+            ],
+            "description": "How closely the model looks at image and imageUrls; default auto"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model; default: the default_model input, else gpt-6-luna (the only model the Decisions API takes today)",
+            "examples": [
+              "gpt-6-luna"
+            ]
+          },
+          "promptCacheKey": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Partitions prompt-cache reuse by your own key (a shared input of 1,024+ tokens is cached)",
+            "examples": [
+              "support-policy-v3"
+            ]
+          },
+          "safetyIdentifier": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "An opaque id of your end user (a hash, never an email), for OpenAI's abuse detection",
+            "examples": [
+              "user-7f3a9c"
+            ]
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "input": "The package arrived with a broken screen.",
+            "question": "Does the customer report a damaged item?"
+          },
+          {
+            "input": "Inspect the product in this photo.",
+            "image": "iVBORw0KGgoAAAANSUhEUgAAAoAAAAHgCAIAAAC6s0uz…",
+            "question": "Does the product have visible damage, such as a crack, tear, or dent? Ignore shadows and damage to the packaging."
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "probability": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "refused": {
+            "type": "boolean",
+            "description": "true when the model declined to answer; the answer fields are then null"
+          },
+          "model": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "description": "Tokens; cachedTokens and cacheWriteTokens are part of inputTokens",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "cachedTokens": {
+                "type": "integer"
+              },
+              "cacheWriteTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "reasoningTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "inputTokens",
+              "cachedTokens",
+              "cacheWriteTokens",
+              "outputTokens",
+              "reasoningTokens",
+              "totalTokens"
+            ]
+          }
+        },
+        "required": [
+          "probability",
+          "refused",
+          "model",
+          "usage"
+        ],
+        "examples": [
+          {
+            "probability": 0.95,
+            "refused": false,
+            "model": "gpt-6-luna",
+            "usage": {
+              "inputTokens": 42,
+              "cachedTokens": 0,
+              "cacheWriteTokens": 0,
+              "outputTokens": 0,
+              "reasoningTokens": 0,
+              "totalTokens": 42
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "classify",
+      "title": "Pick one choice",
+      "description": "The choice that fits the input best, with every choice's probability (a choice question).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": [
+              "string",
+              "array"
+            ],
+            "description": "What to choose; text, or 1–16,384 parts to give this question its own images or JSON",
+            "items": {
+              "type": "object",
+              "description": "{type: input_text, text}, {type: input_image, image_url, detail?} or {type: input_json, data}",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "input_text",
+                    "input_image",
+                    "input_json"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "minItems": 1,
+            "examples": [
+              "Which department should handle this complaint?"
+            ]
+          },
+          "choices": {
+            "type": "array",
+            "description": "2–255 distinct choices: a value (text or boolean; true and \"true\" differ), or {value, description} to say when it applies. The model reads both, so prefer meaningful values such as billing over ids, and add a fallback such as other",
+            "minItems": 2,
+            "maxItems": 255,
+            "items": {
+              "oneOf": [
+                {
+                  "type": [
+                    "string",
+                    "boolean"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": [
+                        "string",
+                        "boolean"
+                      ]
+                    },
+                    "description": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "value"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "examples": [
+              [
+                "billing",
+                "technical",
+                "other"
+              ]
+            ]
+          },
+          "input": {
+            "type": [
+              "string",
+              "array"
+            ],
+            "description": "The evidence: text, or an ordered array of messages ({role: user|developer|system|assistant, content}), function_call / function_call_output and custom_tool_call / custom_tool_call_output items, as the Decisions API takes them",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              "The package arrived with a broken screen."
+            ]
+          },
+          "json": {
+            "type": [
+              "object",
+              "array"
+            ],
+            "description": "Structured evidence (a JSON object or an array of objects, up to 256 KiB), sent as an input_json part of a user message",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              {
+                "ticket": {
+                  "body": "Please refund the duplicate charge."
+                },
+                "order": {
+                  "charges": [
+                    49,
+                    49
+                  ]
+                }
+              }
+            ]
+          },
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "contentEncoding": "base64",
+            "description": "One image as base64 PNG, JPEG, WEBP or GIF (or a data: URL), sent as an input_image part (CLI: -f image=photo.png)",
+            "examples": [
+              "iVBORw0KGgoAAAANSUhEUgAAAoAAAAHgCAIAAAC6s0uz…"
+            ]
+          },
+          "imageUrls": {
+            "type": "array",
+            "description": "Images by publicly reachable http(s) URL or base64 data: URL (file ids are not taken)",
+            "items": {
+              "type": "string",
+              "pattern": "^(data:|https?://)"
+            },
+            "examples": [
+              [
+                "https://example.com/photos/package.jpg"
+              ]
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "low",
+              "high",
+              "auto",
+              "original"
+            ],
+            "description": "How closely the model looks at image and imageUrls; default auto"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model; default: the default_model input, else gpt-6-luna (the only model the Decisions API takes today)",
+            "examples": [
+              "gpt-6-luna"
+            ]
+          },
+          "promptCacheKey": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Partitions prompt-cache reuse by your own key (a shared input of 1,024+ tokens is cached)",
+            "examples": [
+              "support-policy-v3"
+            ]
+          },
+          "safetyIdentifier": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "An opaque id of your end user (a hash, never an email), for OpenAI's abuse detection",
+            "examples": [
+              "user-7f3a9c"
+            ]
+          }
+        },
+        "required": [
+          "question",
+          "choices"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "input": "I was charged twice for my order.",
+            "question": "Which department should handle this complaint?",
+            "choices": [
+              {
+                "value": "billing",
+                "description": "Payments, invoices, and refunds."
+              },
+              {
+                "value": "technical",
+                "description": "Problems using the product."
+              },
+              {
+                "value": "shipping",
+                "description": "Delivery and tracking."
+              },
+              {
+                "value": "other",
+                "description": "Requests outside these categories."
+              }
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "choice": {
+            "type": [
+              "string",
+              "boolean",
+              "null"
+            ],
+            "description": "One of your values"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "probabilities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": [
+                    "string",
+                    "boolean"
+                  ]
+                },
+                "probability": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "value",
+                "probability"
+              ]
+            }
+          },
+          "refused": {
+            "type": "boolean",
+            "description": "true when the model declined to answer; the answer fields are then null"
+          },
+          "model": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "description": "Tokens; cachedTokens and cacheWriteTokens are part of inputTokens",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "cachedTokens": {
+                "type": "integer"
+              },
+              "cacheWriteTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "reasoningTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "inputTokens",
+              "cachedTokens",
+              "cacheWriteTokens",
+              "outputTokens",
+              "reasoningTokens",
+              "totalTokens"
+            ]
+          }
+        },
+        "required": [
+          "choice",
+          "confidence",
+          "probabilities",
+          "refused",
+          "model",
+          "usage"
+        ],
+        "examples": [
+          {
+            "choice": "billing",
+            "confidence": 0.97,
+            "probabilities": [
+              {
+                "value": "billing",
+                "probability": 0.97
+              },
+              {
+                "value": "technical",
+                "probability": 0.01
+              },
+              {
+                "value": "shipping",
+                "probability": 0.01
+              },
+              {
+                "value": "other",
+                "probability": 0.01
+              }
+            ],
+            "refused": false,
+            "model": "gpt-6-luna",
+            "usage": {
+              "inputTokens": 42,
+              "cachedTokens": 0,
+              "cacheWriteTokens": 0,
+              "outputTokens": 0,
+              "reasoningTokens": 0,
+              "totalTokens": 42
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "score",
+      "title": "Score on levels",
+      "description": "Where the input falls on 2–10 ordered levels: the probability-weighted level index (0 for the first), with each level's probability (a score question).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": [
+              "string",
+              "array"
+            ],
+            "description": "What to rate; text, or 1–16,384 parts to give this question its own images or JSON",
+            "items": {
+              "type": "object",
+              "description": "{type: input_text, text}, {type: input_image, image_url, detail?} or {type: input_json, data}",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "input_text",
+                    "input_image",
+                    "input_json"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "minItems": 1,
+            "examples": [
+              "How severe is this issue?"
+            ]
+          },
+          "levels": {
+            "type": "array",
+            "description": "2–10 levels, lowest first: a label, or {label, description} with distinct criteria for each",
+            "minItems": 2,
+            "maxItems": 10,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "examples": [
+              [
+                "low",
+                "medium",
+                "high"
+              ]
+            ]
+          },
+          "input": {
+            "type": [
+              "string",
+              "array"
+            ],
+            "description": "The evidence: text, or an ordered array of messages ({role: user|developer|system|assistant, content}), function_call / function_call_output and custom_tool_call / custom_tool_call_output items, as the Decisions API takes them",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              "The package arrived with a broken screen."
+            ]
+          },
+          "json": {
+            "type": [
+              "object",
+              "array"
+            ],
+            "description": "Structured evidence (a JSON object or an array of objects, up to 256 KiB), sent as an input_json part of a user message",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              {
+                "ticket": {
+                  "body": "Please refund the duplicate charge."
+                },
+                "order": {
+                  "charges": [
+                    49,
+                    49
+                  ]
+                }
+              }
+            ]
+          },
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "contentEncoding": "base64",
+            "description": "One image as base64 PNG, JPEG, WEBP or GIF (or a data: URL), sent as an input_image part (CLI: -f image=photo.png)",
+            "examples": [
+              "iVBORw0KGgoAAAANSUhEUgAAAoAAAAHgCAIAAAC6s0uz…"
+            ]
+          },
+          "imageUrls": {
+            "type": "array",
+            "description": "Images by publicly reachable http(s) URL or base64 data: URL (file ids are not taken)",
+            "items": {
+              "type": "string",
+              "pattern": "^(data:|https?://)"
+            },
+            "examples": [
+              [
+                "https://example.com/photos/package.jpg"
+              ]
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "low",
+              "high",
+              "auto",
+              "original"
+            ],
+            "description": "How closely the model looks at image and imageUrls; default auto"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model; default: the default_model input, else gpt-6-luna (the only model the Decisions API takes today)",
+            "examples": [
+              "gpt-6-luna"
+            ]
+          },
+          "promptCacheKey": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Partitions prompt-cache reuse by your own key (a shared input of 1,024+ tokens is cached)",
+            "examples": [
+              "support-policy-v3"
+            ]
+          },
+          "safetyIdentifier": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "An opaque id of your end user (a hash, never an email), for OpenAI's abuse detection",
+            "examples": [
+              "user-7f3a9c"
+            ]
+          }
+        },
+        "required": [
+          "question",
+          "levels"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "input": "Export fails in Safari but works in Chrome.",
+            "question": "How severe is this issue?",
+            "levels": [
+              {
+                "label": "cosmetic",
+                "description": "Visual issue; the task can still be completed."
+              },
+              {
+                "label": "workaround",
+                "description": "The task fails, but a workaround exists."
+              },
+              {
+                "label": "blocked",
+                "description": "The task cannot be completed."
+              }
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Probability-weighted level index; may fall between levels"
+          },
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "probabilities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "integer"
+                },
+                "probability": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "label",
+                "value",
+                "probability"
+              ]
+            }
+          },
+          "refused": {
+            "type": "boolean",
+            "description": "true when the model declined to answer; the answer fields are then null"
+          },
+          "model": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "description": "Tokens; cachedTokens and cacheWriteTokens are part of inputTokens",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "cachedTokens": {
+                "type": "integer"
+              },
+              "cacheWriteTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "reasoningTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "inputTokens",
+              "cachedTokens",
+              "cacheWriteTokens",
+              "outputTokens",
+              "reasoningTokens",
+              "totalTokens"
+            ]
+          }
+        },
+        "required": [
+          "score",
+          "confidence",
+          "probabilities",
+          "refused",
+          "model",
+          "usage"
+        ],
+        "examples": [
+          {
+            "score": 1.1,
+            "confidence": 0.7,
+            "probabilities": [
+              {
+                "label": "cosmetic",
+                "value": 0,
+                "probability": 0.1
+              },
+              {
+                "label": "workaround",
+                "value": 1,
+                "probability": 0.7
+              },
+              {
+                "label": "blocked",
+                "value": 2,
+                "probability": 0.2
+              }
+            ],
+            "refused": false,
+            "model": "gpt-6-luna",
+            "usage": {
+              "inputTokens": 42,
+              "cachedTokens": 0,
+              "cacheWriteTokens": 0,
+              "outputTokens": 0,
+              "reasoningTokens": 0,
+              "totalTokens": 42
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "ask",
+      "title": "Ask several questions",
+      "description": "Up to 400 predicate, choice and score questions about one input in a single call; answers come back in question order.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "questions": {
+            "type": "array",
+            "description": "1–400 independent questions about the same input, answered in order: {type: predicate, instructions, name?}, {type: choice, instructions, choices: [{value, description?}] (2–255), name?} or {type: score, instructions, levels: [{label, description?}] (2–10), name?}. instructions is text or parts (input_text, input_image, input_json); a unique name comes back on its answer",
+            "minItems": 1,
+            "maxItems": 400,
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "predicate",
+                    "choice",
+                    "score"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "instructions": {
+                  "type": [
+                    "string",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "description": "{type: input_text, text}, {type: input_image, image_url, detail?} or {type: input_json, data}",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "input_text",
+                          "input_image",
+                          "input_json"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                },
+                "choices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "value": {
+                        "type": [
+                          "string",
+                          "boolean"
+                        ]
+                      },
+                      "description": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "levels": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "type",
+                "instructions"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "input": {
+            "type": [
+              "string",
+              "array"
+            ],
+            "description": "The evidence: text, or an ordered array of messages ({role: user|developer|system|assistant, content}), function_call / function_call_output and custom_tool_call / custom_tool_call_output items, as the Decisions API takes them",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              "The package arrived with a broken screen."
+            ]
+          },
+          "json": {
+            "type": [
+              "object",
+              "array"
+            ],
+            "description": "Structured evidence (a JSON object or an array of objects, up to 256 KiB), sent as an input_json part of a user message",
+            "items": {
+              "type": "object"
+            },
+            "examples": [
+              {
+                "ticket": {
+                  "body": "Please refund the duplicate charge."
+                },
+                "order": {
+                  "charges": [
+                    49,
+                    49
+                  ]
+                }
+              }
+            ]
+          },
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "contentEncoding": "base64",
+            "description": "One image as base64 PNG, JPEG, WEBP or GIF (or a data: URL), sent as an input_image part (CLI: -f image=photo.png)",
+            "examples": [
+              "iVBORw0KGgoAAAANSUhEUgAAAoAAAAHgCAIAAAC6s0uz…"
+            ]
+          },
+          "imageUrls": {
+            "type": "array",
+            "description": "Images by publicly reachable http(s) URL or base64 data: URL (file ids are not taken)",
+            "items": {
+              "type": "string",
+              "pattern": "^(data:|https?://)"
+            },
+            "examples": [
+              [
+                "https://example.com/photos/package.jpg"
+              ]
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "enum": [
+              "low",
+              "high",
+              "auto",
+              "original"
+            ],
+            "description": "How closely the model looks at image and imageUrls; default auto"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Model; default: the default_model input, else gpt-6-luna (the only model the Decisions API takes today)",
+            "examples": [
+              "gpt-6-luna"
+            ]
+          },
+          "promptCacheKey": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Partitions prompt-cache reuse by your own key (a shared input of 1,024+ tokens is cached)",
+            "examples": [
+              "support-policy-v3"
+            ]
+          },
+          "safetyIdentifier": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "An opaque id of your end user (a hash, never an email), for OpenAI's abuse detection",
+            "examples": [
+              "user-7f3a9c"
+            ]
+          },
+          "promptCacheMode": {
+            "type": "string",
+            "enum": [
+              "implicit",
+              "explicit"
+            ],
+            "description": "implicit (default): OpenAI caches up to the end of the shared input; explicit: only at the prompt_cache_breakpoint {mode: explicit} parts you put in input items"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "additionalProperties": false,
+        "examples": [
+          {
+            "input": "The package arrived with a broken screen. I want my money back.",
+            "questions": [
+              {
+                "type": "predicate",
+                "name": "damaged",
+                "instructions": "Does the customer report a damaged item?"
+              },
+              {
+                "type": "choice",
+                "name": "department",
+                "instructions": "Which department should handle this?",
+                "choices": [
+                  {
+                    "value": "billing"
+                  },
+                  {
+                    "value": "shipping"
+                  },
+                  {
+                    "value": "other"
+                  }
+                ]
+              },
+              {
+                "type": "score",
+                "name": "urgency",
+                "instructions": "How urgent is this request?",
+                "levels": [
+                  {
+                    "label": "low"
+                  },
+                  {
+                    "label": "medium"
+                  },
+                  {
+                    "label": "high"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "array",
+            "description": "In question order, each with its question's name (null if unnamed): {type: predicate, probability}, {type: choice, choice, confidence, probabilities: [{value, probability}]}, {type: score, score, confidence, probabilities: [{label, value, probability}]}, or {type: refusal} when the model declined that one",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "predicate",
+                    "choice",
+                    "score",
+                    "refusal"
+                  ]
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ]
+            }
+          },
+          "model": {
+            "type": "string"
+          },
+          "usage": {
+            "type": "object",
+            "description": "Tokens; cachedTokens and cacheWriteTokens are part of inputTokens",
+            "properties": {
+              "inputTokens": {
+                "type": "integer"
+              },
+              "cachedTokens": {
+                "type": "integer"
+              },
+              "cacheWriteTokens": {
+                "type": "integer"
+              },
+              "outputTokens": {
+                "type": "integer"
+              },
+              "reasoningTokens": {
+                "type": "integer"
+              },
+              "totalTokens": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "inputTokens",
+              "cachedTokens",
+              "cacheWriteTokens",
+              "outputTokens",
+              "reasoningTokens",
+              "totalTokens"
+            ]
+          }
+        },
+        "required": [
+          "answers",
+          "model",
+          "usage"
+        ],
+        "examples": [
+          {
+            "answers": [
+              {
+                "type": "predicate",
+                "name": "damaged",
+                "probability": 0.98
+              },
+              {
+                "type": "choice",
+                "name": "department",
+                "choice": "shipping",
+                "confidence": 0.62,
+                "probabilities": [
+                  {
+                    "value": "billing",
+                    "probability": 0.35
+                  },
+                  {
+                    "value": "shipping",
+                    "probability": 0.62
+                  },
+                  {
+                    "value": "other",
+                    "probability": 0.03
+                  }
+                ]
+              },
+              {
+                "type": "score",
+                "name": "urgency",
+                "score": 1.4,
+                "confidence": 0.55,
+                "probabilities": [
+                  {
+                    "label": "low",
+                    "value": 0,
+                    "probability": 0.1
+                  },
+                  {
+                    "label": "medium",
+                    "value": 1,
+                    "probability": 0.4
+                  },
+                  {
+                    "label": "high",
+                    "value": 2,
+                    "probability": 0.5
+                  }
+                ]
+              }
+            ],
+            "model": "gpt-6-luna",
+            "usage": {
+              "inputTokens": 96,
+              "cachedTokens": 0,
+              "cacheWriteTokens": 0,
+              "outputTokens": 0,
+              "reasoningTokens": 0,
+              "totalTokens": 96
+            }
+          }
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    }
+  ]
+}
