@@ -879,8 +879,9 @@ function apiKeyCheck(raw, path) {
 
 /**
  * A remote file's optional `apiKey`, as `remote_file.rs` checks it: how to
- * send an API key in a header, for a hosted server that takes only a key and
- * no OAuth. It may name a `second` key, sent in another header, for a server
+ * send an API key in a header, for a hosted server that takes only a key, or
+ * a key beside its OAuth (with `oauth`: the user picks one way, the sign-in
+ * preferred). It may name a `second` key, sent in another header, for a server
  * that takes two, and a `check`, a read-only tool mesher calls when a key is
  * saved. A broken one makes the server refuse the whole file.
  *
@@ -1029,12 +1030,6 @@ export function parseRemoteFile(source, { path = REMOTE_FILE, repo = '' } = {}) 
   if (!oauth.ok) return oauth
   const apiKey = remoteApiKey(doc.apiKey, path, { repo })
   if (!apiKey.ok) return apiKey
-  if (present(doc.oauth) && present(doc.apiKey)) {
-    return fail(
-      `${path}: "apiKey" and "oauth" cannot both be given. Give one of them: "oauth" for a server that signs in ` +
-        'with OAuth, "apiKey" for one that takes only a key.',
-    )
-  }
 
   const warnings = []
   const unknown = Object.keys(doc).filter((key) => !REMOTE_KEYS.has(key))
