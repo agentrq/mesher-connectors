@@ -31,8 +31,11 @@
  *
  * - An **error** is something the catalog will not list: a document that is
  *   not JSON, a `manifestVersion` that is not 1, a name that is not a connector
- *   id, a group or category not in the table, a path that leaves the
- *   repository — or a manifest with no `icons` or no `instructions`, or an
+ *   id, a group or category not in the table (a server whose table lacks
+ *   one, as an older server lacks a category a newer SDK added, leaves out
+ *   only a root's `categories` link to it and lists the rest; here, on the
+ *   newest table, it is a mistake), a path that leaves the repository — or
+ *   a manifest with no `icons` or no `instructions`, or an
  *   index that does not list its connectors (or its remotes) in alphanumeric
  *   order, or an icon that is not a safe PNG or SVG. The first group the
  *   server would refuse too; the rest is the
@@ -98,7 +101,7 @@ export const GROUPS = new Map([
   ['sales-marketing', ['crm', 'marketing']],
   ['finance', ['payments', 'finance', 'crypto']],
   ['commerce', ['ecommerce', 'local-business', 'real-estate']],
-  ['ai', ['ai', 'video-audio', 'design', 'machine-learning']],
+  ['ai', ['ai', 'agent-orchestration', 'video-audio', 'design', 'machine-learning']],
   ['software', ['developer-tools', 'cloud-platforms', 'databases', 'security', 'search', 'iot']],
   ['data', ['government-legal', 'health', 'education', 'news']],
   ['travel', ['travel', 'entertainment']],
