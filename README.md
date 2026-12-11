@@ -47,8 +47,6 @@ whose file has an `apiKey`: see below).
 | [`cockroachdb`](remote-connectors/software/databases/cockroachdb/remote-connector.json) | software/databases | `https://cockroachlabs.cloud/mcp` | CockroachDB Cloud clusters, schemas and SQL |
 | [`neon`](remote-connectors/software/databases/neon/remote-connector.json) | software/databases | `https://mcp.neon.tech/mcp` | Neon Postgres projects, branches, SQL and schemas |
 | [`planetscale`](remote-connectors/software/databases/planetscale/remote-connector.json) | software/databases | `https://mcp.pscale.dev/mcp/planetscale` | PlanetScale Vitess (MySQL) and Postgres: databases, branches, queries, Insights |
-| [`prisma-postgres`](remote-connectors/software/databases/prisma-postgres/remote-connector.json) | software/databases | `https://mcp.prisma.io/mcp` | Prisma Postgres databases, SQL, backups and Prisma Compute |
-| [`xata`](remote-connectors/software/databases/xata/remote-connector.json) | software/databases | `https://api.xata.tech/mcp` | Xata Postgres: API operations, SQL and schemas |
 | [`betterstack`](remote-connectors/software/developer-tools/betterstack/remote-connector.json) | software/developer-tools | `https://mcp.betterstack.com` | Incidents, on-call, logs and telemetry |
 | [`bugsnag`](remote-connectors/software/developer-tools/bugsnag/remote-connector.json) | software/developer-tools | `https://bugsnag.mcp.smartbear.com/mcp` | Errors, events, stack traces, performance traces and releases |
 | [`buildkite`](remote-connectors/software/developer-tools/buildkite/remote-connector.json) | software/developer-tools | `https://mcp.buildkite.com/mcp` | Pipelines, builds, jobs, logs and Test Engine data |
@@ -186,17 +184,14 @@ so its `oauth` asks for `workspace:member` (the scope the server names) and
 `offline_access`, with `prompt=consent`. Its icon is the logo of the
 `railway` hook in agentrq/mesher-hooks, 48x48.
 
-The `clickhouse`, `cockroachdb`, `neon`, `planetscale`, `prisma-postgres`
-and `xata` servers are the database vendors' own hosted MCP servers
+The `clickhouse`, `cockroachdb`, `neon` and `planetscale` servers are the database vendors' own hosted MCP servers
 ([ClickHouse Cloud](https://clickhouse.com/docs/products/cloud/features/ai-ml/remote-mcp),
 [CockroachDB Cloud](https://www.cockroachlabs.com/docs/cockroachcloud/connect-to-the-cockroachdb-cloud-mcp-server),
 [Neon](https://neon.com/docs/ai/neon-mcp-server),
-[PlanetScale](https://planetscale.com/docs/mcp-server),
-[Prisma](https://www.prisma.io/docs/ai/tools/mcp-server),
-[Xata](https://xata.io/docs/platform/mcp)). Their authorization servers
+[PlanetScale](https://planetscale.com/docs/mcp-server)). Their authorization servers
 register mesher as a client on the fly, and their consent screens pick what
 the connection reaches (read-only or read and write, organizations,
-databases or workspaces), so their files have no `oauth`; mesher asks for
+clusters or databases), so their files have no `oauth`; mesher asks for
 the scopes each server names (none for Neon and PlanetScale). Each
 description names what must be set up first (ClickHouse Cloud: MCP turned on per service; CockroachDB Cloud: a cluster role, and maybe the callback URL
 allowed under Governance › OAuth apps) and the URL options that narrow it
