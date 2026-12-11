@@ -43,6 +43,12 @@ whose file has an `apiKey`: see below).
 | [`atlassian`](remote-connectors/productivity/project-management/atlassian/remote-connector.json) | productivity/project-management | `https://mcp.atlassian.com/v2/mcp` | Jira, Confluence, Jira Service Management, Bitbucket and Loom (Rovo) |
 | [`google-tasks`](remote-connectors/productivity/project-management/google-tasks/remote-connector.json) | productivity/project-management | `https://tasksmcp.googleapis.com/mcp/v1self` | Task lists and tasks |
 | [`linear`](remote-connectors/productivity/project-management/linear/remote-connector.json) | productivity/project-management | `https://mcp.linear.app/mcp` | Issues, projects and comments |
+| [`aiven`](remote-connectors/software/databases/aiven/remote-connector.json) | software/databases | `https://mcp.aiven.live/mcp` | Aiven services: PostgreSQL, Kafka and OpenSearch, metrics and logs |
+| [`cockroachdb`](remote-connectors/software/databases/cockroachdb/remote-connector.json) | software/databases | `https://cockroachlabs.cloud/mcp` | CockroachDB Cloud clusters, schemas and SQL |
+| [`neon`](remote-connectors/software/databases/neon/remote-connector.json) | software/databases | `https://mcp.neon.tech/mcp` | Neon Postgres projects, branches, SQL and schemas |
+| [`planetscale`](remote-connectors/software/databases/planetscale/remote-connector.json) | software/databases | `https://mcp.pscale.dev/mcp/planetscale` | PlanetScale Vitess (MySQL) and Postgres: databases, branches, queries, Insights |
+| [`prisma-postgres`](remote-connectors/software/databases/prisma-postgres/remote-connector.json) | software/databases | `https://mcp.prisma.io/mcp` | Prisma Postgres databases, SQL, backups and Prisma Compute |
+| [`xata`](remote-connectors/software/databases/xata/remote-connector.json) | software/databases | `https://api.xata.tech/mcp` | Xata Postgres: API operations, SQL and schemas |
 | [`betterstack`](remote-connectors/software/developer-tools/betterstack/remote-connector.json) | software/developer-tools | `https://mcp.betterstack.com` | Incidents, on-call, logs and telemetry |
 | [`bugsnag`](remote-connectors/software/developer-tools/bugsnag/remote-connector.json) | software/developer-tools | `https://bugsnag.mcp.smartbear.com/mcp` | Errors, events, stack traces, performance traces and releases |
 | [`buildkite`](remote-connectors/software/developer-tools/buildkite/remote-connector.json) | software/developer-tools | `https://mcp.buildkite.com/mcp` | Pipelines, builds, jobs, logs and Test Engine data |
@@ -179,6 +185,25 @@ sign-in asks for `offline_access` with `prompt=consent`
 so its `oauth` asks for `workspace:member` (the scope the server names) and
 `offline_access`, with `prompt=consent`. Its icon is the logo of the
 `railway` hook in agentrq/mesher-hooks, 48x48.
+
+The `aiven`, `cockroachdb`, `neon`, `planetscale`, `prisma-postgres` and
+`xata` servers are the database vendors' own hosted MCP servers
+([Aiven](https://aiven.io/docs/tools/mcp-server),
+[CockroachDB Cloud](https://www.cockroachlabs.com/docs/cockroachcloud/connect-to-the-cockroachdb-cloud-mcp-server),
+[Neon](https://neon.com/docs/ai/neon-mcp-server),
+[PlanetScale](https://planetscale.com/docs/mcp-server),
+[Prisma](https://www.prisma.io/docs/ai/tools/mcp-server),
+[Xata](https://xata.io/docs/platform/mcp)). Their authorization servers
+register mesher as a client on the fly, and their consent screens pick what
+the connection reaches (read-only or read and write, organizations,
+databases or workspaces), so their files have no `oauth`; mesher asks for
+the scopes each server names (none for Neon and PlanetScale). Each
+description names what must be set up first (Aiven: an admin allows MCP
+connections; CockroachDB Cloud: a cluster role, and maybe the callback URL
+allowed under Governance › OAuth apps) and the URL options that narrow it
+(Aiven `services_scope` and `read_only`, Neon `readonly` and `projectId`,
+PlanetScale's insights-only server). Their icons are the vendors' own
+marks, 48x48.
 
 #### Servers that take an API key (`apiKey`)
 

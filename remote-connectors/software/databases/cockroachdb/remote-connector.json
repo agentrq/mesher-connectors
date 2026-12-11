@@ -1,0 +1,17 @@
+{
+  "url": "https://cockroachlabs.cloud/mcp",
+  "group": "software",
+  "category": "databases",
+  "name": "cockroachdb",
+  "title": "CockroachDB Cloud",
+  "description": "CockroachDB Cloud clusters: list clusters, databases and tables, read table schemas, run SELECT and EXPLAIN, see running queries; with write access, create databases and tables and insert rows. Cockroach Labs' own hosted MCP server, signed in with OAuth (the consent screen asks for read and/or write). You need Cluster Admin, Cluster Operator or Cluster Data Accessor on each cluster, and an Organization Admin may have to allow mesher's callback URL under Governance › OAuth apps. One statement per call, 20 s timeout, answers up to 10 KiB.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/databases/cockroachdb/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}

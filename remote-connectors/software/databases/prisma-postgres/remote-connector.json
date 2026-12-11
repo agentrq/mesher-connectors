@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.prisma.io/mcp",
+  "group": "software",
+  "category": "databases",
+  "name": "prisma-postgres",
+  "title": "Prisma Postgres",
+  "description": "Prisma Postgres: create and manage databases, connection strings and backup restores, run SQL and inspect schemas, plus Prisma Compute deployments, logs and environment variables, Object Storage and the Prisma docs. Prisma's own hosted MCP server, signed in with your Prisma account: you pick one workspace and grant mesher admin access to it. Asks for offline access, so the connection stays signed in.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/databases/prisma-postgres/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}

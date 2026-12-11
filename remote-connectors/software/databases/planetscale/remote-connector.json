@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.pscale.dev/mcp/planetscale",
+  "group": "software",
+  "category": "databases",
+  "name": "planetscale",
+  "title": "PlanetScale",
+  "description": "PlanetScale databases, Vitess (MySQL) and Postgres: organizations, databases and branches, schemas, read and write queries, Insights and schema recommendations, branch metrics and Postgres logs, live connections, backups, deploy requests and billing. PlanetScale's own hosted MCP server, signed in with OAuth (on the consent screen you choose no, read-only or full access, per organization or per database). Organization admins set MCP query access to none, read-only or read and write. For no queries at all, add https://mcp.pscale.dev/mcp/planetscale-insights-only by URL in Advanced mode.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/databases/planetscale/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}

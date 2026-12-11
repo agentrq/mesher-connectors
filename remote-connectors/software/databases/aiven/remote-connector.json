@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.aiven.live/mcp",
+  "group": "software",
+  "category": "databases",
+  "name": "aiven",
+  "title": "Aiven",
+  "description": "Aiven projects and services: plans, metrics and logs, PostgreSQL reads and writes with query analysis, extensions and connection pools, Kafka topics, messages and connectors, OpenSearch and the Aiven docs. Aiven's own hosted MCP server, signed in with OAuth. An organization admin must first turn on Allow MCP connections (Admin › Authentication), and can restrict MCP to read-only. Add it by URL in Advanced mode to narrow it: ?services_scope=pg for the PostgreSQL tools, ?read_only=true for read-only tools.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/databases/aiven/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}
