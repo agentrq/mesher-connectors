@@ -5,6 +5,7 @@
   "category": "databases",
   "remotes": [
     { "file": "remote-connectors/software/databases/aiven/remote-connector.json" },
+    { "file": "remote-connectors/software/databases/clickhouse/remote-connector.json" },
     { "file": "remote-connectors/software/databases/cockroachdb/remote-connector.json" },
     { "file": "remote-connectors/software/databases/neon/remote-connector.json" },
     { "file": "remote-connectors/software/databases/planetscale/remote-connector.json" },
