@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.neon.tech/mcp",
+  "group": "software",
+  "category": "databases",
+  "name": "neon",
+  "title": "Neon",
+  "description": "Neon serverless Postgres: projects, branches and compute endpoints, SQL queries and transactions, snapshots, schema inspection, Neon Auth, the Data API, observability and the Neon docs. Neon's own hosted MCP server, signed in with OAuth (on the consent screen you can pick read-only access and the Postgres role). Add it by URL in Advanced mode to narrow it: ?readonly=true runs SQL read-only, ?projectId=<id> for one project. Neon recommends it for development and testing; with IP Allow on, allow 34.192.103.46 and 23.22.233.166.",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/databases/neon/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "url": "https://mcp.clickhouse.cloud/mcp",
+  "group": "software",
+  "category": "databases",
+  "name": "clickhouse",
+  "title": "ClickHouse Cloud",
+  "description": "ClickHouse Cloud, read-only: list databases and tables and run SELECT queries, Managed Postgres SELECT queries, slow query patterns and metrics, organizations, services, backups, ClickPipes and costs. ClickHouse's own hosted MCP server, signed in with your ClickHouse Cloud account; it reaches the organizations and services you can. Turn it on per service first (the service › Connect › Connect with MCP; needs the control-plane:service:manage-mcp permission).",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/agentrq/mesher-connectors/main/remote-connectors/software/databases/clickhouse/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "48x48"
+      ]
+    }
+  ]
+}
