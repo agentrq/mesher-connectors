@@ -43,7 +43,6 @@ whose file has an `apiKey`: see below).
 | [`atlassian`](remote-connectors/productivity/project-management/atlassian/remote-connector.json) | productivity/project-management | `https://mcp.atlassian.com/v2/mcp` | Jira, Confluence, Jira Service Management, Bitbucket and Loom (Rovo) |
 | [`google-tasks`](remote-connectors/productivity/project-management/google-tasks/remote-connector.json) | productivity/project-management | `https://tasksmcp.googleapis.com/mcp/v1self` | Task lists and tasks |
 | [`linear`](remote-connectors/productivity/project-management/linear/remote-connector.json) | productivity/project-management | `https://mcp.linear.app/mcp` | Issues, projects and comments |
-| [`aiven`](remote-connectors/software/databases/aiven/remote-connector.json) | software/databases | `https://mcp.aiven.live/mcp` | Aiven services: PostgreSQL, Kafka and OpenSearch, metrics and logs |
 | [`clickhouse`](remote-connectors/software/databases/clickhouse/remote-connector.json) | software/databases | `https://mcp.clickhouse.cloud/mcp` | ClickHouse Cloud, read-only: SQL, schemas, services, backups, ClickPipes |
 | [`cockroachdb`](remote-connectors/software/databases/cockroachdb/remote-connector.json) | software/databases | `https://cockroachlabs.cloud/mcp` | CockroachDB Cloud clusters, schemas and SQL |
 | [`neon`](remote-connectors/software/databases/neon/remote-connector.json) | software/databases | `https://mcp.neon.tech/mcp` | Neon Postgres projects, branches, SQL and schemas |
@@ -187,10 +186,9 @@ so its `oauth` asks for `workspace:member` (the scope the server names) and
 `offline_access`, with `prompt=consent`. Its icon is the logo of the
 `railway` hook in agentrq/mesher-hooks, 48x48.
 
-The `aiven`, `clickhouse`, `cockroachdb`, `neon`, `planetscale`,
-`prisma-postgres` and `xata` servers are the database vendors' own hosted MCP servers
-([Aiven](https://aiven.io/docs/tools/mcp-server),
-[ClickHouse Cloud](https://clickhouse.com/docs/products/cloud/features/ai-ml/remote-mcp),
+The `clickhouse`, `cockroachdb`, `neon`, `planetscale`, `prisma-postgres`
+and `xata` servers are the database vendors' own hosted MCP servers
+([ClickHouse Cloud](https://clickhouse.com/docs/products/cloud/features/ai-ml/remote-mcp),
 [CockroachDB Cloud](https://www.cockroachlabs.com/docs/cockroachcloud/connect-to-the-cockroachdb-cloud-mcp-server),
 [Neon](https://neon.com/docs/ai/neon-mcp-server),
 [PlanetScale](https://planetscale.com/docs/mcp-server),
@@ -200,10 +198,9 @@ register mesher as a client on the fly, and their consent screens pick what
 the connection reaches (read-only or read and write, organizations,
 databases or workspaces), so their files have no `oauth`; mesher asks for
 the scopes each server names (none for Neon and PlanetScale). Each
-description names what must be set up first (Aiven: an admin allows MCP
-connections; ClickHouse Cloud: MCP turned on per service; CockroachDB Cloud: a cluster role, and maybe the callback URL
+description names what must be set up first (ClickHouse Cloud: MCP turned on per service; CockroachDB Cloud: a cluster role, and maybe the callback URL
 allowed under Governance › OAuth apps) and the URL options that narrow it
-(Aiven `services_scope` and `read_only`, Neon `readonly` and `projectId`,
+(Neon `readonly` and `projectId`,
 PlanetScale's insights-only server). MongoDB Atlas hosts one too
 (`https://mcp.mongodb.com`), but its authorization server registers no
 clients on the fly (Client ID Metadata Documents only) and takes no static
